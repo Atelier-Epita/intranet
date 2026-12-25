@@ -20,6 +20,7 @@ type Config struct {
 	InventoryURL  string
 	VisionURL     string
 	FilesURL      string
+	MembersURL    string
 	SignaturesURL string
 	// SignedRedirect is where the signer lands after signing ({id} = sheet ID).
 	SignedRedirect string
@@ -34,6 +35,10 @@ type Config struct {
 	PhotoRetention time.Duration
 	// ArchiveRetention is the delay before archived identities are crypto-shredded.
 	ArchiveRetention time.Duration
+	// SignedYears is how long the signed copies of a sheet are kept after the end of the loan.
+	SignedYears int
+	// DraftRetention is how long a sheet not checked out may stay unchanged before it is cancelled.
+	DraftRetention time.Duration
 	// DueSoon is how long before the due date the due soon reminder is sent.
 	DueSoon time.Duration
 	// OverdueAfter is how long after the due date the overdue reminder is sent.
@@ -50,6 +55,7 @@ func Load() (Config, error) {
 		InventoryURL:     l.String("INVENTORY_URL", "http://localhost:8085"),
 		VisionURL:        l.String("VISION_URL", "http://localhost:8090"),
 		FilesURL:         l.String("FILES_URL", "http://localhost:8084"),
+		MembersURL:       l.String("MEMBERS_URL", "http://localhost:8082"),
 		SignaturesURL:    l.String("SIGNATURES_URL", "http://localhost:8097"),
 		SignedRedirect:   l.String("BORROWING_SIGNED_REDIRECT_URL", ""),
 		S3:               s3x.LoadConfig(&l),
@@ -58,6 +64,8 @@ func Load() (Config, error) {
 		MaxPhotoBytes:    int64(l.Int("BORROWING_MAX_PHOTO_BYTES", 10<<20)),
 		PhotoRetention:   l.Duration("BORROWING_ID_PHOTO_RETENTION", 24*time.Hour),
 		ArchiveRetention: l.Duration("BORROWING_ARCHIVE_RETENTION", 43800*time.Hour),
+		SignedYears:      l.Int("BORROWING_SIGNED_RETENTION_YEARS", 5),
+		DraftRetention:   l.Duration("BORROWING_DRAFT_RETENTION", 336*time.Hour),
 		DueSoon:          l.Duration("BORROWING_REMINDER_DUE_SOON", 24*time.Hour),
 		OverdueAfter:     l.Duration("BORROWING_REMINDER_OVERDUE_AFTER", time.Hour),
 		JobInterval:      l.Duration("BORROWING_JOB_INTERVAL", 15*time.Minute),
@@ -92,11 +100,17 @@ func (c Config) validate() error {
 	if c.PhotoRetention < 0 || c.ArchiveRetention < c.PhotoRetention {
 		errs = append(errs, errors.New("BORROWING_ARCHIVE_RETENTION must be at least BORROWING_ID_PHOTO_RETENTION (both non-negative)"))
 	}
+	if c.SignedYears <= 0 {
+		errs = append(errs, errors.New("BORROWING_SIGNED_RETENTION_YEARS must be positive"))
+	}
+	if c.DraftRetention <= 0 {
+		errs = append(errs, errors.New("BORROWING_DRAFT_RETENTION must be positive"))
+	}
 	if c.DueSoon < 0 || c.OverdueAfter < 0 || c.JobInterval <= 0 {
 		errs = append(errs, errors.New("reminder offsets must not be negative and BORROWING_JOB_INTERVAL must be positive"))
 	}
 	if c.IsProduction() && c.SigningKey == "" {
-		errs = append(errs, errors.New("PRINCIPAL_SIGNING_KEY is required in production (vision and signatures calls)"))
+		errs = append(errs, errors.New("PRINCIPAL_SIGNING_KEY is required in production (vision, signatures and files calls)"))
 	}
 	return errors.Join(errs...)
 }

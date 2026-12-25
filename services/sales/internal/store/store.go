@@ -92,7 +92,7 @@ func (s *Store) EnsureIndexes(ctx context.Context) error {
 		s.Orders: {
 			uniqueWhenSet("number"), idx("deleted_at", "_id"), idx("deleted_at", "site_id", "_id"),
 			idx("deleted_at", "status", "_id"), idx("deleted_at", "customer_id", "_id"), idx("search_terms", "_id"),
-			idx("documents.id"),
+			idx("created_by", "_id"), idx("documents.id"),
 		},
 		s.Revisions:    {idx("order_id", "revision")},
 		s.Reservations: {mongox.Unique("order_id", "line_id"), idx("order_id", "_id")},

@@ -19,8 +19,8 @@ export function RecruitmentPage() {
       <section className="max-w-[47.5rem]">
         <p className={`${EYEBROW} paper-mark text-ink-muted`}>{t('recruitment.eyebrow')}</p>
         <h1 className={`${PUBLIC_H1} my-5`}>{t('recruitment.title')}</h1>
-        <p className="max-w-[56ch] text-pretty text-ink-muted text-lg">{t('recruitment.intro')}</p>
-        <p className="mt-4 inline-block border-brand-500 border-l-4 pl-3 text-ink text-sm">
+        <p className="text-ink-muted max-w-[56ch] text-lg text-pretty">{t('recruitment.intro')}</p>
+        <p className="border-brand-500 text-ink mt-4 inline-block border-l-4 pl-3 text-sm">
           {t('recruitment.places')}
         </p>
       </section>
@@ -28,18 +28,18 @@ export function RecruitmentPage() {
         {STEPS.map((key, index) => (
           <li
             key={key}
-            className="relative border-paper-line pb-8 max-md:border-l-2 max-md:pl-8 md:border-t-2 md:pt-8 md:pr-8 md:pb-0"
+            className="border-paper-line relative pb-8 max-md:border-l-2 max-md:pl-8 md:border-t-2 md:pt-8 md:pr-8 md:pb-0"
           >
             <span
               aria-hidden="true"
-              className="absolute flex size-9 items-center justify-center rounded-full bg-brand-500 font-bold font-mono text-neutral-950 text-sm max-md:top-0 max-md:-left-[1.2rem] md:-top-[1.2rem] md:left-0"
+              className="bg-brand-500 absolute flex size-9 items-center justify-center rounded-full font-mono text-sm font-bold text-neutral-950 max-md:top-0 max-md:-left-[1.2rem] md:-top-[1.2rem] md:left-0"
             >
               {index + 1}
             </span>
-            <h2 className="mb-3 font-bold text-2xl text-ink leading-tight">
+            <h2 className="text-ink mb-3 text-2xl leading-tight font-bold">
               {t(`recruitment.${key}Title`)}
             </h2>
-            <p className="max-w-[44ch] text-ink-muted">{t(`recruitment.${key}Body`)}</p>
+            <p className="text-ink-muted max-w-[44ch]">{t(`recruitment.${key}Body`)}</p>
             {key === 'place' && (
               <button
                 type="button"

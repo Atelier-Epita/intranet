@@ -74,7 +74,7 @@ export function ItemOverview({ item }: { item: Item }) {
 
   return (
     <Columns side={<ItemPhotos item={item} />}>
-      {item.description && <p className="whitespace-pre-line text-secondary">{item.description}</p>}
+      {item.description && <p className="text-secondary whitespace-pre-line">{item.description}</p>}
       {item.custody?.sheet_id && (
         <Notice tone="warning" role="status">
           {t('inventory.custody', { date: formatDateTime(item.custody.since, lang) })}{' '}
@@ -123,7 +123,7 @@ function RequiredTrainings({ ids }: { ids: string[] }) {
   const missing = mine.isSuccess ? ids.filter((id) => !active.has(id)) : [];
   return (
     <section aria-labelledby="item-trainings" className="flex flex-col gap-3">
-      <h3 id="item-trainings" className="font-semibold text-md text-primary">
+      <h3 id="item-trainings" className="text-md text-primary font-semibold">
         {t('inventory.trainings.title')}
       </h3>
       <ul className="flex flex-col gap-2">
@@ -167,7 +167,7 @@ function ItemPhotos({ item }: { item: Item }) {
   const photos = item.photos ?? [];
   return (
     <section aria-labelledby="item-photos" className="flex flex-col gap-3">
-      <h3 id="item-photos" className="font-semibold text-md text-primary">
+      <h3 id="item-photos" className="text-md text-primary font-semibold">
         {t('inventory.photos.title')}
       </h3>
       <PhotoGallery

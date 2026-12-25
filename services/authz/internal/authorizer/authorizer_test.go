@@ -135,7 +135,8 @@ func TestDecide(t *testing.T) {
 		{principal.Principal{ID: "sus", Kind: principal.KindAPIKey}, "inventory.item.update", "atl:inventory:paris:item/i1", authzv1.Reason_REASON_DENIED},
 		{principal.Principal{ID: "missing", Kind: principal.KindAPIKey}, "inventory.item.update", "atl:inventory:paris:item/i1", authzv1.Reason_REASON_DENIED},
 		{principal.Principal{Kind: principal.KindAnonymous}, "inventory.item.update", "atl:inventory:paris:item/i1", authzv1.Reason_REASON_DENIED},
-		{principal.Principal{ID: "events", Kind: principal.KindService}, "finance.export.run", "atl:finance:*:export/*", authzv1.Reason_REASON_ALLOWED},
+		{principal.Principal{ID: "events", Kind: principal.KindService}, "finance.export.run", "atl:finance:*:export/*", authzv1.Reason_REASON_DENIED},
+		{principal.Principal{ID: "notifications", Kind: principal.KindService}, "members.member.read", "atl:members:*:member/*", authzv1.Reason_REASON_ALLOWED},
 	}
 	for _, c := range cases {
 		got, err := a.Decide(ctx, c.p, c.perm, c.target, nil)

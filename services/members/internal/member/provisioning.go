@@ -2,6 +2,7 @@ package member
 
 import (
 	"context"
+	"errors"
 	"strconv"
 	"strings"
 	"time"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/Atelier-Epita/intranet/pkg/arn"
 	"github.com/Atelier-Epita/intranet/pkg/audit"
+	"github.com/Atelier-Epita/intranet/pkg/cryptox"
 	"github.com/Atelier-Epita/intranet/pkg/eventstore"
 	"github.com/Atelier-Epita/intranet/pkg/ids"
 	"github.com/Atelier-Epita/intranet/pkg/mongox"
@@ -60,6 +62,9 @@ type Result struct {
 // ProvisioningARN identifies a provisioning record.
 func ProvisioningARN(id string) arn.ARN { return arn.New("members", arn.Wildcard, "provisioning", id) }
 
+// passwordField is the name the initial password is sealed with.
+const passwordField = "password"
+
 func provSubject(id string) string { return "provisioning:" + id }
 
 // Create provisions the Workspace and Keycloak accounts, then creates the member.
@@ -92,7 +97,7 @@ func (s *Service) Create(ctx context.Context, in Input) (Result, error) {
 		return Result{}, problem.Internal(err)
 	}
 	p.PII = sealed
-	if p.Password, err = s.Keys.SealString(ctx, provSubject(p.ID), provision.NewPassword()); err != nil {
+	if p.Password, err = s.Keys.SealField(ctx, provSubject(p.ID), passwordField, provision.NewPassword()); err != nil {
 		return Result{}, problem.Internal(err)
 	}
 	for attempt := 0; ; attempt++ {
@@ -188,7 +193,7 @@ func (s *Service) advance(ctx context.Context, p Provisioning) (Result, error) {
 	if err != nil {
 		return Result{}, problem.Internal(err)
 	}
-	password, err := s.Keys.OpenString(ctx, provSubject(p.ID), p.Password)
+	password, err := s.Keys.OpenField(ctx, provSubject(p.ID), passwordField, p.Password)
 	if err != nil {
 		return Result{}, problem.Internal(err)
 	}
@@ -214,9 +219,9 @@ func (s *Service) advance(ctx context.Context, p Provisioning) (Result, error) {
 	if err := s.Directory.LinkGoogle(ctx, p.MemberID, p.WorkspaceUserID, p.WorkspaceEmail); err != nil {
 		return s.fail(ctx, p, "keycloak_link_failed", err)
 	}
-	pii.WorkspaceEmail = p.WorkspaceEmail
-	m, err := s.createMember(ctx, p.MemberID, pii, CreatedData{WorkspaceUserID: p.WorkspaceUserID, Locale: p.Locale,
-		Poles: p.Poles, SiteIDs: p.SiteIDs, Status: p.Status, Source: "provisioning"})
+	pii.WorkspaceEmail, pii.WorkspaceUserID = p.WorkspaceEmail, p.WorkspaceUserID
+	m, err := s.createMember(ctx, p.MemberID, pii, CreatedData{Locale: p.Locale, Poles: p.Poles,
+		SiteIDs: p.SiteIDs, Status: p.Status, Source: "provisioning"})
 	if err != nil {
 		return s.fail(ctx, p, "store_failed", err)
 	}
@@ -247,6 +252,9 @@ func (s *Service) fail(ctx context.Context, p Provisioning, code string, cause e
 
 func (s *Service) provisioningView(ctx context.Context, p Provisioning) (ProvisioningView, error) {
 	pii, err := s.open(ctx, provSubject(p.ID), PII{FirstName: p.PII.FirstName, LastName: p.PII.LastName})
+	if errors.Is(err, cryptox.ErrShredded) { // being removed
+		return ProvisioningView{Provisioning: p}, nil
+	}
 	if err != nil {
 		return ProvisioningView{}, problem.Internal(err)
 	}
@@ -278,7 +286,7 @@ func (s *Service) createMember(ctx context.Context, id string, pii PII, d Create
 	now := s.Now.Now()
 	m := Member{
 		ID: id, FirstName: pii.FirstName, LastName: pii.LastName, DisplayName: pii.DisplayName,
-		WorkspaceEmail: pii.WorkspaceEmail, WorkspaceUserID: d.WorkspaceUserID, Pronouns: pii.Pronouns,
+		WorkspaceEmail: pii.WorkspaceEmail, WorkspaceUserID: pii.WorkspaceUserID, Pronouns: pii.Pronouns,
 		Locale: d.Locale, Poles: nonNil(d.Poles), SiteIDs: nonNil(d.SiteIDs), Status: d.Status, CreatedAt: now,
 		OnboardingRequired: true,
 	}

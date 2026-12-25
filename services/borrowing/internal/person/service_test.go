@@ -33,7 +33,7 @@ func TestCreateSealsIdentity(t *testing.T) {
 	p := e.Person(t)
 	raw := rawPerson(t, e, p.ID)
 	for _, field := range []string{"first_name", "last_name", "birth_date", "email", "phone"} {
-		if v, _ := raw[field].(string); !strings.HasPrefix(v, "v1:") {
+		if v, _ := raw[field].(string); !strings.HasPrefix(v, "v2:") {
 			t.Fatalf("%s not sealed: %q", field, v)
 		}
 	}

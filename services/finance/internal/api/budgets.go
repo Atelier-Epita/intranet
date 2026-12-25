@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"net/http"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -11,6 +12,8 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/access"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/budget"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/expense"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/purchase"
 )
 
 func (h *Handler) budgets() docs[budget.Budget] {
@@ -38,6 +41,40 @@ func (h *Handler) canReadBudget(ctx context.Context, b budget.Budget) error {
 		return err
 	}
 	return h.authz(ctx).Check(ctx, access.PurchaseRead, access.ARN(access.TypePurchase, b.SiteID, b.ID), b.Parents()...)
+}
+
+// charge is what a purchase or an expense claim charges to a budget; year is its fiscal year.
+type charge struct {
+	budget, site, project string
+	year                  int
+}
+
+func (h *Handler) purchaseCharge(ctx context.Context, p purchase.Purchase) charge {
+	return charge{p.BudgetID, p.SiteID, p.ProjectID, h.Budgets.YearOf(ctx, p.CreatedAt)}
+}
+
+func (h *Handler) expenseCharge(ctx context.Context, e expense.Expense) charge {
+	date, _ := time.Parse(time.DateOnly, e.Date) // checked with the other fields
+	return charge{e.BudgetID, e.SiteID, e.ProjectID, h.Budgets.YearOf(ctx, date)}
+}
+
+// mayCharge checks the budget of a document: one the caller may read, of the same site and fiscal year, and of
+// the same project or of none. before is the charge of the stored document, accepted unchanged.
+func (h *Handler) mayCharge(ctx context.Context, now, before charge) error {
+	if now.budget == "" || now == before {
+		return nil
+	}
+	b, err := h.Budgets.Load(ctx, now.budget)
+	if err == nil {
+		err = h.canReadBudget(ctx, b)
+	}
+	switch {
+	case err != nil && !authzclient.Denied(err) && problem.From(err).Status != http.StatusNotFound:
+		return err
+	case err != nil || b.SiteID != now.site || b.FiscalYear != now.year || b.ProjectID != "" && b.ProjectID != now.project:
+		return problem.Validation(map[string]string{"budget_id": "invalid"})
+	}
+	return nil
 }
 
 // budgetScope is the scope of the budgets the caller may read, see canReadBudget.

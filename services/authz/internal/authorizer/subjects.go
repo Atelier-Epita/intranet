@@ -71,7 +71,7 @@ func (a *Authorizer) Subjects(ctx context.Context, permission, target string, pa
 
 // grants reports whether role r holds perm on node.
 func grants(perm catalog.Permission, r model.Role, node schema.Target) bool {
-	for _, g := range r.Grants {
+	for _, g := range schema.ExpandAll(r.Grants) {
 		if g.Permission != perm.Name {
 			continue
 		}

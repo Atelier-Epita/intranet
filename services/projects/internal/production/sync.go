@@ -55,23 +55,37 @@ func (s *Service) Sync(ctx context.Context, p project.Project) (Synced, error) {
 	return res, err
 }
 
-// plan reads the plan of the order of p, and the state of its production just before.
+// plan reads the plan of the order of p, and the state of its production just before. The first time,
+// the order is read once more beforehand: nothing follows an order that sales refuses to show.
 func (s *Service) plan(ctx context.Context, p project.Project, sales Sales) (State, Plan, error) {
-	st, err := s.ensureState(ctx, p)
+	st, found, err := s.findState(ctx, p)
 	if err != nil {
 		return st, Plan{}, err
 	}
+	if !found {
+		if plan, err := readPlan(ctx, p, sales); err != nil {
+			return st, plan, err
+		}
+		if st, err = s.ensureState(ctx, p); err != nil {
+			return st, Plan{}, err
+		}
+	}
+	plan, err := readPlan(ctx, p, sales)
+	return st, plan, err
+}
+
+func readPlan(ctx context.Context, p project.Project, sales Sales) (Plan, error) {
 	plan, err := sales.Plan(ctx, p.OrderID)
 	if err != nil {
-		return st, plan, err
+		return plan, err
 	}
 	if plan.OrderID != p.OrderID || plan.SiteID != p.SiteID {
-		return st, plan, problem.Conflict("order_mismatch", "the order belongs to another site")
+		return plan, problem.Conflict("order_mismatch", "the order belongs to another site")
 	}
 	for i, l := range plan.Lines {
 		plan.Lines[i] = l.normalize()
 	}
-	return st, plan, nil
+	return plan, nil
 }
 
 // saveOrder stores the order and lines of a plan. The status brought by an event received since the

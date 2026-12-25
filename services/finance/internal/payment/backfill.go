@@ -10,7 +10,6 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/docstore"
 	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/access"
-	"github.com/Atelier-Epita/intranet/services/finance/internal/category"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/store"
 )
 
@@ -22,6 +21,9 @@ func (s *Service) Reclassify(ctx context.Context, site, after string, limit int)
 	txs, err := store.Page[Transaction](ctx, s.Store.Transactions,
 		bson.D{{Key: "site_id", Value: site}, {Key: "category_reviewed", Value: bson.D{{Key: "$ne", Value: true}}}}, after, limit+1)
 	if err != nil {
+		return nil, err
+	}
+	if err := s.openAll(ctx, txs); err != nil {
 		return nil, err
 	}
 	for _, t := range txs[:min(len(txs), limit)] {
@@ -37,7 +39,7 @@ func (s *Service) Reclassify(ctx context.Context, site, after string, limit int)
 }
 
 func (s *Service) reclassify(ctx context.Context, t Transaction) error {
-	t.CounterpartyKey = category.Normalize(t.Counterparty)
+	t.CounterpartyKey = counterpartyKey(s.Store, t.Counterparty)
 	set := bson.D{{Key: "counterparty_key", Value: t.CounterpartyKey}}
 	// A transaction confirmed or ignored since t was read is skipped.
 	before := bson.D{{Key: "$eq", Value: t.Status}}

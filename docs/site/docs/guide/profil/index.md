@@ -55,7 +55,11 @@ vous ne reconnaissez pas une connexion.
 
 ## Données personnelles
 
-- **Télécharger mes données** produit `my-data.json` : profil, adhésions, mandats, formations, historique, documents signés.
+- **Télécharger mes données** produit `my-data.json` : profil, adhésions, mandats, formations, historique, documents signés,
+  et ce que d'autres services savent de vous : connexions, rôles, clés d'API, emprunts, notes de frais, demandes d'achat,
+  événements et invitations, projets et tâches, commandes créées, activité dans l'inventaire, impressions 3D, fiche client,
+  fichiers envoyés, notifications, compte Discord, journal d'audit de vos actions. Une partie marquée `partial` ou `unavailable` n'a pas pu être lue
+  en entier : recommencez plus tard. `not_included` liste ce qui n'y figure pas encore.
 - Vos coordonnées privées sont chiffrées avec une clé qui vous est propre.
 - Le journal d'audit ne contient que des identifiants, jamais votre nom.
 - Les seuls cookies sont nécessaires au service : session, langue, thème.

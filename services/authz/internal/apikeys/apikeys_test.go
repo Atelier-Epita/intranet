@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -213,5 +214,43 @@ func TestValidation(t *testing.T) {
 	}
 	if active, _ := e.Store.FindKeys(ctx, store.KeyFilter{Active: true}); len(active) != 1 || active[0].ID != ok.ID {
 		t.Fatalf("revoke owner: %+v", active)
+	}
+}
+
+// TestSuspensionEvents: the gateway caches keys, so it must hear of every key of the member.
+func TestSuspensionEvents(t *testing.T) {
+	e := testenv.New(t, "")
+	ctx := testenv.Admin()
+	key := func(owner principal.OwnerKind, id string) string {
+		k, _, err := e.Keys.Create(ctx, owner, id, apikeys.Input{Name: "k"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return k.ID
+	}
+	a, b, gone := key(principal.OwnerUser, "u1"), key(principal.OwnerUser, "u1"), key(principal.OwnerUser, "u1")
+	key(principal.OwnerUser, "u2")
+	key(principal.OwnerProject, "u1")
+	if err := e.Keys.Revoke(ctx, gone); err != nil {
+		t.Fatal(err)
+	}
+	if err := errors.Join(e.Keys.SuspendUser(ctx, "u1"), e.Keys.ResumeUser(ctx, "u1")); err != nil {
+		t.Fatal(err)
+	}
+	got := map[string][]string{}
+	for _, ev := range keyEvents(t, e) {
+		var d struct {
+			KeyID string `json:"key_id"`
+		}
+		_ = json.Unmarshal(ev.Data, &d)
+		if d.KeyID != ev.Subject {
+			t.Errorf("event %+v", ev)
+		}
+		got[ev.Type] = append(got[ev.Type], ev.Subject)
+	}
+	for _, typ := range []string{"authz.apikey.suspended", "authz.apikey.resumed"} {
+		if ids := got[typ]; len(ids) != 2 || !slices.Contains(ids, a) || !slices.Contains(ids, b) {
+			t.Errorf("%s: %v", typ, ids)
+		}
 	}
 }

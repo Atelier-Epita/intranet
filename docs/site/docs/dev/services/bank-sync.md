@@ -24,7 +24,7 @@ OpenAPI: [bank-sync](/dev/api/bank-sync).
 |---|---|
 | `wise` | Read-only API token. European profiles also need `WISE_SCA_PRIVATE_KEY`, whose public key is uploaded to Wise |
 | `enablebanking` | Consent given on the website of the bank, 180 days at most |
-| `mock` | Fake accounts for development; with an `institution`, it plays the consent flow |
+| `mock` | Fake accounts, refused in production; with an `institution`, it plays the consent flow |
 
 :::caution
 Wise and Enable Banking were tested against fakes of their documented API, not with real accounts.
@@ -67,19 +67,20 @@ cannot be renewed (409 `not_renewable`).
 
 | Topic | Content |
 |---|---|
-| out `bank.transaction.v1` | `imported`: account, site, amount, date, counterparty, remittance |
+| out `bank.transaction.v1` | `imported`: account, site, amount, date, and `texts`: counterparty and remittance, encrypted with the KEK |
 | out `bank.connection.v1` | `created`, `authorized`, `consent_expiring`, `consent_expired`, `deleted` |
 | out `audit.records.v1` | `bank.connection.*`, `bank.account.*`, `bank.transaction.list` |
 
 ## Data
 
-Database `bank`: `connections` (sealed credential), `accounts`, `transactions`, `data_keys`, `outbox`, `locks`.
+Database `bank`: `connections` (sealed credential), `accounts`, `transactions` (sealed counterparty and remittance), `data_keys`, `outbox`,
+`locks`. The start seals the transactions that older versions stored in clear.
 
 ## Configuration
 
 | Variable | Default | Description |
 |---|---|---|
-| `BANK_PROVIDERS` | `mock` | `mock`, `wise`, `enablebanking` |
+| `BANK_PROVIDERS` | `mock` | `wise`, `enablebanking`, or `mock`, refused with `APP_ENV=production`: set the variable there |
 | `BANK_SYNC_INTERVAL` | `6h` | Synchronisation |
 | `BANK_SYNC_LOOKBACK`, `BANK_SYNC_OVERLAP` | `2160h`, `72h` | First read, re-read window |
 | `BANK_CONSENT_CHECK_INTERVAL`, `BANK_CONSENT_NOTICE` | `1h`, `168h` | Expiry check, notice before the expiry |

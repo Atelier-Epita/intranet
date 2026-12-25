@@ -39,17 +39,17 @@ export function Fold({
       onToggle={(e) => setOpen(e.currentTarget.open)}
       data-ui
     >
-      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-lg font-semibold text-md text-primary outline-focus-ring focus-visible:outline-2">
+      <summary className="text-md text-primary outline-focus-ring flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-lg font-semibold focus-visible:outline-2">
         <span className="min-w-0">{title}</span>
         {count > 0 && <StatusBadge dot={false}>{count}</StatusBadge>}
         <ChevronDown
-          className="ml-auto size-5 shrink-0 text-fg-quaternary transition-transform group-open:rotate-180"
+          className="text-fg-quaternary ml-auto size-5 shrink-0 transition-transform group-open:rotate-180"
           aria-hidden="true"
         />
       </summary>
       {isOpen && (
         <div className="flex flex-col gap-4 pt-1 pb-2">
-          {hint && <p className="text-sm text-tertiary">{hint}</p>}
+          {hint && <p className="text-tertiary text-sm">{hint}</p>}
           {error && (
             <p role="alert" className="text-error-primary text-sm">
               {message(error)}

@@ -2,6 +2,7 @@ package payment_test
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/Atelier-Epita/intranet/pkg/testkit"
@@ -28,7 +29,7 @@ func TestReclassifyLegacyHistory(t *testing.T) {
 		t.Fatalf("first page %+v %v", page, err)
 	}
 	first, _ := e.Payments.LoadTransaction(ctx, "a1")
-	if first.Category != "frais-bancaires" || first.CounterpartyKey != "lcl" || first.CategoryReviewed {
+	if first.Category != "frais-bancaires" || !strings.HasPrefix(first.CounterpartyKey, "h1:") || first.CategoryReviewed {
 		t.Fatalf("a1 %+v", first)
 	}
 	if untouched, _ := e.Payments.LoadTransaction(ctx, "a3"); untouched.Category != "" {

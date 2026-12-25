@@ -75,7 +75,7 @@ export function ApprovalsWidget() {
             </Link>
           }
           aside={
-            <span className="inline-flex min-w-7 justify-center rounded-full bg-brand-solid px-2 py-0.5 font-semibold text-black text-sm">
+            <span className="bg-brand-solid inline-flex min-w-7 justify-center rounded-full px-2 py-0.5 text-sm font-semibold text-black">
               {row.count}
             </span>
           }

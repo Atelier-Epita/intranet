@@ -181,7 +181,7 @@ export function ProductionTree({ project, lines, rights, folders }: ProductionTr
           const searched = loaded.searched(data.source);
           return (
             <span className="flex min-w-0 flex-col">
-              <span className="font-semibold text-primary text-sm">{data.name}</span>
+              <span className="text-primary text-sm font-semibold">{data.name}</span>
               {searched > 0 && (
                 <span className="text-tertiary text-xs">
                   {t('projects.production.searched', { count: searched })}

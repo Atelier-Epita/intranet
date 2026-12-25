@@ -22,9 +22,9 @@ type DecimalKey = 'price' | 'quantity' | 'low_stock_threshold' | 'unit_cost';
 
 function Group({ legend, children }: { legend: string; children: ReactNode }) {
   return (
-    <fieldset className="flex flex-col gap-4 border-secondary border-t pt-4">
-      <legend className="pr-2 font-semibold text-primary text-sm">{legend}</legend>
-      <div className="grid @md:grid-cols-2 gap-4">{children}</div>
+    <fieldset className="border-secondary flex flex-col gap-4 border-t pt-4">
+      <legend className="text-primary pr-2 text-sm font-semibold">{legend}</legend>
+      <div className="grid gap-4 @md:grid-cols-2">{children}</div>
     </fieldset>
   );
 }
@@ -65,7 +65,7 @@ export function ItemFormFields({ values, onChange, errors, create }: ItemFormFie
 
   return (
     <>
-      <div className="grid @md:grid-cols-2 gap-4">
+      <div className="grid gap-4 @md:grid-cols-2">
         {create && (
           <SelectField
             label={t('inventory.fields.kind')}
@@ -140,8 +140,8 @@ export function ItemFormFields({ values, onChange, errors, create }: ItemFormFie
         />
       </Group>
       {!consumable && (trainings.data?.length ?? 0) > 0 && (
-        <fieldset className="flex flex-col gap-3 border-secondary border-t pt-4">
-          <legend className="pr-2 font-semibold text-primary text-sm">
+        <fieldset className="border-secondary flex flex-col gap-3 border-t pt-4">
+          <legend className="text-primary pr-2 text-sm font-semibold">
             {t('inventory.form.trainings')}
           </legend>
           {trainings.data?.map((tr) => (

@@ -10,19 +10,19 @@ function Box({ tone, children }: { tone: 'error' | 'success'; children: ReactNod
       role={tone === 'error' ? 'alert' : 'status'}
       className={
         tone === 'error'
-          ? 'flex gap-3 rounded-xl bg-error-primary p-4 text-sm ring-1 ring-error_subtle'
-          : 'flex gap-3 rounded-xl bg-success-primary p-4 text-sm ring-1 ring-success_subtle'
+          ? 'bg-error-primary ring-error_subtle flex gap-3 rounded-xl p-4 text-sm ring-1'
+          : 'bg-success-primary ring-success_subtle flex gap-3 rounded-xl p-4 text-sm ring-1'
       }
     >
       <Icon
         aria-hidden="true"
         className={
           tone === 'error'
-            ? 'size-5 shrink-0 text-fg-error-primary'
-            : 'size-5 shrink-0 text-fg-success-primary'
+            ? 'text-fg-error-primary size-5 shrink-0'
+            : 'text-fg-success-primary size-5 shrink-0'
         }
       />
-      <div className="min-w-0 flex-1 text-primary">{children}</div>
+      <div className="text-primary min-w-0 flex-1">{children}</div>
     </div>
   );
 }

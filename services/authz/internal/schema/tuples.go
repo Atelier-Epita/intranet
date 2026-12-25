@@ -44,10 +44,11 @@ func SubjectOf(kind model.SubjectKind, id string) Subject {
 	return Subject{Type: User, ID: id}
 }
 
-// GrantTuples returns the tuples of grants held by subject. Invalid grants are skipped.
+// GrantTuples returns the distinct tuples of grants held by subject, wildcards expanded. Invalid grants are skipped.
 func GrantTuples(grants []model.Grant, subject Subject) []Tuple {
 	var out []Tuple
-	for _, g := range grants {
+	seen := map[string]bool{}
+	for _, g := range ExpandAll(grants) {
 		p, ok := catalog.Get(g.Permission)
 		if !ok {
 			continue
@@ -57,7 +58,11 @@ func GrantTuples(grants []model.Grant, subject Subject) []Tuple {
 			continue
 		}
 		node, rel := t.Node(p)
-		out = append(out, Tuple{Entity: node, Relation: rel, Subject: subject})
+		tuple := Tuple{Entity: node, Relation: rel, Subject: subject}
+		if k := tuple.Key(); !seen[k] {
+			seen[k] = true
+			out = append(out, tuple)
+		}
 	}
 	return out
 }

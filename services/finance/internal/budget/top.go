@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"slices"
+	"time"
 
 	"github.com/Atelier-Epita/intranet/services/finance/internal/ledger"
 )
@@ -12,8 +13,11 @@ import (
 const maxTopScan = 200
 
 // CurrentYear returns the fiscal year containing today.
-func (s *Service) CurrentYear(ctx context.Context) int {
-	return ledger.FiscalYear(s.Clock.Now(), s.startMonth(ctx))
+func (s *Service) CurrentYear(ctx context.Context) int { return s.YearOf(ctx, s.Clock.Now()) }
+
+// YearOf returns the fiscal year of a date.
+func (s *Service) YearOf(ctx context.Context, t time.Time) int {
+	return ledger.FiscalYear(t, s.startMonth(ctx))
 }
 
 // ratio returns the consumed share of b in basis points (budgets without amount but with

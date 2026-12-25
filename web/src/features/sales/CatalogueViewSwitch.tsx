@@ -10,7 +10,7 @@ export function CatalogueViewSwitch() {
   const [view, setView] = useSearchParam('view');
   const current = view === 'table' ? 'table' : 'tree';
   return (
-    <fieldset className="flex rounded-lg p-0.5 ring-1 ring-primary ring-inset" data-ui>
+    <fieldset className="ring-primary flex rounded-lg p-0.5 ring-1 ring-inset" data-ui>
       <legend className="sr-only">{t('sales.catalogue.view')}</legend>
       {VIEWS.map((v) => (
         <button
@@ -19,7 +19,7 @@ export function CatalogueViewSwitch() {
           aria-pressed={current === v}
           onClick={() => current !== v && setView(v === 'table' ? v : undefined)}
           className={cx(
-            'touch-target relative min-h-9 cursor-pointer rounded-md px-3 font-semibold text-sm outline-focus-ring focus-visible:outline-2',
+            'touch-target outline-focus-ring relative min-h-9 cursor-pointer rounded-md px-3 text-sm font-semibold focus-visible:outline-2',
             current === v
               ? 'bg-brand-solid text-black shadow-xs'
               : 'text-quaternary hover:text-secondary',

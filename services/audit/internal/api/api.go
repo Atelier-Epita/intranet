@@ -13,6 +13,7 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/authzclient"
 	"github.com/Atelier-Epita/intranet/pkg/httpx"
 	"github.com/Atelier-Epita/intranet/pkg/pagination"
+	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/audit/internal/store"
 )
@@ -24,6 +25,7 @@ const Permission = "audit.record.read"
 type Reader interface {
 	Query(ctx context.Context, f store.Filter, limit int) ([]audit.Record, error)
 	Get(ctx context.Context, id string) (audit.Record, bool, error)
+	Own(ctx context.Context, userID, before string, limit int) ([]audit.Record, error)
 }
 
 // Handler serves the API.
@@ -37,6 +39,7 @@ var collection = arn.New("audit", arn.Wildcard, "record", arn.Wildcard)
 
 // Register mounts routes under /v1/audit.
 func (h *Handler) Register(r gin.IRouter) {
+	r.GET("/v1/audit/me/records", principal.RequireUser(), h.own)
 	g := r.Group("/v1/audit", h.authorize)
 	g.GET("/records", h.list)
 	g.GET("/records/:id", h.get)

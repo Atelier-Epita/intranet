@@ -79,6 +79,15 @@ func TestProductionRequirements(t *testing.T) {
 	}
 	setEnv(t, map[string]string{"SESSION_COOKIE_SECURE": "true",
 		"OIDC_ISSUER_URL": "https://sso.example.org/realms/atelier", "OIDC_CLIENT_SECRET": "s"})
+	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "KAFKA_TLS") || !strings.Contains(err.Error(), "VALKEY_PASSWORD") {
+		t.Fatalf("clear Kafka and Valkey accepted: %v", err)
+	}
+	t.Setenv("ALLOW_INSECURE_INTERNAL", "true")
+	if _, err := Load(); err != nil {
+		t.Fatalf("explicit opt-out: %v", err)
+	}
+	t.Setenv("ALLOW_INSECURE_INTERNAL", "")
+	setEnv(t, map[string]string{"KAFKA_TLS": "true", "KAFKA_SASL_USERNAME": "gateway", "KAFKA_SASL_PASSWORD": "p", "VALKEY_PASSWORD": "p"})
 	c, err := Load()
 	if err != nil || c.DevLoginEnabled() || !c.CookieSecure {
 		t.Fatalf("production: %v %+v", err, c)

@@ -56,7 +56,7 @@ export function GuildSection({ status }: { status: GuildStatus }) {
       cell: (g) => (
         <span className="flex min-w-0 items-center gap-3">
           <GuildIcon guild={g} />
-          <span className="truncate font-medium text-primary">{g.name}</span>
+          <span className="text-primary truncate font-medium">{g.name}</span>
         </span>
       ),
     },
@@ -100,10 +100,10 @@ export function GuildSection({ status }: { status: GuildStatus }) {
   return (
     <section aria-labelledby={`discord-${status}-title`} className="flex flex-col gap-3">
       <div>
-        <h2 id={`discord-${status}-title`} className="font-semibold text-lg text-primary">
+        <h2 id={`discord-${status}-title`} className="text-primary text-lg font-semibold">
           {t(`discord.lists.${status}`)}
         </h2>
-        <p className="text-sm text-tertiary">{t(`discord.lists.${status}Lead`)}</p>
+        <p className="text-tertiary text-sm">{t(`discord.lists.${status}Lead`)}</p>
       </div>
       {authorize.isError && (
         <ProblemAlert

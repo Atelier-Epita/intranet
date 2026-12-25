@@ -19,7 +19,8 @@ export const getAuthConfig = (signal?: Signal) => http.get<AuthConfig>('/v1/auth
 export const devLogin = (username: string, password: string) =>
   http.post<void>('/v1/auth/dev-login', { username, password });
 
-export const logout = () => http.post<void>('/v1/auth/logout');
+/** Ends the session; the answer names the logout page of the identity provider, if there is one. */
+export const logout = () => http.post<{ end_session_url?: string } | undefined>('/v1/auth/logout');
 
 export const getMe = (signal?: Signal) => http.get<Me>('/v1/auth/me', signal);
 

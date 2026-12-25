@@ -57,7 +57,7 @@ func (h *Handler) fill(ctx context.Context, sections ...section) error {
 
 // summary serves GET /v1/finance/summary: every section is filtered by the caller's Lookup scope
 // (unpaid: finance.invoice.read; approvals: finance.purchase.approve, finance.expense.approve,
-// own claims excluded; budgets: finance.budget.manage or finance.purchase.read on projects).
+// own requests and claims excluded; budgets: finance.budget.manage or finance.purchase.read on projects).
 func (h *Handler) summary(c *gin.Context) {
 	q := struct {
 		Site string `form:"site" binding:"max=64"`
@@ -75,7 +75,7 @@ func (h *Handler) summary(c *gin.Context) {
 		out.Unpaid = &u
 		return err
 	}}, section{access.PurchaseApprove, func(s authzclient.Scope) error {
-		n, err := sum.PendingPurchases(ctx, s, q.Site)
+		n, err := sum.PendingPurchases(ctx, s, q.Site, principal.FromContext(ctx).UserID()) //nolint:forbidigo // excludes own requests
 		pending.Purchases = &n
 		return err
 	}}, section{access.ExpenseApprove, func(s authzclient.Scope) error {

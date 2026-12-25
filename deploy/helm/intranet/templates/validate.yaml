@@ -1,0 +1,76 @@
+{{- /* Refuses unsafe settings, all reported at once. Renders nothing. */}}
+{{- $c := .Values.connections }}
+{{- $production := eq .Values.app.env "production" }}
+{{- $errors := list }}
+{{- $insecure := list }}
+{{- $used := dict }}
+{{- range $name, $_ := .Values.services }}
+{{- $cfg := include "intranet.svc" (dict "root" $ "name" $name) | fromJson }}
+{{- if $cfg.enabled }}
+{{- range $cfg.uses }}{{- $_ := set $used . true }}{{- end }}
+{{- if eq $name "bank-sync" }}
+{{- $providers := splitList "," (nospace (default "" (index $cfg.env "BANK_PROVIDERS"))) }}
+{{- if and $production (or (has "" $providers) (has "mock" $providers)) (not (hasKey $cfg.secretEnv "BANK_PROVIDERS")) }}
+{{- $errors = append $errors "services.bank-sync.env.BANK_PROVIDERS: name real providers (wise, enablebanking), the mock bank is refused in production" }}
+{{- end }}
+{{- end }}
+{{- if and (has "kafka" $cfg.uses) (not $insecure) }}
+{{- $cred := mergeOverwrite (deepCopy $c.kafka.credentials) (($cfg.kafka | default dict).credentials | default dict) }}
+{{- if not (and $cred.usernameKey $cred.passwordKey) }}
+{{- $insecure = append $insecure "connections.kafka.credentials: usernameKey and passwordKey are required (SASL)" }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- if not (or .Values.networkPolicy.cilium.enabled .Values.networkPolicy.kubernetes.enabled .Values.networkPolicy.allowNone) }}
+{{- $errors = append $errors "networkPolicy: enable cilium or kubernetes, or set networkPolicy.allowNone=true to run without any network policy" }}
+{{- end }}
+{{- with .Values.trustedProxies }}
+{{- if not (or .none (and .public .pods)) }}
+{{- $errors = append $errors "trustedProxies: set public (sources of the public Gateway) and pods (pod network), or none=true when visitors reach the pods directly" }}
+{{- end }}
+{{- end }}
+{{- with .Values.secrets.principal }}
+{{- if not (and .signingKey .publicKey .serviceKeys) }}
+{{- $errors = append $errors "secrets.principal: signingKey, publicKey and serviceKeys are required" }}
+{{- end }}
+{{- end }}
+{{- if and $used.kafka (not $c.kafka.tls.enabled) }}
+{{- $insecure = append $insecure "connections.kafka.tls.enabled must be true" }}
+{{- end }}
+{{- if or $used.valkey $used.documensoServer }}
+{{- if not $c.valkey.tls.enabled }}
+{{- $insecure = append $insecure "connections.valkey.tls.enabled must be true" }}
+{{- end }}
+{{- if and $used.valkey (not $c.valkey.credentials.key) }}
+{{- $insecure = append $insecure "connections.valkey.credentials.key is required (password)" }}
+{{- end }}
+{{- end }}
+{{- if or $used.permify $used.permifyServer }}
+{{- if not $c.permify.apiKey.key }}
+{{- $insecure = append $insecure "connections.permify.apiKey.key is required (preshared key)" }}
+{{- end }}
+{{- if not $c.permify.tls.enabled }}
+{{- $insecure = append $insecure "connections.permify.tls.enabled must be true" }}
+{{- end }}
+{{- end }}
+{{- if $used.documensoServer }}
+{{- $v := $c.valkey }}
+{{- $s := $c.s3 }}
+{{- $core := include "intranet.secretName" (dict "root" . "secret" $v.credentials.secret "suffix" "valkey") }}
+{{- $own := include "intranet.secretName" (dict "root" . "secret" $v.documenso.credentials.secret "suffix" "documenso-valkey") }}
+{{- if or (not $v.documenso.credentials.passwordKey) (and (eq $core $own) (eq $v.credentials.key $v.documenso.credentials.passwordKey)) }}
+{{- $insecure = append $insecure "connections.valkey.documenso.credentials: Documenso needs its own password, not the one of the sessions" }}
+{{- end }}
+{{- $core = include "intranet.secretName" (dict "root" . "secret" $s.credentials.secret "suffix" "s3") }}
+{{- $own = include "intranet.secretName" (dict "root" . "secret" $s.documenso.credentials.secret "suffix" "documenso-s3") }}
+{{- if or (not $s.documenso.credentials.secretKeyKey) (and (eq $core $own) (eq $s.credentials.secretKeyKey $s.documenso.credentials.secretKeyKey)) }}
+{{- $insecure = append $insecure "connections.s3.documenso.credentials: Documenso needs its own S3 key, limited to its bucket" }}
+{{- end }}
+{{- end }}
+{{- if and $insecure (not .Values.app.allowInsecureInternal) }}
+{{- $errors = concat $errors $insecure (list "app.allowInsecureInternal=true accepts the insecure connections above, only on a network that encrypts and restricts them") }}
+{{- end }}
+{{- if $errors }}
+{{- fail (printf "\n\nUnsafe or incomplete values (see the chart README, \"Security\"):\n  - %s\n" (join "\n  - " $errors)) }}
+{{- end }}

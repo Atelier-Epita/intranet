@@ -3,9 +3,9 @@ import type { ReactNode } from 'react';
 /** Label and value side by side in a `<dl>` divided by rules. */
 export function DetailRow({ label, children }: { label: ReactNode; children: ReactNode }) {
   return (
-    <div className="grid @md:grid-cols-[11rem_minmax(0,1fr)] @md:gap-4 gap-1 py-3">
-      <dt className="font-medium text-sm text-tertiary">{label}</dt>
-      <dd className="min-w-0 break-words text-primary text-sm max-sm:text-md">{children}</dd>
+    <div className="grid gap-1 py-3 @md:grid-cols-[11rem_minmax(0,1fr)] @md:gap-4">
+      <dt className="text-tertiary text-sm font-medium">{label}</dt>
+      <dd className="text-primary max-sm:text-md min-w-0 text-sm break-words">{children}</dd>
     </div>
   );
 }

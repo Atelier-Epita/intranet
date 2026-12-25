@@ -10,11 +10,12 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/docstore"
 	"github.com/Atelier-Epita/intranet/pkg/ids"
 	"github.com/Atelier-Epita/intranet/pkg/mongox"
+	"github.com/Atelier-Epita/intranet/services/files/internal/delegate"
 	"github.com/Atelier-Epita/intranet/services/files/internal/media"
 )
 
-// load returns a live file after checking the permission derived from its owner.
-func (s *Service) load(ctx context.Context, id string, write bool) (File, error) {
+// load returns a live file once authorize, called with its owner, allows it.
+func (s *Service) load(ctx context.Context, id string, authorize func(ctx context.Context, a Access, f File) error) (File, error) {
 	if !ids.Valid(id) {
 		return File{}, errNotFound
 	}
@@ -27,7 +28,7 @@ func (s *Service) load(ctx context.Context, id string, write bool) (File, error)
 	}
 	a, err := accessOf(f)
 	if err == nil {
-		err = s.authorize(ctx, a, write)
+		err = authorize(ctx, a, f)
 	}
 	if err != nil {
 		return File{}, err
@@ -35,14 +36,21 @@ func (s *Service) load(ctx context.Context, id string, write bool) (File, error)
 	return f, nil
 }
 
+func (s *Service) authorizeRead(ctx context.Context, a Access, f File) error {
+	df := described(f)
+	return s.authorize(ctx, a, delegate.ActionRead, &df)
+}
+
 // Get returns the metadata of a file.
-func (s *Service) Get(ctx context.Context, id string) (File, error) { return s.load(ctx, id, false) }
+func (s *Service) Get(ctx context.Context, id string) (File, error) {
+	return s.load(ctx, id, s.authorizeRead)
+}
 
 // List returns up to limit live files of an owner after the given ID, ascending.
 func (s *Service) List(ctx context.Context, owner string, parents []string, after string, limit int) ([]File, error) {
 	a, err := ParseAccess(owner, parents)
 	if err == nil {
-		err = s.authorize(ctx, a, false)
+		err = s.authorize(ctx, a, delegate.ActionRead, nil)
 	}
 	if err != nil {
 		return nil, err
@@ -60,7 +68,7 @@ func (s *Service) URL(ctx context.Context, id, variant string) (Link, error) {
 	if variant == "" {
 		variant = media.Original
 	}
-	f, err := s.load(ctx, id, false)
+	f, err := s.load(ctx, id, s.authorizeRead)
 	if err != nil {
 		return Link{}, err
 	}
@@ -79,7 +87,7 @@ func (s *Service) URL(ctx context.Context, id, variant string) (Link, error) {
 // Content opens the original of a file, for services that cannot reach the public download URL; the
 // caller closes it.
 func (s *Service) Content(ctx context.Context, id string) (Variant, io.ReadCloser, error) {
-	f, err := s.load(ctx, id, false)
+	f, err := s.load(ctx, id, s.authorizeRead)
 	if err != nil {
 		return Variant{}, nil, err
 	}
@@ -96,7 +104,7 @@ func (s *Service) Content(ctx context.Context, id string) (Variant, io.ReadClose
 
 // Delete soft-deletes a file; the purge job removes its objects after the purge delay.
 func (s *Service) Delete(ctx context.Context, id string) error {
-	f, err := s.load(ctx, id, true)
+	f, err := s.load(ctx, id, s.authorizeDelete)
 	if err != nil {
 		return err
 	}

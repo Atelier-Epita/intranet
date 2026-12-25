@@ -18,10 +18,21 @@ const jobBatch = 500
 
 func (s *Service) schedule(p *Person, from time.Time) {
 	archive, shred := from.Add(s.PhotoRetention), from.Add(s.ArchiveRetention)
-	if p.Status == StatusActive {
+	if p.Status == StatusActive || p.archivable() {
 		p.ArchiveAt = &archive
 	}
 	p.ShredAt = &shred
+}
+
+// archivable reports whether p holds data deleted at archive.
+func (p Person) archivable() bool { return p.PhotoKey != "" || p.Email != "" || p.Phone != "" }
+
+// limitArchived gives a photo or contact added to an archived person its own retention.
+func (s *Service) limitArchived(p *Person) {
+	if p.Status == StatusArchived && p.ArchiveAt == nil && p.archivable() {
+		at := s.Now.Now().Add(s.PhotoRetention)
+		p.ArchiveAt = &at
+	}
 }
 
 // borrowing reports whether a sheet of the person still holds items or awaits checkout.
@@ -123,13 +134,32 @@ func (s *Service) expire(ctx context.Context, field string, statuses []string, f
 // ArchiveDue deletes the ID photo and contact of persons whose photo retention elapsed.
 // Names and birth date are kept (archive) until ShredDue.
 func (s *Service) ArchiveDue(ctx context.Context) (int, error) {
-	return s.expire(ctx, "archive_at", []string{StatusActive}, s.archive)
+	if err := s.scheduleLeftovers(ctx); err != nil {
+		return 0, err
+	}
+	return s.expire(ctx, "archive_at", []string{StatusActive, StatusArchived}, s.archive)
+}
+
+// scheduleLeftovers dates the photo and contact added to archived persons before limitArchived existed.
+func (s *Service) scheduleLeftovers(ctx context.Context) error {
+	set := bson.D{{Key: "$exists", Value: true}}
+	_, err := s.Store.Persons.UpdateMany(ctx, bson.D{
+		{Key: "status", Value: StatusArchived}, {Key: "archive_at", Value: bson.D{{Key: "$exists", Value: false}}},
+		{Key: "$or", Value: bson.A{bson.D{{Key: "photo_key", Value: set}}, bson.D{{Key: "email", Value: set}}, bson.D{{Key: "phone", Value: set}}}},
+	}, bson.D{{Key: "$set", Value: bson.D{{Key: "archive_at", Value: s.Now.Now().Add(s.PhotoRetention)}}}})
+	if err != nil {
+		return unavailable(err)
+	}
+	return nil
 }
 
 func (s *Service) archive(ctx context.Context, p Person) error {
 	data := ArchivedData{PhotoDeleted: p.PhotoKey != "", ShredAt: p.ShredAt}
 	if err := s.deletePhoto(ctx, p); err != nil {
 		return err
+	}
+	if _, err := s.Store.DropEventContacts(ctx, p.ID); err != nil {
+		return unavailable(err)
 	}
 	now := s.Now.Now()
 	p.Email, p.Phone, p.Channels, p.PhotoKey, p.PhotoType = "", "", nil, "", ""

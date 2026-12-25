@@ -51,17 +51,20 @@ func run(ctx context.Context) error {
 	}
 
 	inventory := clients.NewInventory(cfg.InventoryURL, cfg.HTTPTimeout, signer)
-	poster := &stock.Poster{Inventory: inventory, DB: app.DB}
+	authz := authzclient.New(cfg.AuthzURL)
+	poster := &stock.Poster{Inventory: inventory, Authz: authz, DB: app.DB}
+	keys := cryptox.NewKeyring(app.DB, kek)
 	devices := &device.Service{Store: st, Keys: clients.NewKeys(cfg.AuthzURL, cfg.HTTPTimeout, signer),
-		Keyring: cryptox.NewKeyring(app.DB, kek), OfflineAfter: cfg.OfflineAfter, Log: app.Log}
+		Keyring: keys, OfflineAfter: cfg.OfflineAfter, Log: app.Log}
 	jobs := &job.Service{Store: st, Poster: poster, AckTimeout: cfg.AckTimeout, MaxAttempts: cfg.MaxAttempts,
 		RunTimeout: cfg.RunTimeout, OfflineAfter: cfg.OfflineAfter}
 	prints := &printing.Service{Store: st, Devices: devices, Moonraker: moonraker.New(cfg.HTTPTimeout, false), Poster: poster, Log: app.Log}
 	(&api.Handler{Devices: devices, Jobs: jobs, Prints: prints, Labels: inventory,
 		ProjectLabels: clients.NewProjects(cfg.ProjectsURL, cfg.HTTPTimeout, signer), LocationLabels: clients.LocationLabels{Inventory: inventory},
-		Authz: authzclient.New(cfg.AuthzURL)}).Register(app.Server.Engine)
+		Authz: authz}).Register(app.Server.Engine)
 
 	app.Consume(consumer.Group, consumer.Topics, consumer.Handler(jobs, prints, app.Log))
+	app.Every("devices-rewrap", cryptox.RewrapInterval, "data keys rewrapped", keys.Rewrap)
 	every(app, "devices-maintenance", cfg.MaintenanceInterval, "device maintenance",
 		steps(devices.MarkOffline, jobs.Unroute, jobs.Redeliver, jobs.RetryStock, prints.RetryStock))
 	every(app, "devices-moonraker", cfg.MoonrakerInterval, "moonraker prints synchronised", prints.SyncDue)

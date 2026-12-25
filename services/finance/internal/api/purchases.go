@@ -44,10 +44,13 @@ func (h *Handler) purchases() docs[purchase.Purchase] {
 }
 
 func (h *Handler) registerPurchases(g *gin.RouterGroup) {
-	d, approver := h.purchases(), can[purchase.Purchase](h, access.PurchaseApprove)
+	d := h.purchases()
 	g.GET("", h.listPurchases)
 	g.POST("", create(d, can[purchase.Purchase](h, access.PurchaseRequest), h.Purchases.Prepare,
 		func(ctx context.Context, p purchase.Purchase, _ purchase.Input) (purchase.Purchase, error) {
+			if err := h.mayCharge(ctx, h.purchaseCharge(ctx, p), charge{}); err != nil {
+				return p, err
+			}
 			return h.Purchases.Create(ctx, p)
 		}))
 	g.GET("/:id", d.get)
@@ -58,6 +61,10 @@ func (h *Handler) registerPurchases(g *gin.RouterGroup) {
 			if err := move(ctx, h.requesterOrApprover, moved, p.ProjectID, in.ProjectID); err != nil {
 				return p, err
 			}
+			moved.BudgetID = in.BudgetID
+			if err := h.mayCharge(ctx, h.purchaseCharge(ctx, moved), h.purchaseCharge(ctx, p)); err != nil {
+				return p, err
+			}
 			return h.Purchases.Update(ctx, p, in)
 		}))
 	to := func(status string, allow guard[purchase.Purchase]) gin.HandlerFunc {
@@ -65,12 +72,29 @@ func (h *Handler) registerPurchases(g *gin.RouterGroup) {
 			return h.Purchases.Move(ctx, p, status, in)
 		})
 	}
-	g.POST("/:id/approve", to(purchase.StatusApproved, approver))
-	g.POST("/:id/refuse", to(purchase.StatusRefused, approver))
+	decide := func(status string) gin.HandlerFunc {
+		return change(d, http.StatusOK, required, h.purchaseApprover, func(ctx context.Context, p purchase.Purchase, in decision) (purchase.Purchase, error) {
+			if err := reviewed(in.Version, p.Version); err != nil {
+				return p, err
+			}
+			return h.Purchases.Move(ctx, p, status, purchase.Decision{Comment: in.Comment})
+		})
+	}
+	g.POST("/:id/approve", decide(purchase.StatusApproved))
+	g.POST("/:id/refuse", decide(purchase.StatusRefused))
 	g.POST("/:id/order", to(purchase.StatusOrdered, h.requesterOrApprover))
 	g.POST("/:id/receive", change(d, http.StatusOK, optional, h.requesterOrApprover, h.Purchases.Receive))
 	g.POST("/:id/cancel", to(purchase.StatusCancelled, h.requesterOrApprover))
-	g.POST("/:id/invoice", change(d, http.StatusOK, required, approver, h.Purchases.AttachInvoice))
+	g.POST("/:id/invoice", change(d, http.StatusOK, required, can[purchase.Purchase](h, access.PurchaseApprove), h.Purchases.AttachInvoice))
+}
+
+// purchaseApprover holds finance.purchase.approve and is not the requester (no self-approval).
+func (h *Handler) purchaseApprover(ctx context.Context, p purchase.Purchase) error {
+	by := principal.FromContext(ctx)
+	if p.RequestedBy == by.ID || p.RequestedBy == by.UserID() { //nolint:forbidigo // refuses self-approval, keys included
+		return problem.Forbidden("a purchase cannot be approved by its requester").WithCode("self_approval")
+	}
+	return can[purchase.Purchase](h, access.PurchaseApprove)(ctx, p)
 }
 
 // requesterOrApprover lets the requester (still allowed to request) or an approver act.

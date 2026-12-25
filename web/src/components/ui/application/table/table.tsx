@@ -202,7 +202,7 @@ interface TableRowProps<T extends object>
   extends AriaRowProps<T>,
     Omit<
       ComponentPropsWithRef<'tr'>,
-      'children' | 'className' | 'onClick' | 'slot' | 'style' | 'id'
+      'children' | 'className' | 'onClick' | 'onFocus' | 'onBlur' | 'slot' | 'style' | 'id'
     > {
   highlightSelectedRow?: boolean;
   size?: 'sm' | 'md';

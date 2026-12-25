@@ -58,7 +58,7 @@ export function PreviewButton<I>({ prepare, fetch, size = 'md', lead }: PreviewB
         >
           {preview.isError && <ProblemAlert error={preview.error} />}
           {preview.isPending && (
-            <p role="status" className="py-10 text-center text-sm text-tertiary">
+            <p role="status" className="text-tertiary py-10 text-center text-sm">
               {t('finance.preview.loading')}
             </p>
           )}
@@ -81,7 +81,7 @@ function PdfFrame({ blob, title }: { blob: Blob; title: string }) {
       <iframe
         title={title}
         src={url}
-        className="h-[70dvh] w-full rounded-xl bg-white ring-1 ring-secondary"
+        className="ring-secondary h-[70dvh] w-full rounded-xl bg-white ring-1"
       />
     )
   );

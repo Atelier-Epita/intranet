@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/Atelier-Epita/intranet/pkg/attachment"
 	"github.com/Atelier-Epita/intranet/pkg/authzclient"
@@ -76,12 +78,13 @@ func (h *Handler) Register(r gin.IRouter) {
 	pub.GET("/events", h.publicEvents)
 	pub.GET("/events/:id", h.publicEvent)
 	pub.GET("/calendar.ics", h.publicICS)
-	pub.GET("/calendar/:file", h.tokenICS)
+	pub.GET("/calendar/:file", hidePath, h.tokenICS)
 
 	g := r.Group("/v1/events", principal.RequireAuth())
 	g.GET("", h.list)
 	g.POST("", h.create)
 	g.GET("/occurrences", h.occurrences)
+	g.GET("/me/invitations", principal.RequireUser(), h.myInvitations)
 	g.GET("/me/calendar-token", h.getToken)
 	g.POST("/me/calendar-token", h.issueToken)
 	g.DELETE("/me/calendar-token", h.revokeToken)
@@ -90,6 +93,11 @@ func (h *Handler) Register(r gin.IRouter) {
 	g.PATCH("/:id", h.update)
 	g.DELETE("/:id", h.remove)
 	attachment.Register(r, store.Service, h.authorizeAttachment)
+}
+
+// hidePath replaces the path of the request span by its route: the path of a personal feed holds its token.
+func hidePath(c *gin.Context) {
+	trace.SpanFromContext(c.Request.Context()).SetAttributes(attribute.String("url.path", c.FullPath()))
 }
 
 func params(c *gin.Context) (pagination.Params, bool) {

@@ -25,10 +25,12 @@ type File struct {
 
 // Upstream fakes inventory, files, the object storage, vision and signatures on one HTTP server.
 type Upstream struct {
-	URL      string
-	mu       sync.Mutex
-	Items    map[string]clients.Item
-	Files    map[string]File
+	URL   string
+	mu    sync.Mutex
+	Items map[string]clients.Item
+	Files map[string]File
+	// Members are the names of the members in the directory, by ID.
+	Members  map[string]string
 	Codes    []clients.Code
 	Identity clients.Identity
 	// OnItem is called for every item read, if set.
@@ -49,6 +51,7 @@ func NewUpstream(t testing.TB) *Upstream {
 	u := &Upstream{Items: map[string]clients.Item{}, Files: map[string]File{}, status: map[string]int{}, tokens: map[string]string{},
 		envelopes: map[string]*signing.Envelope{}, requests: map[string]signing.NewEnvelope{},
 		photos: map[string][]byte{}}
+	u.Members = map[string]string{Admin: "Grace Hopper", Member: "Ada Lovelace", Other: "Alan Turing"}
 	srv := httptest.NewServer(http.HandlerFunc(u.serve))
 	t.Cleanup(srv.Close)
 	u.URL = srv.URL
@@ -104,7 +107,10 @@ func (u *Upstream) serve(w http.ResponseWriter, r *http.Request) {
 		u.inventory(w, p)
 	case strings.HasPrefix(p, "/v1/files/"), strings.HasPrefix(p, "/internal/v1/files/"):
 		service = "files"
-		u.files(w, p)
+		u.files(w, r)
+	case p == "/v1/members/directory":
+		service = "members"
+		u.directory(w, r.URL.Query().Get("ids"))
 	case strings.HasPrefix(p, "/"+Bucket+"/"):
 		u.bucket(w, r)
 	case strings.HasPrefix(p, "/internal/v1/envelopes"):
@@ -132,13 +138,24 @@ func (u *Upstream) inventory(w http.ResponseWriter, p string) {
 	w.WriteHeader(http.StatusNotFound)
 }
 
-func (u *Upstream) files(w http.ResponseWriter, p string) {
-	rest := strings.TrimPrefix(strings.TrimPrefix(p, "/internal"), "/v1/files/")
+func (u *Upstream) directory(w http.ResponseWriter, id string) {
+	items := []map[string]string{}
+	if name, ok := u.Members[id]; ok {
+		items = append(items, map[string]string{"id": id, "display_name": name})
+	}
+	writeJSON(w, map[string]any{"items": items})
+}
+
+func (u *Upstream) files(w http.ResponseWriter, r *http.Request) {
+	rest := strings.TrimPrefix(strings.TrimPrefix(r.URL.Path, "/internal"), "/v1/files/")
 	id, sub, _ := strings.Cut(rest, "/")
 	f, ok := u.Files[id]
 	switch {
 	case !ok:
 		w.WriteHeader(http.StatusNotFound)
+	case r.Method == http.MethodDelete:
+		delete(u.Files, id)
+		w.WriteHeader(http.StatusNoContent)
 	case sub == "content":
 		_, _ = w.Write(f.Data)
 	default:

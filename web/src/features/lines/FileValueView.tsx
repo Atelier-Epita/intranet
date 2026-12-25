@@ -18,7 +18,7 @@ export function FileThumb({ file }: { file: FileValue }) {
     <img
       src={local}
       alt={file.name}
-      className={`${THUMB} rounded-lg bg-secondary object-cover ring-1 ring-secondary`}
+      className={`${THUMB} bg-secondary ring-secondary rounded-lg object-cover ring-1`}
     />
   );
 }
@@ -38,7 +38,7 @@ export function FileLink({ file }: { file: PersonalizationFile }) {
     <span className="inline-flex max-w-full flex-col">
       <button
         type="button"
-        className="inline-flex max-w-full cursor-pointer items-center gap-1 rounded text-left text-brand-secondary outline-focus-ring hover:underline focus-visible:outline-2"
+        className="text-brand-secondary outline-focus-ring inline-flex max-w-full cursor-pointer items-center gap-1 rounded text-left hover:underline focus-visible:outline-2"
         title={t('sales.lines.openFile')}
         onClick={() => open.mutate()}
       >

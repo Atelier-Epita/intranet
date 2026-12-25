@@ -16,6 +16,7 @@ const (
 )
 
 // PII groups the identifying fields; in events and documents every value is sealed with the person key.
+// Events never hold the contact, which is deleted long before the key: see withoutContact.
 type PII struct {
 	FirstName string `bson:"first_name,omitempty" json:"first_name,omitempty"`
 	LastName  string `bson:"last_name,omitempty" json:"last_name,omitempty"`
@@ -52,10 +53,24 @@ type ShreddedData struct {
 	ShreddedAt time.Time `bson:"shredded_at" json:"shredded_at"`
 }
 
-// convert applies fn, SealString or OpenString of the keyring, to every field of p.
-func (p PII) convert(ctx context.Context, subject string, fn func(ctx context.Context, subject, v string) (string, error)) (PII, error) {
-	for _, f := range []*string{&p.FirstName, &p.LastName, &p.BirthDate, &p.Email, &p.Phone} {
-		v, err := fn(ctx, subject, *f)
+// withoutContact returns p without e-mail and phone.
+func (p PII) withoutContact() PII {
+	p.Email, p.Phone = "", ""
+	return p
+}
+
+// Names of the identity fields in the keyring.
+const (
+	fieldFirstName = "first_name"
+	fieldLastName  = "last_name"
+	fieldPhoto     = "photo"
+)
+
+// convert applies fn, SealField or OpenField of the keyring, to every field of p.
+func (p PII) convert(ctx context.Context, subject string, fn func(ctx context.Context, subject, field, v string) (string, error)) (PII, error) {
+	for name, f := range map[string]*string{fieldFirstName: &p.FirstName, fieldLastName: &p.LastName,
+		"birth_date": &p.BirthDate, "email": &p.Email, "phone": &p.Phone} {
+		v, err := fn(ctx, subject, name, *f)
 		if err != nil {
 			return PII{}, err
 		}

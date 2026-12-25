@@ -28,7 +28,7 @@ export function StatusTab({ device, onDeleted }: { device: Device; onDeleted: ()
   const metadata = Object.entries(device.metadata ?? {});
   return (
     <Columns side={<Admin device={device} onDeleted={onDeleted} />}>
-      <dl className="divide-y divide-secondary">
+      <dl className="divide-secondary divide-y">
         <DetailRow label={t('devices.fields.kind')}>
           <KindLabel kind={device.kind} />
         </DetailRow>
@@ -74,7 +74,7 @@ function Admin({ device, onDeleted }: { device: Device; onDeleted: () => void })
   return (
     <section aria-labelledby="credentials-title" className="flex flex-col gap-3">
       <SectionHeader titleId="credentials-title" title={t('devices.credentials.title')} />
-      <p className="text-sm text-tertiary">
+      <p className="text-tertiary text-sm">
         {device.key_prefix
           ? t('devices.credentials.prefix', { prefix: device.key_prefix })
           : t('devices.credentials.none')}

@@ -208,7 +208,7 @@ export function SheetFlow({
           focusOnMount={continued}
         />
         {current !== 'sign' && (
-          <p className="rounded-xl bg-secondary px-3 py-2 text-sm">
+          <p className="bg-secondary rounded-xl px-3 py-2 text-sm">
             {t('borrowing.create.borrowerIs', { name: sheet.borrower.display_name })}
           </p>
         )}

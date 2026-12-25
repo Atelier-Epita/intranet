@@ -186,7 +186,7 @@ function QuoteDetails({ quote, onDeleted }: { quote: Quote; onDeleted: () => voi
       />
       <LinesTable lines={quote.lines} />
       <TotalsView totals={quote.totals} title={t('finance.totals.saved')} />
-      {quote.notes && <p className="whitespace-pre-line text-sm text-tertiary">{quote.notes}</p>}
+      {quote.notes && <p className="text-tertiary text-sm whitespace-pre-line">{quote.notes}</p>}
       {dialog.element}
     </div>
   );

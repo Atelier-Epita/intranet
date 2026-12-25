@@ -23,6 +23,9 @@ func (h *Handler) registerExpenses(g *gin.RouterGroup) {
 	g.GET("", h.listExpenses)
 	g.POST("", create(d, submit, h.Expenses.Prepare,
 		func(ctx context.Context, e expense.Expense, _ expense.Input) (expense.Expense, error) {
+			if err := h.mayCharge(ctx, h.expenseCharge(ctx, e), charge{}); err != nil {
+				return e, err
+			}
 			return h.Expenses.Create(ctx, e)
 		}))
 	g.GET("/:id", d.get)
@@ -30,6 +33,10 @@ func (h *Handler) registerExpenses(g *gin.RouterGroup) {
 		moved := e
 		moved.ProjectID = in.ProjectID
 		if err := move(ctx, submit, moved, e.ProjectID, in.ProjectID); err != nil {
+			return e, err
+		}
+		moved.BudgetID, moved.Date = in.BudgetID, in.Date
+		if err := h.mayCharge(ctx, h.expenseCharge(ctx, moved), h.expenseCharge(ctx, e)); err != nil {
 			return e, err
 		}
 		return h.Expenses.Update(ctx, e, in)
@@ -41,11 +48,11 @@ func (h *Handler) registerExpenses(g *gin.RouterGroup) {
 		}
 		return submit(ctx, e)
 	}, h.Expenses.Submit))
-	type decision struct {
-		Comment string `json:"comment" binding:"max=1000"`
-	}
 	decide := func(approve bool) gin.HandlerFunc {
-		return change(d, http.StatusOK, optional, h.expenseApprover, func(ctx context.Context, e expense.Expense, in decision) (expense.Expense, error) {
+		return change(d, http.StatusOK, required, h.expenseApprover, func(ctx context.Context, e expense.Expense, in decision) (expense.Expense, error) {
+			if err := reviewed(in.Version, e.Version); err != nil {
+				return e, err
+			}
 			return h.Expenses.Decide(ctx, e, approve, in.Comment)
 		})
 	}

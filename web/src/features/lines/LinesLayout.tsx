@@ -62,12 +62,12 @@ export function LinesLayout({
   return (
     <div
       className={
-        tree ? 'grid @3xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-start gap-3' : undefined
+        tree ? 'grid items-start gap-3 @3xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]' : undefined
       }
     >
       {tree && (
         // The "Move to…" form of the tree is not the one around the lines: its submission stops here.
-        <div className="@3xl:sticky @3xl:top-0 min-w-0" onSubmit={(e) => e.stopPropagation()}>
+        <div className="min-w-0 @3xl:sticky @3xl:top-0" onSubmit={(e) => e.stopPropagation()}>
           {tree}
         </div>
       )}

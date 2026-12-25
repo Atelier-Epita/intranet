@@ -38,7 +38,7 @@ export function DueChips({ value, onChange }: { value: string; onChange: (due: s
           aria-pressed={c.value === value}
           onClick={() => onChange(c.value)}
           className={cx(
-            'min-h-11 cursor-pointer rounded-full px-4 py-2 font-semibold text-sm outline-focus-ring ring-1 ring-primary ring-inset focus-visible:outline-2 focus-visible:outline-offset-2',
+            'outline-focus-ring ring-primary min-h-11 cursor-pointer rounded-full px-4 py-2 text-sm font-semibold ring-1 ring-inset focus-visible:outline-2 focus-visible:outline-offset-2',
             c.value === value
               ? 'bg-brand-solid text-white ring-transparent'
               : 'bg-primary text-secondary hover:bg-primary_hover',

@@ -129,6 +129,27 @@ paths:
                   trainings: {type: array, items: {$ref: '#/components/schemas/Validation'}}
                   history: {type: array, items: {$ref: '#/components/schemas/HistoryEntry'}}
                   signed_documents: {type: array, items: {$ref: '#/components/schemas/DocumentSignature'}}
+                  services:
+                    type: object
+                    description: |
+                      What the other services hold about the caller, by section (`logins`, `role_assignments`, `api_keys`,
+                      `second_factors`, `borrowings`, `borrowing_sheets_created`, `events_created`, `event_invitations`,
+                      `calendar_link`, `expense_claims`, `purchase_requests`, `finance_customer_record`, `projects`, `project_tasks`,
+                      `sales_orders_created`, `inventory_activity`, `inventory_issues_reported`, `device_prints`, `profile_files`,
+                      `files_uploaded`, `notifications`, `notification_preferences`, `webhooks`, `discord_account`, `audit_records`). Every section is always present.
+                    additionalProperties:
+                      type: object
+                      required: [status, items]
+                      properties:
+                        status:
+                          type: string
+                          enum: [complete, partial, unavailable]
+                          description: Anything but `complete` means that data is missing; try again later
+                        items: {type: array, items: {type: object}}
+                  not_included:
+                    type: array
+                    items: {type: string}
+                    description: Data that no service gives to its owner yet, empty when there is none
         default: {$ref: '#/components/responses/Problem'}
   /v1/members/export.csv:
     get:
@@ -137,7 +158,7 @@ paths:
       description: |
         Columns: `id,first_name,last_name,display_name,workspace_email,personal_email,phone,poles,site,status`.
         UTF-8 with BOM, `,` separator; multi-valued cells (`poles`, `site`) are joined with `|`.
-        Cells starting with `= + - @` are prefixed with `'` (formula injection). Accepts the list filters.
+        A `'` is added before `= + - @` at the start of a cell or after a separator inside it (formula injection). Accepts the list filters.
       parameters:
         - {name: q, in: query, schema: {type: string}}
         - {name: status, in: query, schema: {type: string}}
@@ -230,7 +251,7 @@ paths:
   /v1/members/provisionings:
     get:
       operationId: listProvisionings
-      summary: Pending and failed provisionings (members.member.create)
+      summary: Pending and failed provisionings, removed 30 days after the last attempt by default (members.member.create)
       parameters:
         - $ref: '#/components/parameters/limit'
         - $ref: '#/components/parameters/cursor'
@@ -542,7 +563,7 @@ paths:
     parameters: [{$ref: '#/components/parameters/id'}]
     get:
       operationId: getMember
-      summary: Get a member (self or members.member.read)
+      summary: Get a member (self or members.member.read; a deleted one also needs members.member.delete, else 404)
       parameters:
         - {name: private, in: query, description: Include private fields (members.member.read_private, sensitive, audited), schema: {type: boolean}}
       responses:

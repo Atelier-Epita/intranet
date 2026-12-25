@@ -85,13 +85,14 @@ func BuyerOf(c party.Party) Buyer {
 }
 
 // convert applies fn (seal or open) to the fields encrypted for individuals.
-func (b *Buyer) convert(ctx context.Context, fn func(ctx context.Context, subject, s string) (string, error)) error {
+func (b *Buyer) convert(ctx context.Context, fn func(ctx context.Context, subject, field, s string) (string, error)) error {
 	if !b.Sealed {
 		return nil
 	}
 	a := &b.Address
-	for _, f := range []*string{&b.Name, &b.Email, &a.Line1, &a.Line2, &a.PostalCode, &a.City} {
-		v, err := fn(ctx, b.CustomerID, *f)
+	for name, f := range map[string]*string{"name": &b.Name, "email": &b.Email, "address.line1": &a.Line1,
+		"address.line2": &a.Line2, "address.postal_code": &a.PostalCode, "address.city": &a.City} {
+		v, err := fn(ctx, b.CustomerID, "buyer."+name, *f)
 		if err != nil {
 			return err
 		}

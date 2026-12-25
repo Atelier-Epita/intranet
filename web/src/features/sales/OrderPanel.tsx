@@ -105,7 +105,7 @@ function OrderDetails({ order, onDeleted }: { order: Order; onDeleted: () => voi
       <OrderPromotionsList order={order} />
       <OrderStock order={order} />
       <TotalsView totals={order.totals} title={t('finance.totals.saved')} />
-      {order.notes && <p className="whitespace-pre-line text-sm text-tertiary">{order.notes}</p>}
+      {order.notes && <p className="text-tertiary text-sm whitespace-pre-line">{order.notes}</p>}
       <OrderDocuments
         order={order}
         onOpen={(doc) =>

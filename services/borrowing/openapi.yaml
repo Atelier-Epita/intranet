@@ -32,12 +32,14 @@ info:
     unresolved sheet, the photo and contact are deleted after `BORROWING_ID_PHOTO_RETENTION` (default 1 day,
     status `archived`), names and birth date are crypto-shredded after `BORROWING_ARCHIVE_RETENTION`
     (default 5 years, status `erased`; sheets then show a pseudonym). Nothing is deleted while a sheet
-    is unresolved.
+    is unresolved: sheets left before the checkout are cancelled after `BORROWING_DRAFT_RETENTION` (default
+    14 days without a change). The signed copies of a sheet are kept `BORROWING_SIGNED_RETENTION_YEARS` (default
+    5 years) after the last return, even once the borrower is erased, then deleted.
 
     Events: `borrowing.sheet.v1` (`created`, `updated`, `submitted`, `approved`, `checked_out`
     {sheet_id, site_id, item_ids}, `items_returned` {sheet_id, item_ids}, `returned`, `cancelled`),
     `borrowing.person.v1` (`created`, `updated`, `photo_replaced`, `reactivated`, `archived`, `shredded`;
-    identity fields sealed), `borrowing.reminder.v1` (`due_soon`, `overdue`; identifiers only).
+    names and birth date sealed, no contact), `borrowing.reminder.v1` (`due_soon`, `overdue`; identifiers only).
 servers:
   - url: https://api.atelier-maker.fr
 security:
@@ -58,17 +60,21 @@ paths:
       tags: [internal]
       x-internal: true
       operationId: authorizeAttachment
-      summary: Files delegate - may the caller read or write the files of a sheet?
+      summary: Files delegate - may the caller read, add or delete the files of a sheet?
       description: |
         Called by the files service when the permission it derives from the owner ARN
         (`borrowing.sheet.read` / `borrowing.sheet.update`) is denied. The caller principal token is forwarded
-        in `X-Atl-Principal` (required). Owner: `atl:borrowing:<site>:sheet/<id>`.
+        in `X-Atl-Principal` (required). Owner: `atl:borrowing:<site>:sheet/<id>` (photos, older signed copies) or
+        `atl:borrowing:<site>:sheet/<id>/signature/<id>` (signed copies: written by the signatures service only).
 
         - `read`: same rule as `GET /v1/borrowing/sheets/{id}` (member borrower, creator, `borrowing.sheet.read`,
-          `read_all`, `approve`).
+          `read_all`, `approve`). Once the borrower is erased, a signed copy, or a request without `file.id`, needs
+          `borrowing.identity.read` instead.
         - `write`: the member borrower and the creator while the sheet is `draft`, `awaiting_signature`,
           `pending_approval` (checkout photos), `checked_out` or `partially_returned` (return photos); otherwise
           `borrowing.sheet.update`.
+        - `delete`: a photo by its uploader (`file.uploaded_by`) while the sheet is `draft`; a signed copy by the
+          borrowing service only.
       security: []
       parameters:
         - {name: X-Atl-Principal, in: header, required: true, schema: {type: string}, description: Caller principal token}
@@ -378,7 +384,9 @@ paths:
       description: |
         Token and URL of the borrower's signing page, to embed it or show it as a QR code on the
         borrower's phone. The token lets anyone holding it sign: never log or store it (`no-store`).
-        Same access as editing the sheet.
+        For a member borrower, only that member
+        or a holder of `borrowing.sheet.update` gets it (not the creator of the sheet: 403); for an external one,
+        same access as editing the sheet.
       responses:
         '200':
           description: The signing session
@@ -391,6 +399,7 @@ paths:
                   token: {type: string}
                   signing_url: {type: string, format: uri}
                   qr: {type: string, description: 'PNG data URL of `signing_url`, to sign on the borrower phone'}
+        '403': {$ref: '#/components/responses/Problem'}
         '409': {$ref: '#/components/responses/Problem'}
         default: {$ref: '#/components/responses/Problem'}
     delete:
@@ -513,7 +522,14 @@ components:
       properties:
         owner: {type: string, maxLength: 256, description: 'Owner ARN, e.g. atl:borrowing:paris:sheet/01J…'}
         parents: {type: array, maxItems: 8, items: {type: string}, description: Parents stored with the file (ignored)}
-        action: {type: string, enum: [read, write]}
+        action: {type: string, enum: [read, write, delete]}
+        file:
+          type: object
+          description: The file to read or delete; only its purpose for an upload, absent for a list
+          properties:
+            id: {type: string}
+            purpose: {type: string}
+            uploaded_by: {type: string}
     Problem:
       type: object
       required: [title, status, code]
@@ -606,8 +622,8 @@ components:
           required: [kind]
           properties:
             kind: {type: string, enum: [member, external]}
-            member_id: {type: string, description: Keycloak ID (member)}
-            display_name: {type: string, description: Member name snapshot (member)}
+            member_id: {type: string, description: 'Keycloak ID of an existing member, whose name comes from the directory'}
+            display_name: {type: string, deprecated: true, description: Ignored}
             person_id: {type: string, description: External person ID (external)}
         item_ids: {type: array, maxItems: 100, items: {type: string}, description: May be empty for a draft}
         due_at: {type: string, format: date-time, description: Future, within 366 days}
@@ -670,10 +686,10 @@ components:
             requested_at: {type: string, format: date-time}
         signature:
           type: object
-          required: [file_id, signer_name, signed_at]
+          required: [signer_name, signed_at]
           properties:
-            file_id: {type: string, description: Signed PDF (file of the sheet)}
-            certificate_file_id: {type: string, description: Signing certificate PDF (file of the sheet)}
+            file_id: {type: string, description: Signed PDF; absent once its retention ended}
+            certificate_file_id: {type: string, description: Signing certificate PDF; absent once its retention ended}
             signer_name: {type: string}
             signed_at: {type: string, format: date-time}
         returns: {type: array, items: {$ref: '#/components/schemas/Return'}}

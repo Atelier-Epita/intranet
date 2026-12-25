@@ -40,14 +40,14 @@ export function BorrowerStep({ onChoose }: { onChoose: (b: Borrower) => void }) 
         onChange={(v) => setChoice(v as Choice)}
         size="md"
       >
-        <p className="font-semibold text-primary text-sm">{t('borrowing.borrower.who')}</p>
+        <p className="text-primary text-sm font-semibold">{t('borrowing.borrower.who')}</p>
         {choices.map((c) => (
           <RadioButton
             key={c}
             value={c}
             label={t(`borrowing.borrower.choices.${c}`)}
             // Phones: one large card per choice.
-            className="max-sm:rounded-xl max-sm:selected:bg-brand-primary max-sm:p-4 max-sm:ring-1 max-sm:ring-secondary max-sm:selected:ring-2 max-sm:selected:ring-brand"
+            className="max-sm:selected:bg-brand-primary max-sm:ring-secondary max-sm:selected:ring-2 max-sm:selected:ring-brand max-sm:rounded-xl max-sm:p-4 max-sm:ring-1"
           />
         ))}
       </RadioGroup>
@@ -98,7 +98,7 @@ export function BorrowerStep({ onChoose }: { onChoose: (b: Borrower) => void }) 
           {creating ? (
             <section
               aria-label={t('borrowing.person.new')}
-              className="rounded-xl bg-secondary p-3 ring-1 ring-secondary sm:p-4"
+              className="bg-secondary ring-secondary rounded-xl p-3 ring-1 sm:p-4"
             >
               <ExternalPersonForm
                 onCreated={(p) =>

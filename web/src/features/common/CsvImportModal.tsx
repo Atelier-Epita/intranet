@@ -129,7 +129,7 @@ export function CsvImportModal<R extends CsvReport>(props: CsvImportModalProps<R
         {mutation.isError && <ProblemAlert error={mutation.error} />}
         {errors.length > 0 && (
           <div role="alert" className="flex flex-col gap-3">
-            <p className="font-semibold text-error-primary text-sm">
+            <p className="text-error-primary text-sm font-semibold">
               {t(`${texts}.invalid`, { count: errors.length })}
             </p>
             <DataTable

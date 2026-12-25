@@ -13,6 +13,9 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"go.opentelemetry.io/otel"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
 	"github.com/Atelier-Epita/intranet/pkg/config"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
@@ -140,5 +143,31 @@ func TestRunShutdown(t *testing.T) {
 func TestToSnake(t *testing.T) {
 	if got := jsonName("input.DisplayName.SubID"); got != "display_name.sub_id" {
 		t.Fatalf("got %q", got)
+	}
+}
+
+// TestSpanHidesTokens: the request spans never hold the token of a personal calendar.
+func TestSpanHidesTokens(t *testing.T) {
+	rec := tracetest.NewSpanRecorder()
+	old := otel.GetTracerProvider()
+	otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(rec)))
+	t.Cleanup(func() { otel.SetTracerProvider(old) })
+	s := newTestServer()
+	for path, want := range map[string]string{
+		"/v1/public/calendar/s3cret.ics": "/v1/public/calendar/*",
+		"/v1/public/settings":            "/v1/public/settings",
+		"/v1/members/u1":                 "/v1/members/u1",
+	} {
+		do(s, http.MethodGet, path, "")
+		spans := rec.Ended()
+		got := ""
+		for _, a := range spans[len(spans)-1].Attributes() {
+			if a.Key == "url.path" {
+				got = a.Value.AsString()
+			}
+		}
+		if got != want {
+			t.Errorf("%s: url.path %q, want %q", path, got, want)
+		}
 	}
 }

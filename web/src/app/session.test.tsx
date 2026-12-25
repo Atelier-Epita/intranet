@@ -39,6 +39,20 @@ describe('loadSession', () => {
     await expect(loadSession('/app')).resolves.toEqual(me);
   });
 
+  it('removes what another user left in the tab, not what the same user did', async () => {
+    fetchMock.mockImplementation(async () => jsonResponse(me));
+    await loadSession('/app');
+    sessionStorage.setItem('atl-borrowing-draft', '{}');
+    queryClient.clear();
+    await loadSession('/app');
+    expect(sessionStorage.getItem('atl-borrowing-draft')).toBe('{}');
+
+    fetchMock.mockImplementation(async () => jsonResponse({ ...me, id: 'kc-2' }));
+    queryClient.clear();
+    await loadSession('/app');
+    expect(sessionStorage.getItem('atl-borrowing-draft')).toBeNull();
+  });
+
   it('redirects to the login page on 401', async () => {
     fetchMock.mockResolvedValue(
       jsonResponse({ title: 'Unauthorized', status: 401 }, { status: 401 }),

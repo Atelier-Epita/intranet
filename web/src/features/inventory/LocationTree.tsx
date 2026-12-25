@@ -58,7 +58,7 @@ export function LocationTree({
               onAction={(key) =>
                 void navigate({ to: '/app/inventory', search: { site, location: String(key) } })
               }
-              className="flex flex-col gap-0.5 rounded-xl bg-primary p-1.5 outline-focus-ring ring-1 ring-secondary focus-visible:outline-2"
+              className="bg-primary outline-focus-ring ring-secondary flex flex-col gap-0.5 rounded-xl p-1.5 ring-1 focus-visible:outline-2"
             >
               {nodes.map((node) => (
                 <Node key={node.id} node={node} />
@@ -81,7 +81,7 @@ function Node({ node }: { node: Location }) {
       textValue={node.name}
       hasChildItems={!children.isSuccess || children.data.length > 0}
       className={({ isFocusVisible }) =>
-        cx('rounded-lg outline-none', isFocusVisible && 'ring-2 ring-brand ring-inset')
+        cx('rounded-lg outline-none', isFocusVisible && 'ring-brand ring-2 ring-inset')
       }
     >
       <TreeItemContent>
@@ -110,7 +110,7 @@ function Loading({ level }: { level: number }) {
   const { t } = useTranslation();
   return (
     <div
-      className="py-2 text-sm text-tertiary"
+      className="text-tertiary py-2 text-sm"
       style={{ paddingInlineStart: `${level * 1.25 + 0.5}rem` }}
     >
       {t('common.loading')}
@@ -156,7 +156,7 @@ function NodeRow(props: {
   }
   return (
     <div
-      className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg pr-1 hover:bg-primary_hover"
+      className="hover:bg-primary_hover flex min-h-11 cursor-pointer items-center gap-2 rounded-lg pr-1"
       style={{ paddingInlineStart: `${(level - 1) * 1.25}rem` }}
     >
       {hasChildItems ? (
@@ -165,7 +165,7 @@ function NodeRow(props: {
           aria-label={t(`inventory.locations.${isExpanded ? 'collapse' : 'expand'}`, {
             name: node.name,
           })}
-          className="touch-target relative inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-fg-quaternary hover:bg-secondary"
+          className="touch-target text-fg-quaternary hover:bg-secondary relative inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md"
         >
           <ChevronRight
             className={cx('size-4 transition-transform', isExpanded && 'rotate-90')}
@@ -175,7 +175,7 @@ function NodeRow(props: {
       ) : (
         <span className="size-8 shrink-0" aria-hidden="true" />
       )}
-      <span className="min-w-0 flex-1 truncate font-medium text-primary text-sm">{node.name}</span>
+      <span className="text-primary min-w-0 flex-1 truncate text-sm font-medium">{node.name}</span>
       <StatusBadge dot={false} className="max-sm:hidden">
         {typeName}
       </StatusBadge>

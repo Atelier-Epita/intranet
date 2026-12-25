@@ -65,7 +65,11 @@ func (h *Handler) updateType(c *gin.Context) {
 	if !httpx.BindJSON(c, &in) {
 		return
 	}
-	if t, ok := h.loadType(c, PermTraining); ok {
+	t, ok := h.loadType(c, PermTraining)
+	if ok && in.Site != t.Site { // moving it also needs the permission on the target
+		ok = h.check(c, PermTraining, training.ARN(t.ID), siteParents(in.Site)...)
+	}
+	if ok {
 		reply(c, http.StatusOK)(h.Trainings.UpdateType(c.Request.Context(), t.ID, in))
 	}
 }
@@ -101,6 +105,9 @@ func (h *Handler) validate(c *gin.Context) {
 	}
 	ctx := c.Request.Context()
 	m, err := h.Members.Load(ctx, c.Param("id"))
+	if err == nil {
+		err = h.hidden(ctx, m)
+	}
 	if err != nil {
 		httpx.Fail(c, err)
 		return

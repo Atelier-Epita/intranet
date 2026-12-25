@@ -47,6 +47,7 @@ func TestLookupSubjects(t *testing.T) {
 	}{
 		{"bad", "x", connect.CodeUnauthenticated},
 		{user, "inventory.issue.handle", connect.CodePermissionDenied},
+		{sign("events", principal.KindService), "inventory.issue.handle", connect.CodePermissionDenied},
 		{svc, "unknown", connect.CodeInvalidArgument},
 		{svc, "badtarget", connect.CodeInvalidArgument},
 	}

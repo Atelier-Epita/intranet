@@ -40,7 +40,7 @@ function Status({ status: s }: { status: PlatformStatus }) {
       <div>
         <StatusBadge tone={tone}>{t(`finance.eInvoicing.platform.${state}`)}</StatusBadge>
       </div>
-      <p className="text-sm text-tertiary">{t(`finance.eInvoicing.platform.help.${state}`)}</p>
+      <p className="text-tertiary text-sm">{t(`finance.eInvoicing.platform.help.${state}`)}</p>
       {s.configured && (
         <DetailList
           items={[

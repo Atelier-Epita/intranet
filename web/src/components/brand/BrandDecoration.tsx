@@ -33,7 +33,7 @@ export function BrandDecoration({
     <div
       aria-hidden="true"
       className={cx(
-        'pointer-events-none absolute inset-0 select-none overflow-hidden rounded-[inherit]',
+        'pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit] select-none',
         className,
       )}
     >

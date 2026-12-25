@@ -27,7 +27,7 @@ export function CopyButton({ value, label }: { value: string; label?: string }) 
       >
         {label ?? t('copy.copy')}
       </Button>
-      <span role="status" className="ml-2 text-sm text-tertiary">
+      <span role="status" className="text-tertiary ml-2 text-sm">
         {state === 'copied' && t('copy.copied')}
         {state === 'failed' && t('copy.failed')}
       </span>

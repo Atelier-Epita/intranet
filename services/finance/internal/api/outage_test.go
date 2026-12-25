@@ -23,7 +23,7 @@ func (x *harness) sweep(user string, check func(method, path string, w *httptest
 	cust := x.customer()
 	supplier := x.do(http.MethodPost, "/v1/finance/suppliers", treasurer, map[string]any{"kind": "company", "name": "Bois"}, http.StatusCreated)
 	inv := id("invoices", treasurer, map[string]any{"customer_id": cust, "lines": lines()})
-	x.do(http.MethodPost, "/v1/finance/invoices/"+inv+"/issue", treasurer, nil, http.StatusOK)
+	x.do(http.MethodPost, "/v1/finance/invoices/"+inv+"/issue", treasurer, x.reviewed("/v1/finance/invoices/"+inv), http.StatusOK)
 	allocations := []map[string]any{{"kind": "invoice", "id": inv, "amount_cents": 1000}}
 	pay := id("payments", treasurer, map[string]any{"date": "2026-10-07", "method": "transfer", "incoming": true, "amount_cents": 1000, "allocations": allocations})
 	if err := x.env.Payments.Ingest(testenv.Service(), payment.Transaction{ID: "t1", SiteID: "paris", AmountCents: 1000, Currency: "EUR",
@@ -51,7 +51,7 @@ func (x *harness) sweep(user string, check func(method, path string, w *httptest
 		"title": "T", "subject": "S", "lines": lines(), "fiscal_year": 2026, "amount_cents": 1000, "date": "2026-10-07",
 		"method": "transfer", "incoming": true, "category": "travel", "group": "g", "direction": "debit", "comment": "c",
 		"allocations": allocations, "status": "sent", "valid_until": "2026-12-01", "number": "F-2024-0001", "issue_date": "2024-01-02",
-		"reference": "R"}
+		"reference": "R", "version": 1}
 	before()
 	for _, r := range x.routes {
 		rest, ok := strings.CutPrefix(r.Path, "/v1/finance/")
@@ -97,7 +97,15 @@ func TestStoreOutageSweep(t *testing.T) {
 
 func TestAuthzOutageSweep(t *testing.T) {
 	x := newHarness(t)
-	x.sweep(treasurer, x.unavailable, func() { x.authz.Fail = true })
+	x.sweep(treasurer, func(method, path string, w *httptest.ResponseRecorder) {
+		if path == "/v1/finance/me/customers" { // needs no permission: only the caller's own (here none)
+			if w.Code != http.StatusOK || w.Body.String() != `{"items":[]}` {
+				t.Errorf("%s %s: %d %s", method, path, w.Code, w.Body)
+			}
+			return
+		}
+		x.unavailable(method, path, w)
+	}, func() { x.authz.Fail = true })
 }
 
 // TestDeniedSweep: no route opens anything without a session or without permissions.

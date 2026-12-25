@@ -28,6 +28,8 @@ type KEK interface {
 type AESKEK struct {
 	id   string
 	aead cipher.AEAD
+	// others are the KEKs that only unwrap, by ID (see WithDecryptOnly).
+	others map[string]*AESKEK
 }
 
 // NewAESKEK builds a KEK from a 32-byte key.
@@ -54,6 +56,23 @@ func NewAESKEKFromBase64(s string) (*AESKEK, error) {
 
 // ID identifies the KEK (fingerprint), stored next to wrapped keys for rotation.
 func (k *AESKEK) ID() string { return k.id }
+
+// WithDecryptOnly returns k also able to unwrap the keys wrapped by others, during a rotation.
+func (k *AESKEK) WithDecryptOnly(others ...*AESKEK) *AESKEK {
+	out := &AESKEK{id: k.id, aead: k.aead, others: map[string]*AESKEK{}}
+	for _, o := range others {
+		out.others[o.id] = o
+	}
+	return out
+}
+
+// UnwrapWith decrypts a DEK wrapped by the KEK of the given ID.
+func (k *AESKEK) UnwrapWith(id string, wrapped []byte) ([]byte, error) {
+	if o := k.others[id]; id != k.id && o != nil {
+		return o.Unwrap(wrapped)
+	}
+	return k.Unwrap(wrapped)
+}
 
 // Wrap encrypts a DEK.
 func (k *AESKEK) Wrap(dek []byte) ([]byte, error) { return seal(k.aead, dek, []byte("dek")) }

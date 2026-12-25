@@ -37,6 +37,7 @@ type Env struct {
 	Store *store.Store
 	Bank  *bank.Service
 	Keys  *cryptox.Keyring
+	KEK   cryptox.KEK
 	Fake  *Fake
 	Clock *testkit.Clock
 }
@@ -63,8 +64,8 @@ func New(t testing.TB) *Env {
 	fake := &Fake{Txs: map[string][]provider.Transaction{}, SessionSecret: "session-secret"}
 	keys := cryptox.NewKeyring(db, kek)
 	return &Env{
-		Outbox: testkit.Outbox{DB: db}, Store: st, Keys: keys, Fake: fake, Clock: clock,
-		Bank: &bank.Service{Store: st, Keys: keys, Providers: provider.NewRegistry(&mock.Mock{Clock: clock.Now}, fake), Settings: Settings,
+		Outbox: testkit.Outbox{DB: db}, Store: st, Keys: keys, KEK: kek, Fake: fake, Clock: clock,
+		Bank: &bank.Service{Store: st, Keys: keys, KEK: kek, Providers: provider.NewRegistry(&mock.Mock{Clock: clock.Now}, fake), Settings: Settings,
 			Log: testkit.Logger(), Clock: clock.Now},
 	}
 }

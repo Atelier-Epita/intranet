@@ -6,11 +6,11 @@ export function SensitiveNotice() {
   const { t } = useTranslation();
   return (
     <p
-      className="flex items-start gap-2 rounded-lg bg-secondary px-3 py-2 text-sm text-tertiary ring-1 ring-secondary"
+      className="bg-secondary text-tertiary ring-secondary flex items-start gap-2 rounded-lg px-3 py-2 text-sm ring-1"
       role="note"
       data-ui
     >
-      <ShieldTick className="mt-0.5 size-4 shrink-0 text-fg-brand-primary" aria-hidden="true" />
+      <ShieldTick className="text-fg-brand-primary mt-0.5 size-4 shrink-0" aria-hidden="true" />
       <span>{t('common.sensitiveHint')}</span>
     </p>
   );

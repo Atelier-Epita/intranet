@@ -45,7 +45,7 @@ export function MemberFormFields({
 
   return (
     <>
-      <div className="grid @md:grid-cols-2 gap-4">
+      <div className="grid gap-4 @md:grid-cols-2">
         {names && text('first_name', 64)}
         {names && text('last_name', 64)}
         {text('display_name', 64)}

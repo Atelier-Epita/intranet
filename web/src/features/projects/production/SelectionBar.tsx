@@ -84,12 +84,12 @@ export function SelectionBar({ project, rights }: { project: string; rights: Pro
       className={cx(
         'flex w-full flex-col gap-3',
         !(phone && slot) &&
-          'sticky bottom-2 z-20 rounded-xl bg-primary p-3 shadow-lg ring-1 ring-primary',
+          'bg-primary ring-primary sticky bottom-2 z-20 rounded-xl p-3 shadow-lg ring-1',
       )}
       data-ui
     >
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <p className="font-semibold text-primary text-sm" aria-live="polite">
+        <p className="text-primary text-sm font-semibold" aria-live="polite">
           {t('projects.production.selected', { count: items.length })}
         </p>
         <Button color="link-gray" size="sm" onPress={clear}>

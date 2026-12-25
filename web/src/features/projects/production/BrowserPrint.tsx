@@ -49,7 +49,7 @@ export function BrowserPrint({
   const error = print.error ?? download.error;
   return (
     <PanelSection title={t('projects.production.labels.browser')}>
-      <div className="grid @md:grid-cols-2 gap-3">
+      <div className="grid gap-3 @md:grid-cols-2">
         <SelectField
           label={t('projects.production.labels.paper')}
           value={layout}

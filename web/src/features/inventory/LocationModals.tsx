@@ -65,7 +65,7 @@ export function LocationFormModal({ site, parent, location, onClose }: LocationF
         onChange={setName}
       />
       {errors.name === 'no_slash' && (
-        <p role="alert" className="-mt-2 text-error-primary text-sm">
+        <p role="alert" className="text-error-primary -mt-2 text-sm">
           {t('inventory.locations.noSlash')}
         </p>
       )}

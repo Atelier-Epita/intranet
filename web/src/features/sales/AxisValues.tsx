@@ -47,7 +47,7 @@ export function AxisValues({
 
   return (
     <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
-      <legend className="mb-2 flex items-center gap-3 font-medium text-secondary text-sm">
+      <legend className="text-secondary mb-2 flex items-center gap-3 text-sm font-medium">
         {axis.label}
         {isOwn && (
           <Button size="xs" color="link-color" onPress={onReset}>
@@ -59,12 +59,12 @@ export function AxisValues({
         {values.map((value) => (
           <li
             key={value}
-            className="inline-flex max-w-full items-center gap-1 rounded-full bg-secondary py-1 pr-1 pl-3 text-secondary text-sm ring-1 ring-secondary ring-inset"
+            className="bg-secondary text-secondary ring-secondary inline-flex max-w-full items-center gap-1 rounded-full py-1 pr-1 pl-3 text-sm ring-1 ring-inset"
           >
             <span className="truncate">{value}</span>
             <button
               type="button"
-              className="touch-target inline-flex size-6 cursor-pointer items-center justify-center rounded-full text-fg-quaternary outline-focus-ring hover:bg-primary_hover focus-visible:outline-2"
+              className="touch-target text-fg-quaternary outline-focus-ring hover:bg-primary_hover inline-flex size-6 cursor-pointer items-center justify-center rounded-full focus-visible:outline-2"
               aria-label={t('sales.variants.removeValue', { value })}
               onClick={() =>
                 onChange(

@@ -8,7 +8,7 @@ import type { ReactNode } from 'react';
 export function Columns({ children, side }: { children: ReactNode; side: ReactNode }) {
   return (
     <div className="@container" data-ui>
-      <div className="grid @2xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] @2xl:gap-x-10 gap-y-6">
+      <div className="grid gap-y-6 @2xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] @2xl:gap-x-10">
         <div className="flex min-w-0 flex-col gap-6">{children}</div>
         <div className="flex min-w-0 flex-col gap-6">{side}</div>
       </div>

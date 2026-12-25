@@ -1,6 +1,10 @@
 name: sec
 
 on:
+  schedule:
+    - cron: "17 3 * * 1"
+  # Called by ci.yml on release tags: a failure here blocks the publication.
+  workflow_call:
   workflow_dispatch:
 
 permissions:
@@ -9,19 +13,19 @@ permissions:
 jobs:
   cfg:
     runs-on: ubuntu-latest
-    container: harbor.prod.atelier-maker.fr/ghcr/catthehacker/ubuntu:act-24.04
+    container: harbor.prod.atelier-maker.fr/ghcr/catthehacker/ubuntu:act-24.04@sha256:b16070ea8c32ec0059f729a9951fbfe0377db4666ffcb6958eafb6b9741c5d39
     outputs:
       go: ${{ steps.m.outputs.go }}
       img: ${{ steps.m.outputs.img }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - id: m
         uses: ./.forgejo/actions/mods
 
   go:
     needs: cfg
     runs-on: ubuntu-latest
-    container: harbor.prod.atelier-maker.fr/ghcr/catthehacker/ubuntu:act-24.04
+    container: harbor.prod.atelier-maker.fr/ghcr/catthehacker/ubuntu:act-24.04@sha256:b16070ea8c32ec0059f729a9951fbfe0377db4666ffcb6958eafb6b9741c5d39
     strategy:
       fail-fast: false
       matrix:
@@ -30,11 +34,12 @@ jobs:
       run:
         working-directory: ${{ matrix.m }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.forgejo/actions/go
-      - run: go run github.com/securego/gosec/v2/cmd/gosec@v2.30.0 -fmt sarif -out gosec.sarif -stdout -verbose text ./...
+      # Report only: golangci-lint already runs gosec, with the reviewed exceptions, and gates every change.
+      - run: go run github.com/securego/gosec/v2/cmd/gosec@v2.31.0 -no-fail -fmt sarif -out gosec.sarif -stdout -verbose text ./...
       - if: ${{ !cancelled() }}
-        run: go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 ./...
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
       - if: ${{ !cancelled() }}
         uses: ./.forgejo/actions/sarif
         with:
@@ -43,11 +48,14 @@ jobs:
 
   osv:
     runs-on: ubuntu-latest
-    container: harbor.prod.atelier-maker.fr/ghcr/catthehacker/ubuntu:act-24.04
+    container: harbor.prod.atelier-maker.fr/ghcr/catthehacker/ubuntu:act-24.04@sha256:b16070ea8c32ec0059f729a9951fbfe0377db4666ffcb6958eafb6b9741c5d39
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.forgejo/actions/go
-      - run: go run github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.7.1 scan source -r --format sarif . > osv.sarif
+      # Report only (exit code 1: vulnerabilities found): it also lists those without a fix or out of reach.
+      - run: |
+          GOBIN="$RUNNER_TEMP" go install github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.8.1
+          "$RUNNER_TEMP/osv-scanner" scan source -r --format sarif . > osv.sarif || [ $? -eq 1 ]
       - if: ${{ !cancelled() }}
         uses: ./.forgejo/actions/sarif
         with:
@@ -56,13 +64,17 @@ jobs:
 
   trivy:
     runs-on: ubuntu-latest
-    container: harbor.prod.atelier-maker.fr/ghcr/catthehacker/ubuntu:act-24.04
+    container: harbor.prod.atelier-maker.fr/ghcr/catthehacker/ubuntu:act-24.04@sha256:b16070ea8c32ec0059f729a9951fbfe0377db4666ffcb6958eafb6b9741c5d39
     steps:
-      - uses: actions/checkout@v7
-      - uses: https://github.com/aquasecurity/trivy-action@v0.36.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: https://github.com/aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: fs
           scanners: vuln,secret,misconfig
+          # go.mod files ignore the versions selected by go.work: govulncheck and the image scans cover Go.
+          # The packages of docs/site only build static pages, whose image is scanned; osv reports them.
+          skip-files: "**/go.mod,docs/site/pnpm-lock.yaml"
+          ignore-unfixed: true
           severity: HIGH,CRITICAL
           limit-severities-for-sarif: true
           format: sarif
@@ -82,7 +94,7 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.cfg.outputs.img) }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - id: i
         uses: ./.forgejo/actions/img
         with:
@@ -92,7 +104,7 @@ jobs:
           args: ${{ matrix.args }}
           bc: ${{ matrix.bc }}
           load: "true"
-      - uses: https://github.com/aquasecurity/trivy-action@v0.36.0
+      - uses: https://github.com/aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: ${{ steps.i.outputs.ref }}
           severity: HIGH,CRITICAL
@@ -109,13 +121,16 @@ jobs:
 
   semgrep:
     runs-on: ubuntu-latest
-    container: semgrep/semgrep:1.186.0
+    container: semgrep/semgrep:1.190.0@sha256:7addb2e70ff1a67e571b3b5ace219c6148b3cb0ba533008a6e1cf5d6ef164402
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Gates on errors. Excluded rules: covered by gitleaks and by gosec, where the exceptions are reviewed.
       - run: >
-          semgrep scan --metrics=off --error --sarif --output semgrep.sarif
+          semgrep scan --metrics=off --error --severity ERROR --sarif --output semgrep.sarif
           --config p/default --config p/golang --config p/typescript
           --config p/python --config p/dockerfile --config p/secrets
+          --exclude-rule generic.secrets.security.detected-generic-secret.detected-generic-secret
+          --exclude-rule go.lang.security.audit.dangerous-exec-command.dangerous-exec-command
       - if: ${{ !cancelled() }}
         uses: ./.forgejo/actions/sarif
         with:
@@ -124,13 +139,16 @@ jobs:
 
   leaks:
     runs-on: ubuntu-latest
-    container: harbor.prod.atelier-maker.fr/ghcr/catthehacker/ubuntu:act-24.04
+    container: harbor.prod.atelier-maker.fr/ghcr/catthehacker/ubuntu:act-24.04@sha256:b16070ea8c32ec0059f729a9951fbfe0377db4666ffcb6958eafb6b9741c5d39
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - run: curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz | tar xz gitleaks
-      - run: ./gitleaks git --redact --report-format sarif --report-path gitleaks.sarif .
+      - run: |
+          curl -sSfL -o "$RUNNER_TEMP/gitleaks.tar.gz" https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
+      - run: '"$RUNNER_TEMP/gitleaks" git --config .forgejo/gitleaks.toml --redact --report-format sarif --report-path gitleaks.sarif .'
       - if: ${{ !cancelled() }}
         uses: ./.forgejo/actions/sarif
         with:

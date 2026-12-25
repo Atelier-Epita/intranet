@@ -53,10 +53,10 @@ func (s *Service) ForMember(ctx context.Context, memberID, after string, limit i
 	return out, nil
 }
 
-// Export returns the signatures of a member, for their GDPR export.
-func (s *Service) Export(ctx context.Context, memberID string, limit int) ([]Signature, error) {
+// Export returns up to limit signatures of a member after the given ID, for their GDPR export.
+func (s *Service) Export(ctx context.Context, memberID, after string, limit int) ([]Signature, error) {
 	out, err := mongox.Page[Signature](ctx, s.Store.DocumentSignatures,
-		bson.D{{Key: "member_id", Value: memberID}, {Key: "status", Value: statusSigned}}, "", limit)
+		bson.D{{Key: "member_id", Value: memberID}, {Key: "status", Value: statusSigned}}, after, limit)
 	return out, unavailable(err)
 }
 

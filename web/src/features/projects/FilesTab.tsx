@@ -10,7 +10,7 @@ export function FilesTab({ project }: { project: Project }) {
   const label = t('projects.tabs.files');
   return (
     <section aria-labelledby="files-title" className="flex flex-col gap-4">
-      <h3 id="files-title" className="font-semibold text-md text-primary">
+      <h3 id="files-title" className="text-md text-primary font-semibold">
         {label}
       </h3>
       <OwnerFiles

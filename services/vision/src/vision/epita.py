@@ -5,6 +5,7 @@ The real card layout has not been sampled yet: every layout assumption lives in
 """
 
 import datetime as dt
+import itertools
 import re
 import unicodedata
 from dataclasses import dataclass, field
@@ -13,8 +14,8 @@ from vision.ocr import Line
 
 _DATE = re.compile(r"\b(\d{1,2})\s?[/.\-]\s?(\d{1,2})\s?[/.\-]\s?(\d{4})\b")
 _NAME_WORD = r"[A-ZÀ-Ý][A-Za-zÀ-ÿ'\-]+"
-_FIRST_LAST = re.compile(r"^((?:[A-ZÀ-Ý][a-zà-ÿ'\-]+[ \-]?)+)\s+((?:[A-ZÀ-Ý'\-]{2,}\s?)+)$")
-_LAST_FIRST = re.compile(r"^((?:[A-ZÀ-Ý'\-]{2,}\s?)+)\s+((?:[A-ZÀ-Ý][a-zà-ÿ'\-]+[ \-]?)+)$")
+_FIRST_WORD = re.compile(r"(?:[A-ZÀ-Ý][a-zà-ÿ'\-]+)+")
+_LAST_WORD = re.compile(r"[A-ZÀ-Ý'\-]{2,}")
 _TWO_WORDS = re.compile(rf"^({_NAME_WORD})\s+({_NAME_WORD})$")
 
 
@@ -86,7 +87,7 @@ def fold(text: str) -> str:
     return "".join(c for c in nfkd if not unicodedata.combining(c)).upper()
 
 
-def is_epita_card(lines: list[Line], layout: Layout = Layout()) -> bool:  # noqa: B008
+def is_epita_card(lines: list[Line], layout: Layout = Layout()) -> bool:
     """Reports whether any card keyword appears in the OCR text."""
     text = " ".join(fold(ln.text) for ln in lines)
     return any(k in text for k in layout.keywords)
@@ -108,6 +109,31 @@ def _labelled(lines: list[Line], patterns: tuple[str, ...]) -> tuple[str, float]
     return None
 
 
+def _split_words(text: str, head: re.Pattern, tail: re.Pattern) -> tuple[str, str] | None:
+    """Splits text into the most words matching head, then words matching tail.
+
+    Linear in the length of text: a single regex for the whole line backtracks exponentially.
+    """
+    words = text.split()
+    heads = sum(1 for _ in itertools.takewhile(head.fullmatch, words))
+    tails = sum(1 for _ in itertools.takewhile(tail.fullmatch, reversed(words)))
+    cut = min(heads, len(words) - 1)
+    if cut < 1 or cut + tails < len(words):
+        return None
+    return " ".join(words[:cut]), " ".join(words[cut:])
+
+
+def _full_name(text: str) -> tuple[str, str, float] | None:
+    """Returns the first name, last name and confidence factor of a line that looks like a name."""
+    if m := _split_words(text, _FIRST_WORD, _LAST_WORD):
+        return m[0], m[1], 0.6
+    if m := _split_words(text, _LAST_WORD, _FIRST_WORD):
+        return m[1], m[0], 0.6
+    if m := _TWO_WORDS.match(text):
+        return m[1], m[2], 0.4
+    return None
+
+
 def _names(lines: list[Line], layout: Layout, res: Result) -> None:
     last = _labelled(lines, layout.last_name_labels)
     first = _labelled(lines, layout.first_name_labels)
@@ -121,17 +147,13 @@ def _names(lines: list[Line], layout: Layout, res: Result) -> None:
         text = " ".join(ln.text.split())
         if not _is_name(text, layout):
             continue
-        for pattern, first_idx in ((_FIRST_LAST, 1), (_LAST_FIRST, 2), (_TWO_WORDS, 1)):
-            m = pattern.match(text)
-            if m:
-                conf = 0.6 * ln.confidence if pattern is not _TWO_WORDS else 0.4 * ln.confidence
-                if not res.first_name:
-                    res.first_name = m.group(first_idx).strip()
-                    res.confidence["first_name"] = conf
-                if not res.last_name:
-                    res.last_name = m.group(3 - first_idx).strip()
-                    res.confidence["last_name"] = conf
-                return
+        if name := _full_name(text):
+            first_name, last_name, factor = name
+            if not res.first_name:
+                res.first_name, res.confidence["first_name"] = first_name, factor * ln.confidence
+            if not res.last_name:
+                res.last_name, res.confidence["last_name"] = last_name, factor * ln.confidence
+            return
 
 
 def _birth_date(lines: list[Line], layout: Layout, today: dt.date, res: Result) -> None:
@@ -153,7 +175,7 @@ def _birth_date(lines: list[Line], layout: Layout, today: dt.date, res: Result) 
         res.confidence["birth_date"], res.birth_date = best
 
 
-def extract(lines: list[Line], layout: Layout = Layout(), today: dt.date | None = None) -> Result:  # noqa: B008
+def extract(lines: list[Line], layout: Layout = Layout(), today: dt.date | None = None) -> Result:
     """Extracts names and birth date from OCR lines of an EPITA card.
 
     Args:

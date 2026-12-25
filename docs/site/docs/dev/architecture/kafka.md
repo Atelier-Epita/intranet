@@ -16,7 +16,7 @@ aggregate ID. `audit.records.v1` is the exception: plain `audit.Record` JSON key
 | `gateway.session.v1` | `created`, `failed`, `ended` | authz, members |
 | `authz.role.v1` | `created`, `updated`, `grants_replaced`, `deleted` | projects, discord |
 | `authz.assignment.v1` | `created`, `removed` | members, projects, discord |
-| `authz.apikey.v1` | `created`, `rotated`, `revoked` | gateway |
+| `authz.apikey.v1` | `created`, `rotated`, `revoked`, `suspended`, `resumed` | gateway |
 | `members.member.v1` | `created`, `updated`, `status_changed`, `deleted`, `restored`, `erased` | authz, files, events, borrowing, projects, notifications, search, devices, discord |
 | `members.training.v1` | `type_created`, `type_updated`, `type_deleted`, `validated`, `revoked` | none |
 | `files.file.v1` | `uploaded`, `deleted` | none |

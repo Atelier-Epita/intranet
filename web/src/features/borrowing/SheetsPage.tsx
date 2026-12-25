@@ -86,9 +86,9 @@ export function SheetsPage() {
             {can(Permissions.personManage) && (
               <Link
                 to="/app/borrowing/people"
-                className="touch-target relative inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-primary px-3.5 font-semibold text-secondary text-sm shadow-xs ring-1 ring-primary ring-inset hover:bg-primary_hover"
+                className="touch-target bg-primary text-secondary ring-primary hover:bg-primary_hover relative inline-flex min-h-10 items-center gap-1.5 rounded-lg px-3.5 text-sm font-semibold shadow-xs ring-1 ring-inset"
               >
-                <Users01 className="size-5 text-fg-quaternary" aria-hidden="true" />
+                <Users01 className="text-fg-quaternary size-5" aria-hidden="true" />
                 {t('borrowing.persons.title')}
               </Link>
             )}
@@ -165,7 +165,7 @@ export function SheetsPage() {
               cell: (s) => (
                 <div className="flex min-w-0 flex-col">
                   <span className="break-words">{s.borrower.display_name}</span>
-                  <span className="@lg:hidden font-normal text-tertiary text-xs">
+                  <span className="text-tertiary text-xs font-normal @lg:hidden">
                     {t('borrowing.list.items', { count: s.lines.length })} ·{' '}
                     {formatDateTime(s.due_at, i18n.language)}
                   </span>

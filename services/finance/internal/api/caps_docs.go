@@ -58,12 +58,16 @@ func invoiceCaps(p *planner, inv *invoice.Invoice) func([]bool) {
 	}
 }
 
-// purchaseCaps: edit, approve, refuse, order, receive, cancel, attach_invoice, record_payment.
+// purchaseCaps: edit, approve, refuse (approvers, never the requester), order, receive, cancel, attach_invoice, record_payment.
 func purchaseCaps(p *planner, pu *purchase.Purchase) func([]bool) {
 	approver := p.want(access.PurchaseApprove, pu.ARN(), pu.Parents()...)
 	request := never
 	if pu.RequestedBy != "" && pu.RequestedBy == p.uid {
 		request = p.want(access.PurchaseRequest, pu.ARN(), pu.Parents()...)
+	}
+	decide := never
+	if pu.RequestedBy != p.uid && pu.RequestedBy != p.id {
+		decide = approver
 	}
 	pay := never
 	if pu.Status == purchase.StatusInvoiced && pu.GrossCents > pu.PaidCents {
@@ -73,7 +77,7 @@ func purchaseCaps(p *planner, pu *purchase.Purchase) func([]bool) {
 		actor, s := request(r) || approver(r), pu.Status
 		pending := s == purchase.StatusRequested
 		pu.Capabilities = access.Capabilities{
-			"edit": pending && actor, "approve": pending && approver(r), "refuse": pending && approver(r),
+			"edit": pending && actor, "approve": pending && decide(r), "refuse": pending && decide(r),
 			"order":          s == purchase.StatusApproved && actor,
 			"receive":        pu.Receivable() && actor,
 			"cancel":         (pending || s == purchase.StatusApproved || s == purchase.StatusOrdered) && actor,

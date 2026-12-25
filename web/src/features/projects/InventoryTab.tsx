@@ -19,14 +19,14 @@ export function InventoryTab({ project }: { project: Project }) {
   const list = usePagedList(['inventory', 'list', 'project'], { project: project.id }, listItems, {
     enabled: allowed,
   });
-  if (!allowed) return <p className="text-sm text-tertiary">{t('problem.forbidden')}</p>;
+  if (!allowed) return <p className="text-tertiary text-sm">{t('problem.forbidden')}</p>;
   return (
     <section aria-labelledby="project-items-title">
       <SectionHeader title={t('projects.tabs.inventory')} titleId="project-items-title">
         {can(Permissions.inventoryCreate) && (
           <Link
             to="/app/inventory/new"
-            className="touch-target relative inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-primary px-3 py-2 font-semibold text-secondary text-sm shadow-xs outline-focus-ring ring-1 ring-primary ring-inset hover:bg-primary_hover focus-visible:outline-2 focus-visible:outline-offset-2"
+            className="touch-target bg-primary text-secondary outline-focus-ring ring-primary hover:bg-primary_hover relative inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold shadow-xs ring-1 ring-inset focus-visible:outline-2 focus-visible:outline-offset-2"
           >
             <Plus className="size-4" aria-hidden="true" />
             {t('projects.inventory.add')}
@@ -44,11 +44,11 @@ export function InventoryTab({ project }: { project: Project }) {
               <Link
                 to="/app/inventory/$itemId"
                 params={{ itemId: item.id }}
-                className="font-medium text-brand-secondary underline-offset-4 hover:underline"
+                className="text-brand-secondary font-medium underline-offset-4 hover:underline"
               >
                 {item.name}
                 {item.short_code && (
-                  <code className="ml-1 font-normal text-tertiary text-xs">{item.short_code}</code>
+                  <code className="text-tertiary ml-1 text-xs font-normal">{item.short_code}</code>
                 )}
               </Link>
             ),

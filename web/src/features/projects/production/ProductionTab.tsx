@@ -33,7 +33,7 @@ export function ProductionTab({ project }: { project: Project }) {
   const { t } = useTranslation();
   const query = useProduction(project.id);
   if (query.error instanceof ApiError && [403, 404].includes(query.error.status)) {
-    return <p className="text-sm text-tertiary">{t('projects.production.forbidden')}</p>;
+    return <p className="text-tertiary text-sm">{t('projects.production.forbidden')}</p>;
   }
   return (
     <QueryState query={query} lines={8}>

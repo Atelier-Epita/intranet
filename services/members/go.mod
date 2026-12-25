@@ -1,11 +1,11 @@
 module github.com/Atelier-Epita/intranet/services/members
 
-go 1.27.1
+go 1.27.5
 
 require (
-	golang.org/x/oauth2 v0.37.0
-	golang.org/x/text v0.43.0
-	google.golang.org/api v0.300.0
+	golang.org/x/oauth2 v0.38.0
+	golang.org/x/text v0.45.0
+	google.golang.org/api v0.319.0
 )
 
 require (

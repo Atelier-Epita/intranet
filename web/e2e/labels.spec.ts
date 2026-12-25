@@ -27,6 +27,10 @@ test.beforeAll(async ({ browserName }, info) => {
     labels.set(format.id, await readFile(join(directory, `${format.id}.svg`), 'utf8'));
 });
 
+interface BlobWindow {
+  blobs: Map<string, Blob>;
+}
+
 test('all sticker formats preserve their code and travel from preview to print and download', async ({
   page,
 }) => {
@@ -75,6 +79,17 @@ test('all sticker formats preserve their code and travel from preview to print a
       });
     return route.fulfill({ json: { items: [] } });
   });
+  // The content security policy refuses to fetch blob: URLs: the previews are read where they are created.
+  await page.addInitScript(() => {
+    const blobs = new Map<string, Blob>();
+    (window as unknown as BlobWindow).blobs = blobs;
+    const create = URL.createObjectURL.bind(URL);
+    URL.createObjectURL = (object) => {
+      const url = create(object);
+      if (object instanceof Blob) blobs.set(url, object);
+      return url;
+    };
+  });
   await page.goto('/app/inventory?panel=item&id=i1&tab=label');
   const dialog = page.getByRole('dialog', { name: 'Perceuse' });
   const preview = dialog.getByRole('img', { name: new RegExp(code) });
@@ -91,7 +106,10 @@ test('all sticker formats preserve their code and travel from preview to print a
     await expect
       .poll(async () =>
         preview.evaluate(async (img) => {
-          const svg = await (await fetch((img as HTMLImageElement).src)).text();
+          const svg =
+            (await (window as unknown as BlobWindow).blobs
+              .get((img as HTMLImageElement).src)
+              ?.text()) ?? '';
           return new DOMParser()
             .parseFromString(svg, 'image/svg+xml')
             .documentElement.getAttribute('data-template');
@@ -131,5 +149,7 @@ test('all sticker formats preserve their code and travel from preview to print a
   expect(download.suggestedFilename()).toBe(`${code}-large.svg`);
   expect(printed.map((job) => job.template)).toEqual(['medium', 'mini', 'small', 'large']);
   await page.setViewportSize({ width: 360, height: 800 });
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    .toBe(true);
 });

@@ -96,14 +96,14 @@ export function ReturnSection({ sheet, added, onAdded }: ReturnSectionProps) {
       <form onSubmit={onSubmit} className="flex flex-col gap-4">
         <QrScanner onCode={onCode} onPhoto={(file) => upload.mutate(file)} />
         {notice && (
-          <p role="status" aria-live="polite" className="font-medium text-brand-secondary text-sm">
+          <p role="status" aria-live="polite" className="text-brand-secondary text-sm font-medium">
             {notice}
           </p>
         )}
-        <fieldset className="flex flex-col gap-2 rounded-xl bg-secondary p-3 ring-1 ring-secondary">
+        <fieldset className="bg-secondary ring-secondary flex flex-col gap-2 rounded-xl p-3 ring-1">
           <legend className="sr-only">{t('borrowing.return.which')}</legend>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="font-semibold text-primary text-sm" aria-hidden="true">
+            <span className="text-primary text-sm font-semibold" aria-hidden="true">
               {t('borrowing.return.which')}
             </span>
             <Button
@@ -123,7 +123,7 @@ export function ReturnSection({ sheet, added, onAdded }: ReturnSectionProps) {
             />
           ))}
         </fieldset>
-        <h4 className="font-semibold text-primary text-sm">{t('borrowing.photos.return')}</h4>
+        <h4 className="text-primary text-sm font-semibold">{t('borrowing.photos.return')}</h4>
         <PhotoGallery
           fileIds={photos}
           alt={t('borrowing.photos.returnAlt')}
@@ -136,7 +136,7 @@ export function ReturnSection({ sheet, added, onAdded }: ReturnSectionProps) {
           onCapture={(file) => upload.mutate(file)}
         />
         {(upload.isPending || detect.isPending) && (
-          <p role="status" className="text-sm text-tertiary">
+          <p role="status" className="text-tertiary text-sm">
             {t('borrowing.photos.processing')}
           </p>
         )}

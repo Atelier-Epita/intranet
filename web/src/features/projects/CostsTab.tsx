@@ -65,7 +65,7 @@ export function CostsTab({ project }: { project: Project }) {
   return (
     <section aria-labelledby="costs-title" className="flex flex-col gap-6">
       <div>
-        <h3 id="costs-title" className="mb-3 font-semibold text-md text-primary">
+        <h3 id="costs-title" className="text-md text-primary mb-3 font-semibold">
           {t('projects.tabs.costs')}
         </h3>
         <QueryState query={summary}>{(costs) => <CostSummary costs={costs} />}</QueryState>
@@ -124,7 +124,7 @@ function CostSummary({ costs }: { costs: ProjectCosts }) {
   const na = t('projects.costs.unavailable');
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid @md:grid-cols-2 grid-cols-1 gap-3">
+      <div className="grid grid-cols-1 gap-3 @md:grid-cols-2">
         <StatCard label={t('projects.costs.manual')} value={money(costs.manual.total_cents)} />
         <StatCard
           label={t('projects.costs.inventory')}
@@ -140,7 +140,7 @@ function CostSummary({ costs }: { costs: ProjectCosts }) {
         <DataTable
           label={t('projects.costs.consumption')}
           header={
-            <p className="px-4 pt-4 font-semibold text-primary text-sm sm:px-5">
+            <p className="text-primary px-4 pt-4 text-sm font-semibold sm:px-5">
               {t('projects.costs.consumption')}
             </p>
           }
@@ -160,7 +160,7 @@ function CostSummary({ costs }: { costs: ProjectCosts }) {
               id: 'cost',
               header: t('projects.costs.cost'),
               className: 'text-right tabular-nums',
-              cell: (l) => money(l.cost_cents),
+              cell: (l) => (l.cost_cents === undefined ? '—' : money(l.cost_cents)),
             },
           ]}
           rows={costs.inventory.lines}

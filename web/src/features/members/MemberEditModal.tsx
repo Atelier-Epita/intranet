@@ -46,7 +46,7 @@ export function MemberEditForm({ member, privateLoaded, mode, onClose }: MemberE
 
   return (
     <FormModal onClose={onClose} title={t('members.edit.title')} size="lg" {...modal}>
-      {!privateLoaded && <p className="text-sm text-tertiary">{t('members.edit.privateHint')}</p>}
+      {!privateLoaded && <p className="text-tertiary text-sm">{t('members.edit.privateHint')}</p>}
       <MemberFormFields
         mode={mode}
         values={values}

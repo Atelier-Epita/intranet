@@ -7,6 +7,7 @@ import (
 
 	"github.com/Atelier-Epita/intranet/pkg/config"
 	"github.com/Atelier-Epita/intranet/pkg/cryptox"
+	"github.com/Atelier-Epita/intranet/services/members/internal/owndata"
 )
 
 // Google holds the Workspace (Admin SDK Directory API) settings.
@@ -39,12 +40,15 @@ type Config struct {
 	SigningKey    string
 	FilesURL      string
 	SignaturesURL string
+	// OwnData are the services read by the personal data export.
+	OwnData owndata.URLs
 	// SignedRedirect is the page shown after signing a document.
 	SignedRedirect  string
 	Google          Google
 	Keycloak        Keycloak
 	PurgeDelay      time.Duration
 	PurgeInterval   time.Duration
+	ProvisioningTTL time.Duration
 	RenewalInterval time.Duration
 	TermStartMonth  int
 	DefaultStatus   string
@@ -74,9 +78,23 @@ func Load() (Config, error) {
 		},
 		PurgeDelay:      l.Duration("MEMBER_PURGE_DELAY", 15*24*time.Hour),
 		PurgeInterval:   l.Duration("MEMBER_PURGE_INTERVAL", time.Hour),
+		ProvisioningTTL: l.Duration("MEMBER_PROVISIONING_TTL", 30*24*time.Hour),
 		RenewalInterval: l.Duration("MEMBERSHIP_RENEWAL_INTERVAL", 6*time.Hour),
 		TermStartMonth:  l.Int("MEMBERSHIP_TERM_START_MONTH", 9),
 		DefaultStatus:   l.String("MEMBER_DEFAULT_STATUS", "active"),
+	}
+	c.OwnData = owndata.URLs{
+		Authz: c.AuthzURL, Files: c.FilesURL,
+		Audit:         l.String("AUDIT_URL", "http://localhost:8083"),
+		Borrowing:     l.String("BORROWING_URL", "http://localhost:8087"),
+		Devices:       l.String("DEVICES_URL", "http://localhost:8094"),
+		Discord:       l.String("DISCORD_URL", "http://localhost:8098"),
+		Events:        l.String("EVENTS_URL", "http://localhost:8086"),
+		Finance:       l.String("FINANCE_URL", "http://localhost:8091"),
+		Inventory:     l.String("INVENTORY_URL", "http://localhost:8085"),
+		Notifications: l.String("NOTIFICATIONS_URL", "http://localhost:8089"),
+		Projects:      l.String("PROJECTS_URL", "http://localhost:8088"),
+		Sales:         l.String("SALES_URL", "http://localhost:8095"),
 	}
 	err := l.Err()
 	if c.TermStartMonth < 1 || c.TermStartMonth > 12 {
@@ -84,6 +102,9 @@ func Load() (Config, error) {
 	}
 	if c.PurgeDelay < 0 {
 		err = errors.Join(err, errors.New("MEMBER_PURGE_DELAY must not be negative"))
+	}
+	if c.ProvisioningTTL <= 0 {
+		err = errors.Join(err, errors.New("MEMBER_PROVISIONING_TTL must be positive"))
 	}
 	if c.IsProduction() && (!c.Google.Enabled() || !c.Keycloak.Enabled()) {
 		err = errors.Join(err, errors.New("google and keycloak provisioning must be configured in production"))

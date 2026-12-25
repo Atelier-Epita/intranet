@@ -19,13 +19,7 @@ export function Money({ cents }: { cents: number | undefined }) {
 }
 
 export type StatusKind =
-  | 'quote'
-  | 'invoice'
-  | 'purchase'
-  | 'expense'
-  | 'received'
-  | 'match'
-  | 'connection';
+  'quote' | 'invoice' | 'purchase' | 'expense' | 'received' | 'match' | 'connection';
 
 /** Translated, coloured status pill of a finance document. */
 export function FinanceStatus({ kind, status }: { kind: StatusKind; status: string }) {
@@ -106,12 +100,12 @@ export type DetailItem = { label: string; value: ReactNode } | false | null | un
 export function DetailList({ items }: { items: readonly DetailItem[] }) {
   return (
     <div className="@container" data-ui>
-      <dl className="grid @4xl:grid-cols-4 @xl:grid-cols-3 @xs:grid-cols-2 gap-x-6 gap-y-3">
+      <dl className="grid gap-x-6 gap-y-3 @xs:grid-cols-2 @xl:grid-cols-3 @4xl:grid-cols-4">
         {items.map((item) =>
           item ? (
             <div key={item.label} className="min-w-0">
-              <dt className="text-sm text-tertiary">{item.label}</dt>
-              <dd className="mt-0.5 break-words text-primary text-sm max-sm:text-md">
+              <dt className="text-tertiary text-sm">{item.label}</dt>
+              <dd className="text-primary max-sm:text-md mt-0.5 text-sm break-words">
                 {item.value}
               </dd>
             </div>

@@ -15,8 +15,12 @@ import (
 // DevAdminID is the fixed user ID of the development "admin" login.
 const DevAdminID = "00000000-0000-4000-8000-000000000001"
 
-// AdminRole is the seeded role granted to the development admin.
+// AdminRole is the seeded role of the board, granted to the development admin.
 const AdminRole = "Bureau"
+
+// SuperAdminRole is the seeded role holding every permission, the only one able to give any role. Its first
+// member is appointed in Keycloak. The development admin has it too.
+const SuperAdminRole = "Super-administrateur"
 
 // Organization is the default organization settings.
 var Organization = model.Organization{
@@ -62,15 +66,17 @@ func matching(keep func(catalog.Permission) bool) []string {
 
 // Roles returns the seeded roles.
 func Roles() []roles.Input {
-	treasuryOnly := map[string]bool{"finance.account.manage": true, "finance.export.run": true}
+	treasuryOnly := map[string]bool{"finance.account.manage": true, "finance.export.run": true, "finance.journal.close": true}
 	return []roles.Input{
+		{Name: SuperAdminRole, Description: "Toutes les permissions, présentes et futures. Peut attribuer tous les rôles.",
+			KeycloakRole: "intranet-superadmin", Grants: []model.Grant{{Permission: catalog.Wildcard, Resource: "atl:*:*:*/*"}}},
 		{Name: "Bureau", Description: "Membres du bureau : administration de l'association.", KeycloakRole: "intranet-admin",
 			Grants: everywhere(matching(func(p catalog.Permission) bool { return !treasuryOnly[p.Name] })...)},
 		{Name: "Trésorier", Description: "Gestion de la trésorerie et de la comptabilité.", KeycloakRole: "intranet-treasurer",
 			Grants: everywhere(append(matching(func(p catalog.Permission) bool {
 				return p.Service() == "finance" || p.Service() == "sales" || p.ResourceType() == "projects_item"
 			}),
-				"members.member.read", "projects.project.read", "inventory.stock.reserve")...)},
+				"members.member.read", "projects.project.read", "inventory.item.read", "inventory.item.read_cost", "inventory.stock.reserve")...)},
 		{Name: "Coordinateur", Description: "Coordination des événements, des projets et des membres.",
 			Grants: everywhere("events.event.read", "events.event.read_private", "events.event.create", "events.event.update",
 				"events.event.delete", "events.event.manage_all", "events.calendar.manage", "projects.project.read",
@@ -94,7 +100,7 @@ func Roles() []roles.Input {
 }
 
 // Run seeds missing data; existing data is never overwritten. In development the dev admin
-// user gets the Bureau role.
+// user gets the Bureau and super administrator roles.
 func Run(ctx context.Context, st *store.Store, rs *roles.Service, dev bool) error {
 	if _, found, err := st.Organization(ctx); err != nil {
 		return err
@@ -124,10 +130,17 @@ func Run(ctx context.Context, st *store.Store, rs *roles.Service, dev bool) erro
 	if !dev {
 		return nil
 	}
-	admin, found, err := st.RoleByName(ctx, AdminRole, "")
-	if err != nil || !found {
-		return err
+	for _, name := range []string{AdminRole, SuperAdminRole} {
+		r, found, err := st.RoleByName(ctx, name, "")
+		if err != nil {
+			return err
+		}
+		if !found {
+			continue
+		}
+		if _, err := rs.Assign(ctx, r.ID, []roles.Subject{{Kind: model.SubjectUser, ID: DevAdminID}}, model.SourceManual); err != nil {
+			return err
+		}
 	}
-	_, err = rs.Assign(ctx, admin.ID, []roles.Subject{{Kind: model.SubjectUser, ID: DevAdminID}}, model.SourceManual)
-	return err
+	return nil
 }

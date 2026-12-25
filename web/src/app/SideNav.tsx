@@ -37,7 +37,7 @@ export function SideNav({ can, id, onNavigate, inSheet, compact }: SideNavProps)
   const submenu = useSubmenu();
   return (
     <div
-      className={`flex h-full flex-col bg-primary text-primary ${inSheet ? '-mx-4' : '@container border-secondary border-r'}`}
+      className={`bg-primary text-primary flex h-full flex-col ${inSheet ? '-mx-4' : 'border-secondary @container border-r'}`}
       data-ui
     >
       <Link
@@ -46,7 +46,7 @@ export function SideNav({ can, id, onNavigate, inSheet, compact }: SideNavProps)
         className={
           inSheet
             ? 'hidden'
-            : `flex h-topbar shrink-0 items-center justify-center border-secondary border-b py-1.5 text-primary outline-offset-[-2px] ${compact ? 'px-2' : 'px-4'}`
+            : `h-topbar border-secondary text-primary flex shrink-0 items-center justify-center border-b py-1.5 outline-offset-[-2px] ${compact ? 'px-2' : 'px-4'}`
         }
         aria-label={t('app.modules.dashboard')}
         onClick={onNavigate}
@@ -129,13 +129,13 @@ function SideNavItem({ item, tabs, submenu, onNavigate, inSheet, compact }: Side
           onNavigate?.();
         }}
         title={compact && !hasMenu ? label : undefined}
-        className={`group relative flex min-h-11 items-center gap-[0.85em] border-transparent border-l-4 py-2.5 font-bold text-secondary outline-offset-[-2px] transition-colors hover:bg-primary_hover hover:text-primary aria-expanded:bg-primary_hover aria-expanded:text-primary aria-[current=page]:border-brand-500 aria-[current=page]:bg-primary_hover aria-[current=page]:text-primary ${compact ? 'justify-center pr-1' : 'px-4'} ${inSheet || compact ? 'text-sm' : FITTED}`}
+        className={`group text-secondary hover:bg-primary_hover hover:text-primary aria-expanded:bg-primary_hover aria-expanded:text-primary aria-[current=page]:border-brand-500 aria-[current=page]:bg-primary_hover aria-[current=page]:text-primary relative flex min-h-11 items-center gap-[0.85em] border-l-4 border-transparent py-2.5 font-bold outline-offset-[-2px] transition-colors ${compact ? 'justify-center pr-1' : 'px-4'} ${inSheet || compact ? 'text-sm' : FITTED}`}
       >
         <Icon className="size-[1.43em] shrink-0" aria-hidden="true" />
         <span className={compact ? 'sr-only' : 'truncate'}>{label}</span>
         {hasMenu && (
           <ChevronRight
-            className="absolute right-0.5 size-3.5 text-fg-quaternary"
+            className="text-fg-quaternary absolute right-0.5 size-3.5"
             aria-hidden="true"
           />
         )}

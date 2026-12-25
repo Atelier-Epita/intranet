@@ -9,8 +9,16 @@ from vision import problems
 
 pillow_heif.register_heif_opener()
 
-ALLOWED_FORMATS = frozenset({"JPEG", "PNG", "WEBP", "HEIF"})
+# The only decoders Pillow may run on an upload.
+ALLOWED_FORMATS = ("JPEG", "PNG", "WEBP", "HEIF")
+# Signatures of common images that are refused: GIF, BMP, TIFF.
+_OTHER_IMAGES = (b"GIF8", b"BM", b"II*\0", b"MM\0*")
 OCR_TARGET_WIDTH = 1200
+# Bounds the enlarged copy of very tall images.
+OCR_MAX_HEIGHT = 6000
+# A photo has one Exif block, a few when it is large. Pillow joins them in quadratic time.
+_EXIF_MARKERS = (b"Exif\0\0", b"eXIf")
+_MAX_EXIF_BLOCKS = 16
 
 
 def decode(data: bytes, max_bytes: int, max_pixels: int) -> Image.Image:
@@ -31,18 +39,21 @@ def decode(data: bytes, max_bytes: int, max_pixels: int) -> Image.Image:
         raise problems.bad_request("empty_image", "image is empty")
     if len(data) > max_bytes:
         raise problems.too_large(f"image exceeds {max_bytes} bytes")
+    if sum(data.count(m) for m in _EXIF_MARKERS) > _MAX_EXIF_BLOCKS:
+        raise problems.bad_request("invalid_image", "image has too many metadata blocks")
+    if data.startswith(_OTHER_IMAGES):
+        raise problems.unsupported_media("supported formats: jpeg, png, webp, heic")
     try:
-        img = Image.open(io.BytesIO(data))
-        if img.format not in ALLOWED_FORMATS:
+        img = Image.open(io.BytesIO(data), formats=ALLOWED_FORMATS)
+        if img.format not in ALLOWED_FORMATS:  # MPO is opened by the JPEG decoder.
             raise problems.unsupported_media("supported formats: jpeg, png, webp, heic")
         if img.width * img.height > max_pixels:
             raise problems.too_large("image has too many pixels")
-        img.load()
+        out = ImageOps.exif_transpose(img).convert("RGB")
     except problems.ProblemError:
         raise
-    except OSError, ValueError, Image.DecompressionBombError:
+    except OSError, ValueError, SyntaxError, Image.DecompressionBombError:
         raise problems.bad_request("invalid_image", "image cannot be decoded") from None
-    out = ImageOps.exif_transpose(img).convert("RGB")
     img.close()
     return out
 
@@ -52,15 +63,15 @@ def for_ocr(img: Image.Image, target_width: int = OCR_TARGET_WIDTH) -> Image.Ima
 
     Args:
         img: Source image.
-        target_width: Width the image is scaled to.
+        target_width: Width the image is scaled to, less when it would be too tall.
 
     Returns:
         The preprocessed image.
     """
     gray = ImageOps.grayscale(img)
-    scale = target_width / gray.width
+    scale = min(target_width / gray.width, OCR_MAX_HEIGHT / gray.height)
     if abs(scale - 1) > 0.05:
-        size = (target_width, max(1, round(gray.height * scale)))
+        size = (max(1, round(gray.width * scale)), max(1, round(gray.height * scale)))
         gray = gray.resize(size, Image.Resampling.LANCZOS)
     return ImageOps.autocontrast(gray, cutoff=1)
 

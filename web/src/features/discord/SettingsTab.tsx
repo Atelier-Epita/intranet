@@ -68,19 +68,19 @@ export function SettingsTab({ guild }: { guild: Guild }) {
           >
             {t('discord.settings.resync')}
           </Button>
-          <p className="text-sm text-tertiary">{t('discord.settings.resyncHint')}</p>
+          <p className="text-tertiary text-sm">{t('discord.settings.resyncHint')}</p>
           {resync.isError && <ProblemAlert error={resync.error} />}
         </div>
       )}
       {can(Permissions.discordGuildAuthorize) && (
         <section
           aria-labelledby={`guild-${guild.id}-danger`}
-          className="flex flex-col items-start gap-2 border-secondary border-t pt-5"
+          className="border-secondary flex flex-col items-start gap-2 border-t pt-5"
         >
-          <h3 id={`guild-${guild.id}-danger`} className="font-semibold text-primary text-sm">
+          <h3 id={`guild-${guild.id}-danger`} className="text-primary text-sm font-semibold">
             {t('discord.revoke')}
           </h3>
-          <p className="text-sm text-tertiary">{t('discord.revokeConfirm')}</p>
+          <p className="text-tertiary text-sm">{t('discord.revokeConfirm')}</p>
           <Button
             color="secondary-destructive"
             size="sm"

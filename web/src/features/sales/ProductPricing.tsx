@@ -57,7 +57,7 @@ export function ProductPricing({
   const isFixed = v.rule.mode === 'fixed';
   return (
     <Section title={t('sales.pricing.title')} hint={t('sales.pricing.hint')}>
-      <div className="grid @md:grid-cols-2 gap-4">
+      <div className="grid gap-4 @md:grid-cols-2">
         <TextInput
           label={t('sales.products.fields.cost')}
           inputMode="decimal"

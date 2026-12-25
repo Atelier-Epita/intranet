@@ -60,7 +60,7 @@ export function CreditNoteModal({ invoice, onClose }: { invoice: Invoice; onClos
       </fieldset>
       {partial && (
         <>
-          <p className="text-sm text-tertiary">{t('finance.invoices.creditPartialHint')}</p>
+          <p className="text-tertiary text-sm">{t('finance.invoices.creditPartialHint')}</p>
           <DocumentLines rows={rows} onChange={setRows} errors={errors} keepOptions />
         </>
       )}

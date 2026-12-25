@@ -48,7 +48,7 @@ func (s *Service) RequestSignature(ctx context.Context, id string) (Sheet, error
 		parents = append(parents, p.String())
 	}
 	env, err := s.Signatures.Create(ctx, signing.NewEnvelope{
-		Owner: sh.ARN().String(), Parents: parents, Kind: EnvelopeKind, Language: "fr", Document: doc.PDF,
+		Owner: sh.signatureARN().String(), Parents: parents, Kind: EnvelopeKind, Language: "fr", Document: doc.PDF,
 		Title:       "Fiche d'emprunt " + document.Reference(sh.ID),
 		RedirectURL: strings.ReplaceAll(s.SignedRedirect, "{id}", sh.ID),
 		Signers:     []signing.Signer{{Name: name, Fields: fields}},
@@ -155,13 +155,16 @@ func (s *Service) Apply(ctx context.Context, env signing.Envelope) (Sheet, error
 	if err != nil {
 		return Sheet{}, nil
 	}
-	id, ok := IDOf(owner)
+	id, _, ok := OwnerOf(owner)
 	if !ok {
 		return Sheet{}, nil
 	}
 	sh, err := s.Load(ctx, id)
 	if problem.From(err).Code == "sheet_not_found" || (err == nil && sh.SiteID != owner.Site) {
 		return sh, nil
+	}
+	if err == nil && sh.Borrower.Erased && env.Status == signing.StatusCompleted {
+		return sh, s.deleteSigned(ctx, env.SignedFileID, env.CertificateFileID) // signed after the erasure
 	}
 	if err != nil || sh.Status != StatusSigning || sh.Signing == nil || sh.Signing.EnvelopeID != env.ID {
 		return sh, err

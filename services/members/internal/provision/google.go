@@ -51,6 +51,20 @@ func googleStatus(err error) int {
 	return 0
 }
 
+// googleErr describes err without personal data: neither the URL called nor the message of the API,
+// which may quote the address.
+func googleErr(op string, err error) error {
+	var gerr *googleapi.Error
+	if errors.As(err, &gerr) {
+		reason := ""
+		if len(gerr.Errors) > 0 {
+			reason = " " + gerr.Errors[0].Reason
+		}
+		return fmt.Errorf("provision: workspace %s: unexpected status %d%s", op, gerr.Code, reason)
+	}
+	return fmt.Errorf("provision: workspace %s: %w", op, withoutURL(err))
+}
+
 // Exists implements Workspace.
 func (g *Google) Exists(ctx context.Context, email string) (bool, error) {
 	_, err := g.svc.Users.Get(email).Fields("id").Context(ctx).Do()
@@ -60,7 +74,7 @@ func (g *Google) Exists(ctx context.Context, email string) (bool, error) {
 	case googleStatus(err) == http.StatusNotFound:
 		return false, nil
 	}
-	return false, fmt.Errorf("provision: workspace get: %w", err)
+	return false, googleErr("get", err)
 }
 
 // CreateUser implements Workspace.
@@ -74,11 +88,11 @@ func (g *Google) CreateUser(ctx context.Context, u NewUser) (string, error) {
 		return created.Id, nil
 	}
 	if googleStatus(err) != http.StatusConflict {
-		return "", fmt.Errorf("provision: workspace insert: %w", err)
+		return "", googleErr("insert", err)
 	}
 	existing, err := g.svc.Users.Get(u.Email).Fields("id").Context(ctx).Do()
 	if err != nil {
-		return "", fmt.Errorf("provision: workspace get: %w", err)
+		return "", googleErr("get", err)
 	}
 	return existing.Id, nil
 }
@@ -88,7 +102,7 @@ func (g *Google) SetSuspended(ctx context.Context, email string, suspended bool)
 	_, err := g.svc.Users.Update(email, &admin.User{Suspended: suspended, ForceSendFields: []string{"Suspended"}}).
 		Context(ctx).Do()
 	if err != nil {
-		return fmt.Errorf("provision: workspace suspend: %w", err)
+		return googleErr("suspend", err)
 	}
 	return nil
 }

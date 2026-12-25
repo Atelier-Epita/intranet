@@ -172,7 +172,7 @@ func (g *Gateway) auditAPIKey(c *gin.Context) {
 	}
 	ctx := context.WithoutCancel(c.Request.Context())
 	rec := audit.New(ctx, events.Source, "gateway.apikey.request", "", outcome).
-		WithRef("key_id", key.ID).WithRef("method", c.Request.Method).WithRef("path", c.Request.URL.Path)
+		WithRef("key_id", key.ID).WithRef("method", c.Request.Method).WithRef("path", httpx.SafePath(c.Request.URL.Path))
 	g.Events.Audit(rec)
 }
 

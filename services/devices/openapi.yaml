@@ -24,7 +24,7 @@ info:
     **Prints (Moonraker).** A lease job polls `printer/objects/query` and `server/history/list` of every enabled
     3D printer every `DEVICES_MOONRAKER_INTERVAL` (`X-Api-Key` header). Prints are attributed manually to a member
     and/or a project. When the printer maps a filament spool to an inventory consumable, the attribution can post
-    a stock `out` movement (reference `devices:print:<id>`) with the caller principal; transient failures stay
+    a stock `out` movement (reference `devices:print:<id>`) with the caller principal, whose `inventory.stock.adjust` is checked first; transient failures stay
     `pending` and are retried with the service principal (the reference is checked first: idempotent).
 
     **Files.** Design libraries are files service attachments owned by `atl:devices:<site>:device/<id>`
@@ -242,7 +242,7 @@ paths:
       summary: Attribute a print to a member and/or a project, optionally consuming the mapped filament
       description: |
         Requires `devices.job.submit` (project parent when a project is given); attributing to another member
-        than the caller also requires `devices.device.update`. Filament consumption needs a spool mapping on
+        than the caller, and changing or clearing the attribution of someone else, also require `devices.device.update`. Filament consumption needs a spool mapping on
         the printer and `inventory.stock.adjust` on the item (checked by inventory); it is posted once.
       x-permission: devices.job.submit
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/AttributionInput'}}}}
@@ -350,6 +350,47 @@ paths:
                 action: {type: string, enum: [read, write]}
       responses:
         '204': {description: Allowed}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/devices/me/prints:
+    get:
+      tags: [prints]
+      operationId: listMyPrints
+      summary: List the 3D prints attributed to the caller, newest first
+      description: |
+        Signed-in users only (no permission), never an API key. Who attributed the print and its stock line are left out.
+      security:
+        - session: []
+      parameters:
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/cursor'
+      responses:
+        '200':
+          description: A page
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, device_id, site_id, filename, status, print_duration_s, filament_used_mm]
+                      properties:
+                        id: {type: string}
+                        device_id: {type: string}
+                        site_id: {type: string}
+                        project_id: {type: string}
+                        filename: {type: string}
+                        status: {type: string}
+                        started_at: {type: string, format: date-time}
+                        ended_at: {type: string, format: date-time}
+                        print_duration_s: {type: number}
+                        filament_used_mm: {type: number}
+                        attributed_at: {type: string, format: date-time}
+                  next_cursor: {type: string}
+        '403': {$ref: '#/components/responses/Problem'}
         default: {$ref: '#/components/responses/Problem'}
 components:
   securitySchemes:
@@ -489,7 +530,7 @@ components:
         unit: {type: string}
         reference: {type: string}
         status: {type: string, enum: [pending, done, failed]}
-        error: {type: string, description: 'Error code: forbidden, rejected (insufficient stock, not a consumable), not_found'}
+        error: {type: string, description: 'Error code: forbidden, rejected (insufficient stock, not a consumable of the site), not_found'}
     JobInput:
       type: object
       required: [payload]

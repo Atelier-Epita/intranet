@@ -9,7 +9,6 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/Atelier-Epita/intranet/pkg/arn"
-	"github.com/Atelier-Epita/intranet/pkg/attachment"
 	"github.com/Atelier-Epita/intranet/pkg/audit"
 	"github.com/Atelier-Epita/intranet/pkg/authzclient"
 	"github.com/Atelier-Epita/intranet/pkg/docstore"
@@ -61,6 +60,7 @@ func (h *Handler) Register(r gin.IRouter) {
 	g.GET("/settings", h.getSettings)
 	g.PUT("/settings", h.putSettings)
 	h.registerParties(g.Group("/customers"), h.Customers)
+	g.GET("/me/customers", principal.RequireUser(), h.myCustomers)
 	h.registerParties(g.Group("/suppliers"), h.Suppliers)
 	h.registerQuotes(g.Group("/quotes"))
 	h.registerTemplates(g.Group("/quote-templates"))
@@ -74,8 +74,10 @@ func (h *Handler) Register(r gin.IRouter) {
 	g.GET("/summary", h.summary)
 	g.GET("/summary/charts", h.charts)
 	g.GET("/journal", h.journal)
+	g.GET("/journal/closing", h.closing)
+	g.POST("/journal/closing", h.closeYear)
 	g.GET("/exports/fec", h.fec)
-	attachment.Register(r, "finance", h.authorizeAttachment)
+	h.registerAttachments(r)
 }
 
 // session returns the signed-in user, "" for API keys.
@@ -119,6 +121,29 @@ func auditSite(site string) string {
 	return arn.Wildcard
 }
 
+// reviewed refuses a decision on another version of a document than the one the caller saw.
+func reviewed(version, current int64) error {
+	if version != current {
+		return problem.Conflict("concurrent_modification", "the document changed since it was reviewed, reload it")
+	}
+	return nil
+}
+
+// decision is the body of an approval or a refusal: Version is the reviewed version of the document.
+type decision struct {
+	Version int64  `json:"version" binding:"required"`
+	Comment string `json:"comment" binding:"max=1000"`
+}
+
+// mayName requires finance.customer.read to put a customer in a quote or an invoice, whose printout shows
+// their identity. known is the customer the document already has.
+func (h *Handler) mayName(ctx context.Context, customer, known string) error {
+	if customer == "" || customer == known {
+		return nil
+	}
+	return h.authz(ctx).Check(ctx, access.CustomerRead, access.Collection(access.TypeCustomer, arn.Wildcard))
+}
+
 // statuses splits a comma-separated status filter (empty items ignored).
 func statuses(s string) []string {
 	var out []string
@@ -160,6 +185,7 @@ func (h *Handler) getSettings(c *gin.Context) {
 		return
 	}
 	s, err := h.Settings.Get(ctx)
+	err = h.audited(ctx, err, h.Store.Record(ctx, "finance.settings.read", access.OrganizationARN.String())) // IBAN
 	httpx.Write(c, http.StatusOK, s, err)
 }
 

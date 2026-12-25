@@ -11,13 +11,13 @@ import (
 // Roles returns the IDs of the global and project roles p belongs to, sorted.
 //
 // Users get their active assignments (manual and Keycloak-synced) plus the default user role;
-// API keys only report the roles assigned to the key itself. Other principals have none.
+// a delegated principal those of its user; API keys only report the roles assigned to the key itself. Other principals have none.
 func (a *Authorizer) Roles(ctx context.Context, p principal.Principal) (global, project []string, err error) {
 	var kind model.SubjectKind
 	switch {
 	case p.ID == "":
 		return nil, nil, nil
-	case p.Kind == principal.KindUser:
+	case p.Kind == principal.KindUser, p.Kind == principal.KindDelegated:
 		kind = model.SubjectUser
 	case p.Kind == principal.KindAPIKey:
 		k, found, err := a.dir.Key(ctx, p.ID)

@@ -59,7 +59,7 @@ export function LinesView({ label, lines }: { label: string; lines: readonly Vie
       renderRow={({ data: l }) => (
         <span className="flex min-w-0 flex-1 flex-wrap items-start gap-x-4 gap-y-1 py-1.5 text-sm">
           <span className="flex min-w-0 flex-1 basis-48 flex-col gap-1">
-            <span className="break-words font-medium text-primary">{l.description}</span>
+            <span className="text-primary font-medium break-words">{l.description}</span>
             {[l.details, ...(l.notes ?? [])].filter(Boolean).map((note) => (
               <span key={String(note)} className="text-tertiary text-xs">
                 {note}
@@ -71,7 +71,7 @@ export function LinesView({ label, lines }: { label: string; lines: readonly Vie
             {l.extra}
           </span>
           <span className="ml-auto flex shrink-0 flex-col items-end tabular-nums">
-            <span className="font-medium text-primary">{l.net}</span>
+            <span className="text-primary font-medium">{l.net}</span>
             <span className="text-tertiary text-xs">
               {t('sales.lines.quantityPrice', { quantity: l.quantity, price: l.price })}
             </span>
@@ -95,10 +95,10 @@ function PersonalizationView({
   const shown = files.filter((f) => thumbs.has(`${line} ${f.id}`));
   return (
     <span className="flex flex-col gap-1 text-xs">
-      <span className="flex flex-wrap gap-x-1.5 text-tertiary">
+      <span className="text-tertiary flex flex-wrap gap-x-1.5">
         <span>{value.label} :</span>
         {value.text && (
-          <span className="whitespace-pre-line break-words text-primary">{value.text}</span>
+          <span className="text-primary break-words whitespace-pre-line">{value.text}</span>
         )}
         {files.map((f) => (
           <FileLink key={f.id} file={f} />

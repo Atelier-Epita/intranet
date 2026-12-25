@@ -1,6 +1,7 @@
 package purchase
 
 import (
+	"cmp"
 	"context"
 	"slices"
 	"strings"
@@ -33,9 +34,12 @@ func (s *Service) Load(ctx context.Context, id string) (Purchase, error) {
 	return store.Load[Purchase](ctx, s.Store.Purchases, id, errNotFound)
 }
 
+// requester is the user behind a request, API keys included; a project key stands for itself.
+func requester(p principal.Principal) string { return cmp.Or(p.UserID(), p.ID) } //nolint:forbidigo // attribution
+
 // Prepare validates in and returns a new, unsaved request of the user in ctx.
 func (s *Service) Prepare(ctx context.Context, in Input) (Purchase, error) {
-	p := Purchase{ID: ids.New(), Version: 1, Status: StatusRequested, RequestedBy: principal.FromContext(ctx).ID, CreatedAt: s.Clock.Now()}
+	p := Purchase{ID: ids.New(), Version: 1, Status: StatusRequested, RequestedBy: requester(principal.FromContext(ctx)), CreatedAt: s.Clock.Now()}
 	return p, p.apply(in)
 }
 

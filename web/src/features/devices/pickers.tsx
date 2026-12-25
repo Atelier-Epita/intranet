@@ -62,7 +62,7 @@ export function LocationField({
   }
   return (
     <fieldset className="flex min-w-0 flex-col gap-3">
-      <legend className="mb-1.5 font-medium text-secondary text-sm">
+      <legend className="text-secondary mb-1.5 text-sm font-medium">
         {t('devices.fields.location')}
       </legend>
       {['root', ...path].map((parent, level) => (

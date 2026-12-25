@@ -19,7 +19,7 @@ const AGENT_BUILD =
 
 function Code({ children }: { children: string }) {
   return (
-    <pre className="mt-2 overflow-x-auto rounded-lg bg-secondary p-3 font-mono text-secondary text-xs ring-1 ring-secondary">
+    <pre className="bg-secondary text-secondary ring-secondary mt-2 overflow-x-auto rounded-lg p-3 font-mono text-xs ring-1">
       <code>{children}</code>
     </pre>
   );
@@ -31,14 +31,14 @@ export function AgentSetup({ device, apiKey }: { device: Device; apiKey: string 
   const agent = AGENT_KINDS.includes(device.kind);
   return (
     <section aria-labelledby="agent-setup-title" className="flex flex-col gap-4" data-ui>
-      <h3 id="agent-setup-title" className="font-semibold text-md text-primary">
+      <h3 id="agent-setup-title" className="text-md text-primary font-semibold">
         {t('devices.setup.title', { name: device.name })}
       </h3>
       <SecretReveal label={t('devices.setup.key')} value={apiKey} />
       <p className="text-secondary text-sm">
         {agent ? t('devices.setup.agentIntro') : t('devices.setup.optionalIntro')}
       </p>
-      <ol className="flex list-decimal flex-col gap-3 pl-5 text-secondary text-sm">
+      <ol className="text-secondary flex list-decimal flex-col gap-3 pl-5 text-sm">
         <li>
           {t('devices.setup.build')}
           <Code>{AGENT_BUILD}</Code>
@@ -49,7 +49,7 @@ export function AgentSetup({ device, apiKey }: { device: Device; apiKey: string 
         </li>
         <li>{t('devices.setup.run')}</li>
       </ol>
-      <p className="text-sm text-tertiary">{t('devices.setup.service')}</p>
+      <p className="text-tertiary text-sm">{t('devices.setup.service')}</p>
     </section>
   );
 }

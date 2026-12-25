@@ -128,7 +128,7 @@ function ProductForm({
       shareable={Boolean(product)}
       {...form.modal}
     >
-      <div className="grid @md:grid-cols-2 gap-4">
+      <div className="grid gap-4 @md:grid-cols-2">
         <TextInput
           label={t('sales.products.fields.name')}
           isRequired

@@ -21,6 +21,8 @@ type Roles struct {
 	Assigned map[string][]string
 	// Deleted lists the deleted role IDs.
 	Deleted []string
+	// Revoked lists the projects whose API keys were revoked.
+	Revoked []string
 	// Fail makes every call fail with a dependency error; Calls counts calls.
 	Fail  bool
 	Calls int
@@ -78,6 +80,15 @@ func (r *Roles) DeleteProjectRole(ctx context.Context, _, _, roleID string) erro
 	}
 	delete(r.roles, roleID)
 	r.Deleted = append(r.Deleted, roleID)
+	return nil
+}
+
+// RevokeProjectKeys records the project.
+func (r *Roles) RevokeProjectKeys(_ context.Context, _, projectID string) error {
+	if err := r.call(); err != nil {
+		return err
+	}
+	r.Revoked = append(r.Revoked, projectID)
 	return nil
 }
 

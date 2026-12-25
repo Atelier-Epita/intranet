@@ -89,17 +89,17 @@ function IssueCard({ issue, handle }: { issue: Issue; handle: boolean }) {
     onError: (err) => toast.error(problem(err)),
   });
   return (
-    <li className="flex flex-col gap-2 rounded-xl bg-primary p-4 shadow-xs ring-1 ring-secondary">
+    <li className="bg-primary ring-secondary flex flex-col gap-2 rounded-xl p-4 shadow-xs ring-1">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="font-semibold text-primary">{issue.title}</p>
+          <p className="text-primary font-semibold">{issue.title}</p>
           <p className="text-tertiary text-xs">{formatDateTime(issue.created_at, i18n.language)}</p>
         </div>
         <StatusBadge tone={TONES[issue.status]}>
           {t(`inventory.issues.statuses.${issue.status}`)}
         </StatusBadge>
       </div>
-      {issue.description && <p className="whitespace-pre-line text-sm">{issue.description}</p>}
+      {issue.description && <p className="text-sm whitespace-pre-line">{issue.description}</p>}
       {issue.resolution && (
         <p className="text-sm">
           <strong>{t('inventory.issues.resolution')} :</strong> {issue.resolution}

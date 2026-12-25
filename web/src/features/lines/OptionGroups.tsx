@@ -60,15 +60,15 @@ export function OptionGroups<L extends TreeLine>(props: OptionGroupsProps<L>) {
         <section
           key={group.category_id}
           aria-label={t('sales.lines.groupOf', { name: group.name, n: number })}
-          className="flex flex-col gap-3 rounded-lg bg-secondary p-3"
+          className="bg-secondary flex flex-col gap-3 rounded-lg p-3"
         >
-          <p className="flex flex-wrap items-center gap-2 font-medium text-secondary text-sm">
+          <p className="text-secondary flex flex-wrap items-center gap-2 text-sm font-medium">
             {group.name}
             {group.required && own.length === 0 && (
               <StatusBadge tone="warning">{t('sales.options.required')}</StatusBadge>
             )}
             {group.max > 0 && (
-              <span className="font-normal text-tertiary tabular-nums">
+              <span className="text-tertiary font-normal tabular-nums">
                 {t('sales.lines.chosen', { n: own.length, max: group.max })}
               </span>
             )}
@@ -92,9 +92,9 @@ export function OptionGroups<L extends TreeLine>(props: OptionGroupsProps<L>) {
       {others.length > 0 && (
         <section
           aria-label={othersLabel}
-          className="flex flex-col gap-3 rounded-lg bg-secondary p-3"
+          className="bg-secondary flex flex-col gap-3 rounded-lg p-3"
         >
-          <p className="font-medium text-secondary text-sm">{othersLabel}</p>
+          <p className="text-secondary text-sm font-medium">{othersLabel}</p>
           <ul className="flex flex-col gap-4">{others.map(editor)}</ul>
         </section>
       )}

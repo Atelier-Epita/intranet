@@ -216,6 +216,9 @@
   },
   "grants": {
     "empty": "No permission.",
+    "all": "All permissions",
+    "allOf": "All: {{service}}",
+    "wildcardHint": "Permissions added by later versions will be included.",
     "add": "Add a permission",
     "addButton": "Add",
     "shiftHint": "Shift-click to select a range.",

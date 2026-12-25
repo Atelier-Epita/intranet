@@ -15,8 +15,11 @@ func (h *Handler) itemHistory(c *gin.Context) {
 	if !ok {
 		return
 	}
-	if it, ok := h.loadItem(c, PermRead); ok {
+	if it, v, ok := h.readItem(c); ok {
 		es, err := h.History.Item(c.Request.Context(), it.ID, before, limit+1)
+		for _, e := range es {
+			v.entry(it, e)
+		}
 		httpx.WritePage(c, es, err, limit, func(e history.Entry) string { return e.ID })
 	}
 }
@@ -26,8 +29,11 @@ func (h *Handler) listMovements(c *gin.Context) {
 	if !ok {
 		return
 	}
-	if it, ok := h.loadItem(c, PermRead); ok {
+	if it, v, ok := h.readItem(c); ok {
 		ms, err := h.Items.Movements(c.Request.Context(), it.ID, before, limit+1)
+		for i := range ms {
+			ms[i].StockMovedData = v.movement(it, ms[i].StockMovedData)
+		}
 		httpx.WritePage(c, ms, err, limit, func(m item.MovementView) string { return m.ID })
 	}
 }
@@ -46,5 +52,5 @@ func (h *Handler) addMovement(c *gin.Context) {
 		httpx.Fail(c, err)
 		return
 	}
-	reply[item.Moved](c, http.StatusCreated)(h.Items.MoveStock(ctx, it.ID, m))
+	h.replyMoved(c, http.StatusCreated)(h.Items.MoveStock(ctx, it.ID, m))
 }

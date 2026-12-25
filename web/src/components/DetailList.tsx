@@ -38,7 +38,7 @@ function ItemGrid({ items, className }: { items: DetailItem[]; className?: strin
   return (
     <dl
       className={cx(
-        'grid @2xl:grid-cols-3 @xs:grid-cols-2 gap-x-6 gap-y-4 max-sm:gap-y-5',
+        'grid gap-x-6 gap-y-4 max-sm:gap-y-5 @xs:grid-cols-2 @2xl:grid-cols-3',
         className,
       )}
       data-ui
@@ -49,8 +49,8 @@ function ItemGrid({ items, className }: { items: DetailItem[]; className?: strin
           key={i}
           className={cx('min-w-0', item.wide && '@xs:col-span-2')}
         >
-          <dt className="font-medium text-sm text-tertiary">{item.label}</dt>
-          <dd className="mt-0.5 break-words text-primary text-sm max-sm:text-md">
+          <dt className="text-tertiary text-sm font-medium">{item.label}</dt>
+          <dd className="text-primary max-sm:text-md mt-0.5 text-sm break-words">
             {item.value === undefined || item.value === null || item.value === ''
               ? '—'
               : item.value}
@@ -67,15 +67,15 @@ function RowList({ rows, className }: { rows: DetailRow[]; className?: string })
   return (
     <dl
       className={cx(
-        'grid @2xl:grid-cols-[repeat(2,minmax(8rem,max-content)_minmax(0,1fr))] @xs:grid-cols-[minmax(8rem,max-content)_minmax(0,1fr)] grid-cols-1 gap-x-6 @xs:gap-y-3 gap-y-1 text-sm max-sm:@xs:gap-y-4 max-sm:text-md',
+        'max-sm:text-md grid grid-cols-1 gap-x-6 gap-y-1 text-sm @xs:grid-cols-[minmax(8rem,max-content)_minmax(0,1fr)] @xs:gap-y-3 max-sm:@xs:gap-y-4 @2xl:grid-cols-[repeat(2,minmax(8rem,max-content)_minmax(0,1fr))]',
         className,
       )}
       data-ui
     >
       {shown.map(([label, value]) => (
         <div key={label} className="contents">
-          <dt className="@max-xs:mt-2 text-tertiary">{label}</dt>
-          <dd className="min-w-0 break-words font-medium text-primary">{value}</dd>
+          <dt className="text-tertiary @max-xs:mt-2">{label}</dt>
+          <dd className="text-primary min-w-0 font-medium break-words">{value}</dd>
         </div>
       ))}
     </dl>

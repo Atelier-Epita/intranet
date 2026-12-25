@@ -20,19 +20,22 @@ import (
 
 // Service handles member commands and queries.
 type Service struct {
-	Store         *store.Store
-	Keys          *cryptox.Keyring
-	Workspace     provision.Workspace
-	Directory     provision.Directory
-	Membership    *membership.Service
-	Domain        string
-	PurgeDelay    time.Duration
-	DefaultStatus string
-	Log           *slog.Logger
-	Now           clock.Func
+	Store      *store.Store
+	Keys       *cryptox.Keyring
+	Workspace  provision.Workspace
+	Directory  provision.Directory
+	Membership *membership.Service
+	Domain     string
+	PurgeDelay time.Duration
+	// ProvisioningTTL is how long a failed creation waits for a retry.
+	ProvisioningTTL time.Duration
+	DefaultStatus   string
+	Log             *slog.Logger
+	Now             clock.Func
 }
 
-var errNotFound = problem.NotFound("member_not_found", "member not found")
+// ErrNotFound is returned for unknown members.
+var ErrNotFound = problem.NotFound("member_not_found", "member not found")
 
 // unavailable maps a store failure to a 503.
 func unavailable(err error) error {
@@ -49,7 +52,7 @@ func (s *Service) Load(ctx context.Context, id string) (Member, error) {
 	case err != nil:
 		return m, unavailable(err)
 	case !found:
-		return m, errNotFound
+		return m, ErrNotFound
 	}
 	return m, nil
 }

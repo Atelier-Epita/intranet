@@ -83,16 +83,16 @@ function PlanCard({ plan, manage }: { plan: Plan; manage: boolean }) {
     .join(' / ');
 
   return (
-    <li className="flex flex-col gap-3 rounded-xl bg-primary p-4 shadow-xs ring-1 ring-secondary">
+    <li className="bg-primary ring-secondary flex flex-col gap-3 rounded-xl p-4 shadow-xs ring-1">
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <p className="flex flex-wrap items-center gap-2">
             <strong className="text-primary">{plan.title}</strong>
             {!plan.active && <StatusBadge>{t('inventory.maintenance.inactive')}</StatusBadge>}
           </p>
-          <p className="text-sm text-tertiary">{every}</p>
+          <p className="text-tertiary text-sm">{every}</p>
           {plan.next_due_at && (
-            <p className="text-sm text-tertiary">
+            <p className="text-tertiary text-sm">
               {t('inventory.maintenance.nextDue', {
                 date: formatDateTime(plan.next_due_at, i18n.language),
               })}

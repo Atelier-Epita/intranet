@@ -24,7 +24,7 @@ export function TasksEditor({
         const n = i + 1;
         return (
           // biome-ignore lint/suspicious/noArrayIndexKey: rows have no identity before saving
-          <div key={i} className="flex flex-col gap-3 rounded-lg bg-secondary p-3">
+          <div key={i} className="bg-secondary flex flex-col gap-3 rounded-lg p-3">
             <div className="flex flex-wrap items-end gap-3">
               <TextInput
                 className="min-w-48 flex-[2]"

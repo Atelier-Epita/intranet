@@ -52,6 +52,7 @@ func (h *Handler) Register(r gin.IRouter) {
 	g := r.Group("/v1/projects", principal.RequireAuth())
 	g.GET("", h.list)
 	g.POST("", h.create)
+	g.GET("/me/tasks", principal.RequireUser(), h.myTasks)
 	g.GET("/:id", h.get)
 	g.PATCH("/:id", h.update)
 	g.DELETE("/:id", h.remove)

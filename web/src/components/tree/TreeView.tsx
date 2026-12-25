@@ -138,7 +138,7 @@ export function TreeView<T>(props: TreeViewProps<T>) {
         className={({ isDropTarget }) =>
           cx(
             'pointer-events-none z-10 -my-px ml-[calc((var(--tree-item-level,1)-1)*1.25rem)] h-0.5 rounded-full',
-            isDropTarget && 'bg-current text-primary',
+            isDropTarget && 'text-primary bg-current',
           )
         }
       />
@@ -181,7 +181,7 @@ export function TreeView<T>(props: TreeViewProps<T>) {
         key={`${node.id}:${kind}`}
         id={`${node.id}:${kind}`}
         textValue={text}
-        className="rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-inset"
+        className="focus-visible:ring-brand rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-inset"
       >
         <TreeItemContent>
           {({ level }) => (
@@ -207,7 +207,7 @@ export function TreeView<T>(props: TreeViewProps<T>) {
         className={({ isFocusVisible, isDragging }) =>
           cx(
             'rounded-lg outline-none',
-            isFocusVisible && 'ring-2 ring-brand ring-inset',
+            isFocusVisible && 'ring-brand ring-2 ring-inset',
             isDragging && 'opacity-50',
           )
         }
@@ -276,7 +276,7 @@ export function TreeView<T>(props: TreeViewProps<T>) {
           })
         }
         dragAndDropHooks={moves ? dragAndDropHooks : undefined}
-        className="flex flex-col gap-0.5 rounded-xl bg-primary p-1.5 outline-focus-ring ring-1 ring-secondary focus-visible:outline-2"
+        className="bg-primary outline-focus-ring ring-secondary flex flex-col gap-0.5 rounded-xl p-1.5 ring-1 focus-visible:outline-2"
       >
         {list.map(item)}
       </Tree>

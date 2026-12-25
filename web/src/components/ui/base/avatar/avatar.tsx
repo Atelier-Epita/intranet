@@ -126,6 +126,8 @@ export const Avatar = ({
           className="size-full object-cover"
           src={src}
           alt={alt}
+          // Atelier: the host of the picture does not learn which page shows it.
+          referrerPolicy="no-referrer"
           onError={() => setIsFailed(true)}
         />
       );

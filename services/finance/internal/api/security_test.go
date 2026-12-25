@@ -59,7 +59,7 @@ func TestMoveChecksTheNewProject(t *testing.T) {
 func TestSensitiveReadsAreAudited(t *testing.T) {
 	x := newHarness(t)
 	inv := x.do(http.MethodPost, "/v1/finance/invoices", treasurer, map[string]any{"site_id": "paris", "customer_id": x.customer(), "lines": lines()}, http.StatusCreated)["id"].(string)
-	x.do(http.MethodPost, "/v1/finance/invoices/"+inv+"/issue", treasurer, nil, http.StatusOK)
+	x.do(http.MethodPost, "/v1/finance/invoices/"+inv+"/issue", treasurer, x.reviewed("/v1/finance/invoices/"+inv), http.StatusOK)
 	pay := x.do(http.MethodPost, "/v1/finance/payments", treasurer, map[string]any{"site_id": "paris", "date": "2026-10-08", "method": "cheque",
 		"incoming": true, "amount_cents": 8000, "allocations": []map[string]any{{"kind": "invoice", "id": inv, "amount_cents": 8000}}}, http.StatusCreated)["id"].(string)
 	if err := x.env.Payments.Ingest(testenv.Service(), payment.Transaction{ID: "t1", AccountID: "acc1", SiteID: "paris", AmountCents: 2800,

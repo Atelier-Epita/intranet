@@ -70,6 +70,9 @@ func (h *Handler) bulkOne(c *gin.Context, id string, b bulkBody, patch member.Pa
 	case "restore":
 		_, err = h.Members.Restore(ctx, id)
 	default:
+		if err := h.mayAddSites(ctx, m, patch.SiteIDs); err != nil {
+			return err
+		}
 		if patch.Poles != nil || patch.SiteIDs != nil {
 			if _, err = h.Members.Update(ctx, id, patch); err != nil {
 				return err

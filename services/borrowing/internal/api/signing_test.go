@@ -2,8 +2,10 @@ package api
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 
+	"github.com/Atelier-Epita/intranet/pkg/authzclient"
 	"github.com/Atelier-Epita/intranet/pkg/signing"
 	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/sheet"
@@ -57,4 +59,28 @@ func TestSigningEndpoints(t *testing.T) {
 	x.Expect(x.Call(http.MethodPatch, path, testenv.Member, map[string]string{"purpose": "expo"}), http.StatusOK, nil)
 	x.submitSigned(testenv.Member, v.ID)
 	x.Expect(x.Call(http.MethodGet, "/v1/borrowing/sheets/nope/signing", admin, nil), http.StatusNotFound, nil)
+}
+
+// TestSessionOfSomebodyElse refuses the signing session of a member to the creator of their sheet, unless
+// they run the counter.
+func TestSessionOfSomebodyElse(t *testing.T) {
+	x := newAPI(t)
+	const creator = "00000000-0000-4000-8000-000000000004"
+	for _, p := range []string{PermCreate, PermPersonManage} {
+		x.authz.Grant(creator, p, authzclient.Scope{Sites: []string{testenv.Site}})
+	}
+	v := x.createSheet(creator, x.env.MemberInput(x.env.Items(1)...))
+	session := "/v1/borrowing/sheets/" + v.ID + "/signing"
+	x.Expect(x.Call(http.MethodPost, "/v1/borrowing/sheets/"+v.ID+"/submit", creator, nil), http.StatusOK, nil)
+	w := x.Call(http.MethodGet, session, creator, nil)
+	x.Expect(w, http.StatusForbidden, nil)
+	if strings.Contains(w.Body.String(), "tok-") {
+		t.Fatal("token disclosed")
+	}
+	x.Expect(x.Call(http.MethodGet, session, testenv.Member, nil), http.StatusOK, nil)
+	x.Expect(x.Call(http.MethodGet, session, admin, nil), http.StatusOK, nil)
+
+	ext := x.createSheet(creator, x.env.ExternalInput(x.env.Person(t).ID, x.env.Items(1)...))
+	x.Expect(x.Call(http.MethodPost, "/v1/borrowing/sheets/"+ext.ID+"/submit", creator, nil), http.StatusOK, nil)
+	x.Expect(x.Call(http.MethodGet, "/v1/borrowing/sheets/"+ext.ID+"/signing", creator, nil), http.StatusOK, nil)
 }

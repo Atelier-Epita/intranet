@@ -12,6 +12,7 @@ import (
 	"github.com/Atelier-Epita/intranet/services/members/internal/api"
 	"github.com/Atelier-Epita/intranet/services/members/internal/member"
 	"github.com/Atelier-Epita/intranet/services/members/internal/membership"
+	"github.com/Atelier-Epita/intranet/services/members/internal/owndata"
 	"github.com/Atelier-Epita/intranet/services/members/internal/training"
 )
 
@@ -95,6 +96,10 @@ func TestTrainingsAndExport(t *testing.T) {
 	if exp.Profile.ID != jean.ID || exp.Profile.Private == nil || len(exp.Trainings) != 1 || len(exp.Terms) != 1 ||
 		strings.Contains(w.Body.String(), admin) {
 		t.Fatalf("gdpr export: %s", w.Body)
+	}
+	if exp.Services["projects"].Status != owndata.Complete || !strings.Contains(w.Body.String(), "Vélos") ||
+		exp.Services["logins"].Status != owndata.Unavailable || exp.NotIncluded == nil || len(exp.NotIncluded) != 0 {
+		t.Errorf("data of the other services: %+v", exp.Services)
 	}
 	h.Expect(h.Call(http.MethodGet, "/v1/members/me/export", "unknown", nil), http.StatusNotFound, nil)
 

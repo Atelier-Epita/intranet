@@ -84,7 +84,7 @@ export function TwoFactorSection() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <p className="min-w-0 flex-1 basis-64 text-sm text-tertiary">{t('profile.mfa.lead')}</p>
+        <p className="text-tertiary min-w-0 flex-1 basis-64 text-sm">{t('profile.mfa.lead')}</p>
         <div className="flex flex-wrap gap-2">
           <Button
             size="sm"

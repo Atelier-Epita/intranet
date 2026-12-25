@@ -42,12 +42,12 @@ func (k *Keycloak) accessToken(ctx context.Context) (string, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost,
 		k.base+"/realms/"+url.PathEscape(k.realm)+"/protocol/openid-connect/token", strings.NewReader(form.Encode()))
 	if err != nil {
-		return "", err
+		return "", withoutURL(err)
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	res, err := k.hc.Do(req)
 	if err != nil {
-		return "", fmt.Errorf("provision: keycloak token: %w", err)
+		return "", fmt.Errorf("provision: keycloak token: %w", withoutURL(err))
 	}
 	defer func() { _ = res.Body.Close() }()
 	if res.StatusCode != http.StatusOK {
@@ -77,7 +77,7 @@ func (k *Keycloak) do(ctx context.Context, method, p string, body, out any) (int
 	}
 	req, err := http.NewRequestWithContext(ctx, method, k.base+"/admin/realms/"+url.PathEscape(k.realm)+p, rd)
 	if err != nil {
-		return 0, "", err
+		return 0, "", withoutURL(err)
 	}
 	req.Header.Set("Authorization", "Bearer "+tok)
 	if body != nil {
@@ -85,7 +85,7 @@ func (k *Keycloak) do(ctx context.Context, method, p string, body, out any) (int
 	}
 	res, err := k.hc.Do(req)
 	if err != nil {
-		return 0, "", fmt.Errorf("provision: keycloak %s: %w", method, err)
+		return 0, "", fmt.Errorf("provision: keycloak %s: %w", method, withoutURL(err))
 	}
 	defer func() { _ = res.Body.Close() }()
 	if out != nil && res.StatusCode == http.StatusOK {

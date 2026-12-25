@@ -22,7 +22,7 @@ export function LineEditor({ rows, onChange, errors = {}, extra }: LineEditorPro
   const { t, i18n } = useTranslation();
   return (
     <fieldset className="m-0 flex min-w-0 flex-col gap-3 border-0 p-0" data-ui>
-      <legend className="mb-2 font-semibold text-md text-primary">
+      <legend className="text-md text-primary mb-2 font-semibold">
         {t('finance.lines.title')}
       </legend>
       {errors.lines && (
@@ -38,7 +38,7 @@ export function LineEditor({ rows, onChange, errors = {}, extra }: LineEditorPro
           return (
             <li
               key={row.key}
-              className="flex flex-col gap-3 rounded-xl bg-secondary p-3 ring-1 ring-secondary"
+              className="bg-secondary ring-secondary flex flex-col gap-3 rounded-xl p-3 ring-1"
             >
               {row.adjustment && <AdjustmentBadge />}
               <div className="flex items-start gap-2">

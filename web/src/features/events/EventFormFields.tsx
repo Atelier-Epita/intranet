@@ -62,7 +62,7 @@ export function EventFormFields({
         checked={v.all_day}
         onChange={(allDay) => onChange(withAllDay(v, allDay))}
       />
-      <div className="grid @lg:grid-cols-2 gap-4">
+      <div className="grid gap-4 @lg:grid-cols-2">
         <DateTimeField
           label={t('eventsApp.fields.start')}
           value={v.start}
@@ -80,7 +80,7 @@ export function EventFormFields({
           isRequired
         />
       </div>
-      <div className="grid @lg:grid-cols-2 gap-4">
+      <div className="grid gap-4 @lg:grid-cols-2">
         <SiteField
           defaultToMember={isNew}
           label={t('eventsApp.fields.site')}
@@ -139,13 +139,13 @@ export function EventFormFields({
 function VisibilityFields({ values: v, onChange }: Omit<EventFormFieldsProps, 'errors'>) {
   const { t } = useTranslation();
   return (
-    <div className="flex flex-col gap-4 rounded-xl p-4 ring-1 ring-secondary">
+    <div className="ring-secondary flex flex-col gap-4 rounded-xl p-4 ring-1">
       <RadioGroup
         value={v.visibility}
         onChange={(vis) => onChange({ ...v, visibility: vis as Visibility })}
         className="gap-3"
       >
-        <AriaLabel className="font-semibold text-primary text-sm">
+        <AriaLabel className="text-primary text-sm font-semibold">
           {t('eventsApp.fields.visibility')}
         </AriaLabel>
         {VISIBILITIES.map((vis) => (

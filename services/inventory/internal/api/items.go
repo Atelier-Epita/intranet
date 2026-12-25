@@ -81,13 +81,17 @@ func (h *Handler) listItems(c *gin.Context) {
 	if !ok {
 		return
 	}
+	v, ok := h.sees(c)
+	if !ok {
+		return
+	}
 	if f.Sort == item.RecentUsage {
 		items, err := h.Items.ListRecent(c.Request.Context(), f, p.After, p.Limit+1)
 		if err != nil {
 			httpx.Fail(c, err)
 			return
 		}
-		c.JSON(http.StatusOK, pagination.NewPage(items, p.Limit, item.RecentCursor))
+		c.JSON(http.StatusOK, pagination.NewPage(v.items(items), p.Limit, item.RecentCursor))
 		return
 	}
 	if p.After != nil && p.After.Key != "" && p.After.Sort == "" {
@@ -100,7 +104,7 @@ func (h *Handler) listItems(c *gin.Context) {
 	}
 	f.Order = order
 	items, err := h.Items.List(c.Request.Context(), f, after, limit+1)
-	httpx.WriteSorted(c, items, err, limit, order, func(it item.Item) string { return it.ID })
+	httpx.WriteSorted(c, v.items(items), err, limit, order, func(it item.Item) string { return it.ID })
 }
 
 func (h *Handler) createItem(c *gin.Context) {
@@ -115,13 +119,13 @@ func (h *Handler) createItem(c *gin.Context) {
 		return
 	}
 	if h.check(c, PermCreate, it.ARN(), it.Parents()...) {
-		reply[item.Item](c, http.StatusCreated)(h.Items.Insert(ctx, it))
+		h.replyItem(c, http.StatusCreated)(h.Items.Insert(ctx, it))
 	}
 }
 
 func (h *Handler) getItem(c *gin.Context) {
-	if it, ok := h.loadItem(c, PermRead); ok {
-		c.JSON(http.StatusOK, it)
+	if it, v, ok := h.readItem(c); ok {
+		c.JSON(http.StatusOK, v.item(it))
 	}
 }
 
@@ -138,7 +142,7 @@ func (h *Handler) updateItem(c *gin.Context) {
 		httpx.Fail(c, err)
 		return
 	}
-	reply[item.Item](c, http.StatusOK)(h.Items.Update(c.Request.Context(), it.ID, p))
+	h.replyItem(c, http.StatusOK)(h.Items.Update(c.Request.Context(), it.ID, p))
 }
 
 // checkProject checks perm on target, a resource of it, when a write names another project than the
@@ -150,10 +154,14 @@ func (h *Handler) checkProject(ctx context.Context, perm string, target arn.ARN,
 	return h.Authz.Check(ctx, perm, target, item.Parents(it.SiteID, project)...)
 }
 
-// checkPatch checks the project an update gives the item to.
+// checkPatch checks the project an update gives the item to, or the site when it leaves its project for
+// the common inventory.
 func (h *Handler) checkPatch(ctx context.Context, it item.Item, p item.Patch) error {
 	if p.ProjectID == nil {
 		return nil
+	}
+	if *p.ProjectID == "" && it.ProjectID != "" {
+		return h.Authz.Check(ctx, PermUpdate, it.ARN(), item.Parents(it.SiteID, "")...)
 	}
 	return h.checkProject(ctx, PermUpdate, it.ARN(), it, *p.ProjectID)
 }
@@ -177,7 +185,7 @@ func (h *Handler) setStatus(c *gin.Context) {
 		return
 	}
 	if it, ok := h.loadItem(c, PermUpdate); ok {
-		reply[item.Item](c, http.StatusOK)(h.Items.ChangeStatus(c.Request.Context(), it.ID, b.Status, b.Reason))
+		h.replyItem(c, http.StatusOK)(h.Items.ChangeStatus(c.Request.Context(), it.ID, b.Status, b.Reason))
 	}
 }
 
@@ -199,7 +207,7 @@ func (h *Handler) moveItem(c *gin.Context) {
 		httpx.Fail(c, err)
 		return
 	}
-	reply[item.Item](c, http.StatusOK)(h.Items.Move(c.Request.Context(), it.ID, b.SiteID, b.LocationID))
+	h.replyItem(c, http.StatusOK)(h.Items.Move(c.Request.Context(), it.ID, b.SiteID, b.LocationID))
 }
 
 // deleteItem soft-deletes; force=true purges immediately and requires admin mode.
@@ -210,7 +218,7 @@ func (h *Handler) deleteItem(c *gin.Context) {
 	}
 	ctx := c.Request.Context()
 	if c.Query("force") != "true" {
-		reply[item.Item](c, http.StatusOK)(h.Items.Delete(ctx, it.ID))
+		h.replyItem(c, http.StatusOK)(h.Items.Delete(ctx, it.ID))
 		return
 	}
 	if !principal.FromContext(ctx).AdminMode {
@@ -222,6 +230,6 @@ func (h *Handler) deleteItem(c *gin.Context) {
 
 func (h *Handler) restoreItem(c *gin.Context) {
 	if it, ok := h.loadItem(c, PermDelete); ok {
-		reply[item.Item](c, http.StatusOK)(h.Items.Restore(c.Request.Context(), it.ID))
+		h.replyItem(c, http.StatusOK)(h.Items.Restore(c.Request.Context(), it.ID))
 	}
 }

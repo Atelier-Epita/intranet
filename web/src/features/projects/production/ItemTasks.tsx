@@ -35,7 +35,7 @@ export function ItemTasks({ item, canChange, onChanged }: Props) {
       }
     >
       {item.tasks.length === 0 && !adding && (
-        <p className="text-sm text-tertiary">{t('projects.production.noTasks')}</p>
+        <p className="text-tertiary text-sm">{t('projects.production.noTasks')}</p>
       )}
       <TaskList
         tasks={item.tasks}
@@ -80,7 +80,7 @@ function AddTask({ item, onChanged, onClose }: Omit<Props, 'canChange'> & { onCl
     <form
       noValidate
       onSubmit={submit}
-      className="flex flex-col gap-3 rounded-lg border border-secondary p-3"
+      className="border-secondary flex flex-col gap-3 rounded-lg border p-3"
     >
       <TextInput
         label={t('projects.production.addTask.name')}

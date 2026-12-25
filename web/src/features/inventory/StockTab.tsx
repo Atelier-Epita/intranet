@@ -34,9 +34,9 @@ export function StockTab({ item }: { item: Item }) {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="flex flex-wrap items-center gap-2 text-secondary">
+        <p className="text-secondary flex flex-wrap items-center gap-2">
           <span>{t('inventory.fields.quantity')} :</span>
-          <strong className="text-lg text-primary">
+          <strong className="text-primary text-lg">
             {formatQuantity(item.quantity, unit, lang)}
           </strong>
           {item.low_stock && <StatusBadge tone="error">{t('inventory.lowStock')}</StatusBadge>}
@@ -59,8 +59,8 @@ export function StockTab({ item }: { item: Item }) {
       </div>
       {item.reservations && item.reservations.length > 0 && (
         <section aria-label={t('inventory.stock.reservations')}>
-          <h3 className="mb-1 font-semibold text-sm">{t('inventory.stock.reservations')}</h3>
-          <ul className="flex flex-col gap-1 text-secondary text-sm">
+          <h3 className="mb-1 text-sm font-semibold">{t('inventory.stock.reservations')}</h3>
+          <ul className="text-secondary flex flex-col gap-1 text-sm">
             {item.reservations.map((r) => (
               <li key={r.key}>
                 {formatQuantity(r.quantity, unit, lang)}

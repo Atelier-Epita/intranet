@@ -42,6 +42,7 @@ birth_date (YYYY-MM-DD|null), confidence, fields_confidence, warnings}`. Warning
 | Variable                      | Default   | Description                                         |
 |-------------------------------|-----------|-----------------------------------------------------|
 | `PRINCIPAL_PUBLIC_KEY`        | required  | base64 raw Ed25519 public key of the gateway        |
+| `PRINCIPAL_SERVICE_KEYS`      | required in production | `name=key` list: public keys of the services |
 | `HTTP_PORT` / `HTTP_HOST`     | `8090` / `0.0.0.0` | listen address                             |
 | `MAX_UPLOAD_BYTES`            | 10 MiB    | per image                                           |
 | `MAX_QR_IMAGES`               | `10`      | images per QR request                               |

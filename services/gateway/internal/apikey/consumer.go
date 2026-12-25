@@ -13,9 +13,9 @@ import (
 const Topic = "authz.apikey.v1"
 
 // invalidating lists the event suffixes that drop cache entries.
-var invalidating = []string{".revoked", ".rotated", ".deleted"}
+var invalidating = []string{".revoked", ".rotated", ".deleted", ".suspended", ".resumed"}
 
-// HandleEvent invalidates the cache on revoked/rotated/deleted events.
+// HandleEvent invalidates the cache on the events that change what a key gives access to.
 // The key ID is read from data.key_id, data.id or the subject.
 // Errors are logged, never retried: cache entries expire on their own.
 func (a *Authenticator) HandleEvent(ctx context.Context, e cloudevent.Event) error {

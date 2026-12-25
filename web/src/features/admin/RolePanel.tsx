@@ -113,7 +113,7 @@ function RoleOverview({ role, onDeleted }: { role: Role; onDeleted: () => void }
           },
         ]}
       />
-      <p className="text-sm text-tertiary">{t('roles.keycloakHint')}</p>
+      <p className="text-tertiary text-sm">{t('roles.keycloakHint')}</p>
       <ActionBar>
         {can(Permissions.rolesUpdate) && (
           <Button

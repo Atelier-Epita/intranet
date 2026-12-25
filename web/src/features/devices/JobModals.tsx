@@ -100,14 +100,14 @@ export function ManualLogModal({ device, onClose }: ModalProps) {
         error={errors.notes}
       />
       <fieldset className="flex min-w-0 flex-col gap-3">
-        <legend className="mb-1.5 font-medium text-secondary text-sm">
+        <legend className="text-secondary mb-1.5 text-sm font-medium">
           {t('devices.log.consumables')}
         </legend>
         {rows.map((r, i) => (
           <div
             // biome-ignore lint/suspicious/noArrayIndexKey: rows have no identity of their own.
             key={i}
-            className="flex @md:flex-row flex-col @md:items-end gap-2"
+            className="flex flex-col gap-2 @md:flex-row @md:items-end"
           >
             <ItemPicker
               label={t('devices.log.item', { n: i + 1 })}

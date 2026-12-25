@@ -112,8 +112,8 @@ function ItemDetails({ item }: { item: ProductionItem }) {
     // `relative`: hidden texts are positioned, and would stretch the window from outside.
     <div className="relative flex flex-col gap-6">
       {live && can('update_task') && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-secondary px-3 py-2">
-          <span className="font-medium text-secondary text-sm">
+        <div className="bg-secondary flex flex-wrap items-center justify-between gap-2 rounded-lg px-3 py-2">
+          <span className="text-secondary text-sm font-medium">
             {t('projects.production.changeStatus')}
           </span>
           <StatusControl item={item} canChange />
@@ -132,7 +132,7 @@ function ItemDetails({ item }: { item: ProductionItem }) {
         </Notice>
       )}
       {item.status === 'waiting' && item.waiting_note && (
-        <p className="whitespace-pre-line text-sm text-warning-primary">{item.waiting_note}</p>
+        <p className="text-warning-primary text-sm whitespace-pre-line">{item.waiting_note}</p>
       )}
       {item.failure_reason && (
         <p className="text-error-primary text-sm">

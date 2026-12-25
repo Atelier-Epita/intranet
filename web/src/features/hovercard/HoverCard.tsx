@@ -34,26 +34,26 @@ function Card({ kind, id }: { kind: HoverKind; id: string }) {
   const s = query.data;
   return (
     <div className="flex w-64 flex-col gap-1.5 text-sm">
-      <span className="font-medium text-quaternary text-xs uppercase tracking-wide">
+      <span className="text-quaternary text-xs font-medium tracking-wide uppercase">
         {t(`hovercard.kinds.${kind}`)}
       </span>
       {query.isError && <span className="text-tertiary">{t('hovercard.unavailable')}</span>}
       {query.isPending && (
-        <span className="h-4 w-40 animate-pulse rounded bg-secondary" aria-hidden="true" />
+        <span className="bg-secondary h-4 w-40 animate-pulse rounded" aria-hidden="true" />
       )}
       {s && (
         <>
           <div className="flex items-start justify-between gap-2">
-            <span className="min-w-0 break-words font-semibold text-primary">{s.title}</span>
+            <span className="text-primary min-w-0 font-semibold break-words">{s.title}</span>
             {s.status && <StatusBadge tone={s.status.tone}>{s.status.label}</StatusBadge>}
           </div>
-          {s.subtitle && <span className="break-words text-tertiary text-xs">{s.subtitle}</span>}
+          {s.subtitle && <span className="text-tertiary text-xs break-words">{s.subtitle}</span>}
           {s.facts && s.facts.length > 0 && (
             <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs">
               {s.facts.map(([label, value]) => (
                 <div key={label} className="contents">
                   <dt className="text-tertiary">{label}</dt>
-                  <dd className="m-0 min-w-0 break-words text-secondary">{value}</dd>
+                  <dd className="text-secondary m-0 min-w-0 break-words">{value}</dd>
                 </div>
               ))}
             </dl>
@@ -85,7 +85,7 @@ export function ResourceHover({ kind, id, children }: ResourceHoverProps) {
         placement="bottom start"
         className={({ isEntering, isExiting }) =>
           cx(
-            'z-50 rounded-xl bg-primary p-3 shadow-lg ring-1 ring-secondary',
+            'bg-primary ring-secondary z-50 rounded-xl p-3 shadow-lg ring-1',
             isEntering && 'fade-in animate-in',
             isExiting && 'fade-out animate-out',
           )

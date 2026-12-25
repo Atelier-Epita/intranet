@@ -42,7 +42,7 @@ export function ItemHistoryTab({ itemId }: { itemId: string }) {
                 title: (
                   <>
                     {t(`inventory.history.kinds.${entry.kind}`, { defaultValue: entry.kind })}{' '}
-                    <span className="font-normal text-tertiary">({entry.type})</span>
+                    <span className="text-tertiary font-normal">({entry.type})</span>
                   </>
                 ),
                 body: details(entry) ? <p className="break-words">{details(entry)}</p> : undefined,

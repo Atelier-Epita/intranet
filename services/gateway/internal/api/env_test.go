@@ -143,12 +143,23 @@ func newEnvWith(t *testing.T, mutate func(*config.Config), store *kv.Client, pub
 // do sends a request with the current session cookie and tracks Set-Cookie.
 func (e *env) do(method, target, body string, h map[string]string) *testutil.Recorder {
 	e.t.Helper()
+	return e.send("192.0.2.10", method, target, body, h)
+}
+
+// doFrom sends a request without body from the address of a peer.
+func (e *env) doFrom(peer, method, target string, h map[string]string) *testutil.Recorder {
+	e.t.Helper()
+	return e.send(peer, method, target, "", h)
+}
+
+func (e *env) send(peer, method, target, body string, h map[string]string) *testutil.Recorder {
+	e.t.Helper()
 	var rd io.Reader
 	if body != "" {
 		rd = strings.NewReader(body)
 	}
 	r := httptest.NewRequest(method, target, rd)
-	r.RemoteAddr = "192.0.2.10:1234"
+	r.RemoteAddr = peer + ":1234"
 	if body != "" {
 		r.Header.Set("Content-Type", "application/json")
 	}

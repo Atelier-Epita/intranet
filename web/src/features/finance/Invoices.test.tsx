@@ -211,7 +211,11 @@ describe('InvoicesPage', () => {
       await screen.findByRole('dialog', { name: 'Facture F-PARIS-2026-0001' }),
     ).toBeInTheDocument();
     expect(screen.getByText(/ne peut plus être modifié/)).toBeInTheDocument();
-    expect(api.find('POST /v1/finance/invoices/I1/issue')).toHaveLength(2);
+    const sent = api.find('POST /v1/finance/invoices/I1/issue');
+    expect(sent.map((c) => c.body)).toEqual([
+      { version: invoice().version },
+      { version: invoice().version },
+    ]);
   });
 
   it('does not issue an invoice that lacks mandatory information', async () => {

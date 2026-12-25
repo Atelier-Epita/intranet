@@ -33,6 +33,9 @@ func (h *Handler) registerInvoices(g *gin.RouterGroup) {
 	g.POST("/preview", preview(either(can[invoice.Invoice](h, access.InvoiceCreate), update),
 		func(ctx context.Context, in invoicePreview) (invoice.Invoice, error) {
 			known, err := d.edited(ctx, in.ID)
+			if err == nil {
+				err = h.mayName(ctx, in.CustomerID, known.CustomerID)
+			}
 			if err != nil {
 				return known, err
 			}
@@ -40,6 +43,9 @@ func (h *Handler) registerInvoices(g *gin.RouterGroup) {
 		}, h.Invoices.Preview))
 	g.POST("", create(d, can[invoice.Invoice](h, access.InvoiceCreate), h.Invoices.Prepare,
 		func(ctx context.Context, inv invoice.Invoice, _ invoice.Input) (invoice.Invoice, error) {
+			if err := h.mayName(ctx, inv.CustomerID, ""); err != nil {
+				return inv, err
+			}
 			return h.Invoices.Create(ctx, inv)
 		}))
 	g.POST("/import", create(d, can[invoice.Invoice](h, access.InvoiceImport),
@@ -49,6 +55,9 @@ func (h *Handler) registerInvoices(g *gin.RouterGroup) {
 			}
 			return h.Invoices.Prepare(ctx, in.Input)
 		}, func(ctx context.Context, inv invoice.Invoice, in invoice.ImportInput) (invoice.Invoice, error) {
+			if err := h.mayName(ctx, inv.CustomerID, ""); err != nil {
+				return inv, err
+			}
 			return h.Invoices.Import(ctx, inv, in.Legacy)
 		}))
 	g.GET("/:id", func(c *gin.Context) {
@@ -65,12 +74,23 @@ func (h *Handler) registerInvoices(g *gin.RouterGroup) {
 			if err := move(ctx, update, moved, inv.ProjectID, in.ProjectID); err != nil {
 				return inv, err
 			}
+			if err := h.mayName(ctx, in.CustomerID, inv.CustomerID); err != nil {
+				return inv, err
+			}
 		}
 		in.SiteID = inv.SiteID
 		return h.Invoices.Update(ctx, inv, in)
 	}))
 	g.DELETE("/:id", d.remove(can[invoice.Invoice](h, access.InvoiceDelete), h.Invoices.Delete))
-	g.POST("/:id/issue", d.act(issue, h.Invoices.Issue))
+	type issued struct {
+		Version int64 `json:"version" binding:"required"`
+	}
+	g.POST("/:id/issue", change(d, http.StatusOK, required, issue, func(ctx context.Context, inv invoice.Invoice, in issued) (invoice.Invoice, error) {
+		if err := reviewed(in.Version, inv.Version); err != nil {
+			return inv, err
+		}
+		return h.Invoices.Issue(ctx, inv)
+	}))
 	g.GET("/:id/checks", func(c *gin.Context) {
 		if inv, ok := d.find(c, either(issue, update)); ok {
 			report, err := h.Invoices.Check(c.Request.Context(), inv)

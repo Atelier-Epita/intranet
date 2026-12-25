@@ -30,7 +30,7 @@ export function MembersTab({ project }: { project: Project }) {
   return (
     <section aria-labelledby="project-members-title" className="flex flex-col gap-6">
       <div>
-        <h3 id="project-members-title" className="mb-3 font-semibold text-md text-primary">
+        <h3 id="project-members-title" className="text-md text-primary mb-3 font-semibold">
           {t('projects.members.title')}
         </h3>
         <ul aria-label={t('projects.fields.members')} className="flex flex-wrap gap-2">
@@ -43,7 +43,7 @@ export function MembersTab({ project }: { project: Project }) {
             </li>
           ))}
         </ul>
-        <p className="mt-2 text-sm text-tertiary">{t('projects.members.syncHint')}</p>
+        <p className="text-tertiary mt-2 text-sm">{t('projects.members.syncHint')}</p>
       </div>
       <div>
         <SectionHeader

@@ -21,7 +21,7 @@ const PAD = { top: 20, right: 8, bottom: 28, left: 48 };
 /** Legend swatch + label. */
 function Legend({ items }: { items: { color: string; label: string }[] }) {
   return (
-    <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-tertiary">
+    <ul className="text-tertiary flex flex-wrap gap-x-4 gap-y-1 text-sm">
       {items.map((i) => (
         <li key={i.label} className="flex items-center gap-1.5">
           <span
@@ -101,15 +101,15 @@ export function CashflowChart({ points }: { points: MonthPoint[] }) {
         </svg>
         {hovered && active !== null && (
           <div
-            className="pointer-events-none absolute top-5 z-10 w-44 -translate-x-1/2 rounded-lg bg-primary p-3 text-sm shadow-lg ring-1 ring-secondary"
+            className="bg-primary ring-secondary pointer-events-none absolute top-5 z-10 w-44 -translate-x-1/2 rounded-lg p-3 text-sm shadow-lg ring-1"
             style={{
               left: `${Math.min(80, Math.max(20, ((PAD.left + slot * active + slot / 2) / W) * 100))}%`,
             }}
           >
-            <p className="font-semibold text-primary">
+            <p className="text-primary font-semibold">
               {monthLabel(hovered.month, i18n.language, true)}
             </p>
-            <p className="mt-1 text-tertiary tabular-nums">
+            <p className="text-tertiary mt-1 tabular-nums">
               {t('finance.dashboard.charts.income')}: {money(hovered.in_cents)}
             </p>
             <p className="text-tertiary tabular-nums">
@@ -119,13 +119,13 @@ export function CashflowChart({ points }: { points: MonthPoint[] }) {
         )}
       </div>
       <details className="text-sm">
-        <summary className="flex min-h-11 w-fit cursor-pointer items-center rounded-md font-semibold text-brand-secondary underline-offset-4 outline-focus-ring hover:underline focus-visible:outline-2">
+        <summary className="text-brand-secondary outline-focus-ring flex min-h-11 w-fit cursor-pointer items-center rounded-md font-semibold underline-offset-4 hover:underline focus-visible:outline-2">
           {t('finance.dashboard.charts.showData')}
         </summary>
-        <table className="w-full text-tertiary tabular-nums">
+        <table className="text-tertiary w-full tabular-nums">
           <caption className="sr-only">{t('finance.dashboard.charts.cashflow')}</caption>
           <thead>
-            <tr className="border-secondary border-b text-secondary">
+            <tr className="border-secondary text-secondary border-b">
               <th scope="col" className="py-2 text-left font-semibold">
                 {t('finance.dashboard.charts.month')}
               </th>
@@ -140,7 +140,7 @@ export function CashflowChart({ points }: { points: MonthPoint[] }) {
           <tbody>
             {points.map((p) => (
               <tr key={p.month} className="border-secondary border-b last:border-0">
-                <th scope="row" className="py-2 text-left font-medium text-primary">
+                <th scope="row" className="text-primary py-2 text-left font-medium">
                   {monthLabel(p.month, i18n.language, true)}
                 </th>
                 <td className="py-2 text-right">{money(p.in_cents)}</td>

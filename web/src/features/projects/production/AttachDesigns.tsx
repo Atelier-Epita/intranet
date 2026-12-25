@@ -25,7 +25,7 @@ export function AttachDesigns(props: AttachDesignsProps) {
   if (props.assets.length === 0) {
     return (
       <PanelSection title={t('projects.production.designs.attach')}>
-        <p className="text-sm text-tertiary">{t('projects.production.designs.noFile')}</p>
+        <p className="text-tertiary text-sm">{t('projects.production.designs.noFile')}</p>
       </PanelSection>
     );
   }

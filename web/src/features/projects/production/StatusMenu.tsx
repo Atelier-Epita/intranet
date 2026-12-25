@@ -69,7 +69,7 @@ export function StatusControl({ item, canChange }: { item: ProductionItem; canCh
       <Dropdown.Root>
         <AriaButton
           aria-label={t('projects.production.statusOf', { name, status: label(status) })}
-          className="touch-target relative flex min-h-8 cursor-pointer items-center gap-1 rounded-full pr-1 outline-focus-ring hover:bg-secondary focus-visible:outline-2"
+          className="touch-target outline-focus-ring hover:bg-secondary relative flex min-h-8 cursor-pointer items-center gap-1 rounded-full pr-1 focus-visible:outline-2"
         >
           <StatusBadge
             tone={ITEM_TONES[status]}
@@ -77,10 +77,10 @@ export function StatusControl({ item, canChange }: { item: ProductionItem; canCh
           >
             {label(status, asked ? undefined : item.waiting_reason)}
           </StatusBadge>
-          <ChevronDown className="size-4 text-fg-quaternary" aria-hidden="true" />
+          <ChevronDown className="text-fg-quaternary size-4" aria-hidden="true" />
         </AriaButton>
         <Dropdown.Popover
-          className="w-max min-w-56 max-w-[calc(100vw-2rem)]"
+          className="w-max max-w-[calc(100vw-2rem)] min-w-56"
           placement="bottom end"
         >
           <Dropdown.Menu
@@ -103,10 +103,10 @@ export function StatusControl({ item, canChange }: { item: ProductionItem; canCh
         isDisabled={status === 'done'}
         onPress={() => apply({ status: 'done', include_options: false })}
         className={cx(
-          'touch-target relative flex size-9 shrink-0 items-center justify-center rounded-full outline-focus-ring focus-visible:outline-2',
+          'touch-target outline-focus-ring relative flex size-9 shrink-0 items-center justify-center rounded-full focus-visible:outline-2',
           status === 'done'
             ? 'text-fg-success-primary'
-            : 'cursor-pointer text-fg-quaternary hover:bg-success-primary hover:text-fg-success-primary',
+            : 'text-fg-quaternary hover:bg-success-primary hover:text-fg-success-primary cursor-pointer',
         )}
       >
         <CheckCircle className="size-6" aria-hidden="true" />

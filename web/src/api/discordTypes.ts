@@ -21,13 +21,7 @@ export interface Guild {
 }
 
 export type ChannelType =
-  | 'text'
-  | 'voice'
-  | 'category'
-  | 'announcement'
-  | 'stage'
-  | 'forum'
-  | 'other';
+  'text' | 'voice' | 'category' | 'announcement' | 'stage' | 'forum' | 'other';
 
 export interface Channel {
   id: string;

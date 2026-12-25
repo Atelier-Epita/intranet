@@ -1,0 +1,39 @@
+{{- /* Kubernetes NetworkPolicies for clusters without Cilium: ingress only, one per service. */}}
+{{- $np := .Values.networkPolicy.kubernetes }}
+{{- if and $np.enabled (not .Values.networkPolicy.cilium.enabled) }}
+{{- range $name, $_ := .Values.services }}
+{{- $cfg := include "intranet.svc" (dict "root" $ "name" $name) | fromJson }}
+{{- if and $cfg.enabled $cfg.networkPolicy.enabled }}
+{{- $ctx := dict "root" $ "name" $name "cfg" $cfg }}
+{{- $ports := list }}
+{{- range include "intranet.ports" $ctx | fromJsonArray }}
+{{- if eq .kind "app" }}{{- $ports = append $ports (dict "port" .port "protocol" "TCP") }}{{- end }}
+{{- end }}
+{{- $from := list }}
+{{- range include "intranet.callers" $ctx | fromJsonArray }}
+{{- $from = append $from (dict "podSelector" (dict "matchLabels" (include "intranet.selectorLabels" (dict "root" $ "name" .) | fromYaml))) }}
+{{- end }}
+{{- if $cfg.exposed }}{{- $from = concat $from $np.gateway }}{{- end }}
+{{- $ingress := list }}
+{{- with $from }}{{- $ingress = append $ingress (dict "from" . "ports" $ports) }}{{- end }}
+{{- if and $.Values.monitoring.serviceMonitor.enabled $cfg.monitoring.enabled }}
+{{- $scrape := ternary $cfg.metricsPort $cfg.port (gt (int $cfg.metricsPort) 0) }}
+{{- $ingress = append $ingress (dict "from" $np.prometheus "ports" (list (dict "port" (int $scrape) "protocol" "TCP"))) }}
+{{- end }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "intranet.svcName" $ctx }}
+  labels:
+    {{- include "intranet.labels" $ctx | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "intranet.selectorLabels" $ctx | nindent 6 }}
+  policyTypes: [Ingress]
+  ingress:
+    {{- toYaml $ingress | nindent 4 }}
+{{- end }}
+{{- end }}
+{{- end }}

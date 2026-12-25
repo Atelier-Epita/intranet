@@ -30,6 +30,9 @@ func run(ctx context.Context) error {
 		return err
 	}
 	log := logging.New(cfg.Service, cfg.LogLevel)
+	if err := service.Prepare(cfg.Common, log); err != nil {
+		return err
+	}
 	shutdown, err := telemetry.Setup(ctx, cfg.Common)
 	if err != nil {
 		return err

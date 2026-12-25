@@ -85,7 +85,9 @@ func TestBatchFlush(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	cancel()
-	<-done
+	if err := <-done; err != nil && !errors.Is(err, context.Canceled) {
+		t.Fatal(err)
+	}
 	if n := len(pub.Messages("t")); n != 250 {
 		t.Fatalf("published %d", n)
 	}

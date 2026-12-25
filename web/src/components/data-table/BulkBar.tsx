@@ -16,9 +16,9 @@ export function BulkBar({
   return (
     <section
       aria-label={t('ui.table.selected', { count })}
-      className="flex flex-wrap items-center gap-3 border-secondary border-b bg-brand-primary px-4 py-2.5"
+      className="border-secondary bg-brand-primary flex flex-wrap items-center gap-3 border-b px-4 py-2.5"
     >
-      <p className="font-semibold text-primary text-sm" aria-live="polite">
+      <p className="text-primary text-sm font-semibold" aria-live="polite">
         {t('ui.table.selected', { count })}
       </p>
       <div className="flex flex-wrap items-center gap-2">{children}</div>

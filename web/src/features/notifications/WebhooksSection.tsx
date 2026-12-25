@@ -105,7 +105,7 @@ export function WebhooksSection({ scope }: { scope: WebhookScope }) {
       id: 'url',
       header: t('notifications.webhooks.url'),
       hideBelow: 'lg',
-      cell: (w) => <code className="break-all text-xs">{w.url_hint}</code>,
+      cell: (w) => <code className="text-xs break-all">{w.url_hint}</code>,
     },
     {
       id: 'last',
@@ -132,10 +132,10 @@ export function WebhooksSection({ scope }: { scope: WebhookScope }) {
     <section aria-labelledby={`webhooks-${scope}`} className="flex flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1 basis-64">
-          <h2 id={`webhooks-${scope}`} className="font-semibold text-lg text-primary">
+          <h2 id={`webhooks-${scope}`} className="text-primary text-lg font-semibold">
             {title}
           </h2>
-          <p className="mt-1 text-sm text-tertiary">
+          <p className="text-tertiary mt-1 text-sm">
             {t(org ? 'notifications.webhooks.orgLead' : 'notifications.webhooks.lead')}
           </p>
         </div>

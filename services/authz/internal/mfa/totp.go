@@ -57,6 +57,9 @@ func matchStep(secret, code string, now time.Time) int64 {
 	return 0
 }
 
+// totpField names the secret of a factor in the keyring: it cannot stand for the one of another factor.
+func totpField(id string) string { return "totp/" + id }
+
 // CreateTOTP creates a pending TOTP factor; it becomes usable once confirmed with a code.
 func (s *Service) CreateTOTP(ctx context.Context, userID, name string) (NewTOTP, error) {
 	if err := s.checkName(ctx, userID, &name); err != nil {
@@ -68,13 +71,14 @@ func (s *Service) CreateTOTP(ctx context.Context, userID, name string) (NewTOTP,
 	if err != nil {
 		return NewTOTP{}, problem.Internal(err)
 	}
-	sealed, err := s.keys.SealString(ctx, userID, key.Secret())
+	id := ids.New()
+	sealed, err := s.keys.SealField(ctx, userID, totpField(id), key.Secret())
 	if err != nil {
 		return NewTOTP{}, problem.Internal(err)
 	}
 	now := s.now.Now()
 	until := now.Add(PendingTTL)
-	f := model.Factor{ID: ids.New(), UserID: userID, Kind: model.FactorTOTP, Name: name, CreatedAt: now,
+	f := model.Factor{ID: id, UserID: userID, Kind: model.FactorTOTP, Name: name, CreatedAt: now,
 		Pending: true, PendingUntil: &until, Secret: sealed}
 	err = s.insert(ctx, f)
 	if err != nil {
@@ -95,7 +99,7 @@ func (s *Service) ConfirmTOTP(ctx context.Context, userID, id, code string) (mod
 	case !f.Pending:
 		return f, problem.Conflict("mfa_factor_confirmed", "this second factor is already confirmed")
 	}
-	secret, err := s.keys.OpenString(ctx, userID, f.Secret)
+	secret, err := s.keys.OpenField(ctx, userID, totpField(f.ID), f.Secret)
 	if err != nil {
 		return f, problem.Internal(err)
 	}
@@ -120,7 +124,7 @@ func (s *Service) checkTOTP(ctx context.Context, userID string, factors []model.
 		if f.Kind != model.FactorTOTP {
 			continue
 		}
-		secret, err := s.keys.OpenString(ctx, userID, f.Secret)
+		secret, err := s.keys.OpenField(ctx, userID, totpField(f.ID), f.Secret)
 		if err != nil {
 			return f, 0, err
 		}

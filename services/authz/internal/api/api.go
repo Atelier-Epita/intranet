@@ -3,7 +3,9 @@ package api
 
 import (
 	"context"
+	"fmt"
 	"net/http"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 
@@ -14,6 +16,7 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/authz/internal/apikeys"
 	"github.com/Atelier-Epita/intranet/services/authz/internal/mfa"
+	"github.com/Atelier-Epita/intranet/services/authz/internal/model"
 	"github.com/Atelier-Epita/intranet/services/authz/internal/roles"
 	"github.com/Atelier-Epita/intranet/services/authz/internal/store"
 )
@@ -22,6 +25,8 @@ import (
 type Authorizer interface {
 	Check(ctx context.Context, permission string, target arn.ARN, parents ...arn.ARN) error
 	Effective(ctx context.Context, p principal.Principal) ([]string, bool, error)
+	// Exceeding returns the permissions of grants p does not hold at least as widely.
+	Exceeding(ctx context.Context, p principal.Principal, grants []model.Grant) ([]string, error)
 }
 
 // Handler serves the API.
@@ -68,6 +73,25 @@ func (h *Handler) allow(c *gin.Context, perm string, target arn.ARN) bool {
 		return false
 	}
 	return true
+}
+
+// mayGive fails the request when grants give more than the caller holds.
+func (h *Handler) mayGive(c *gin.Context, grants []model.Grant) bool {
+	ctx := c.Request.Context()
+	over, err := h.Authz.Exceeding(ctx, principal.FromContext(ctx), grants)
+	switch {
+	case err != nil:
+		httpx.Fail(c, problem.Unavailable("authorization unavailable").Wrap(err))
+	case len(over) > 0:
+		detail := "you do not hold every permission of this role or key: " + strings.Join(over[:min(len(over), 5)], ", ")
+		if len(over) > 5 {
+			detail += fmt.Sprintf(" and %d more", len(over)-5)
+		}
+		httpx.Fail(c, problem.Forbidden(detail).WithCode("exceeds_own_permissions"))
+	default:
+		return true
+	}
+	return false
 }
 
 // unavailable maps a store failure to a 503.

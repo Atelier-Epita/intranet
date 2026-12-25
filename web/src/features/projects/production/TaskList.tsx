@@ -50,20 +50,20 @@ export function TaskList({ tasks, canChange, cascade = false, onChanged }: TaskL
         {tasks.map((task) => (
           <li
             key={task.id}
-            className="flex flex-col gap-2 rounded-lg border border-secondary p-3"
+            className="border-secondary flex flex-col gap-2 rounded-lg border p-3"
             aria-busy={busy(task)}
           >
             <div className="flex items-start justify-between gap-2">
-              <span className="min-w-0 break-words font-medium text-primary text-sm">
+              <span className="text-primary min-w-0 text-sm font-medium break-words">
                 {task.name}
               </span>
               <TaskStatusBadge status={task.status} />
             </div>
             {task.text && (
-              <p className="whitespace-pre-line break-words text-sm text-tertiary">{task.text}</p>
+              <p className="text-tertiary text-sm break-words whitespace-pre-line">{task.text}</p>
             )}
             {task.assignee_id && (
-              <p className="text-sm text-tertiary">
+              <p className="text-tertiary text-sm">
                 {t('projects.production.assignedTo')} <MemberName id={task.assignee_id} />
               </p>
             )}

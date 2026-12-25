@@ -113,7 +113,7 @@ export function FailureModal({
           onChange={setReplace}
         />
       ) : (
-        <p className="text-sm text-tertiary">{t('projects.production.surplus.notReplaced')}</p>
+        <p className="text-tertiary text-sm">{t('projects.production.surplus.notReplaced')}</p>
       )}
       {replace && canBuy && (
         <CheckboxField

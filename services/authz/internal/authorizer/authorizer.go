@@ -151,8 +151,11 @@ func (a *Authorizer) Decide(ctx context.Context, p principal.Principal, permissi
 	if !ok {
 		return authzv1.Reason_REASON_UNKNOWN_PERMISSION, nil
 	}
-	if p.Kind == principal.KindService && p.ID != "" {
-		return authzv1.Reason_REASON_ALLOWED, nil
+	if p.Kind == principal.KindService {
+		if serviceAccess(p, permission) == full {
+			return authzv1.Reason_REASON_ALLOWED, nil
+		}
+		return authzv1.Reason_REASON_DENIED, nil
 	}
 	site, err := a.projectSite(ctx, schema.ProjectOf(target, parents))
 	if err != nil {

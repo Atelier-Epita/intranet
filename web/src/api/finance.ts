@@ -94,8 +94,9 @@ export const updateInvoice = (id: string, input: InvoiceInput) =>
 
 export const deleteInvoice = (id: string) => http.delete(`${BASE}/invoices/${enc(id)}`);
 
-/** Issues a draft: assigns the definitive number, freezes it (sensitive). */
-export const issueInvoice = (id: string) => http.post<Invoice>(`${BASE}/invoices/${enc(id)}/issue`);
+/** Issues the version of a draft the caller saw: assigns the definitive number, freezes it. */
+export const issueInvoice = (id: string, version: number) =>
+  http.post<Invoice>(`${BASE}/invoices/${enc(id)}/issue`, { version });
 
 /** Retries the PDF archiving of an issued invoice. */
 export const archiveInvoice = (id: string) =>

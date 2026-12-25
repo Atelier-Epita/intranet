@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
@@ -15,7 +16,14 @@ const (
 	audience = "atl-internal"
 	// TokenTTL bounds the lifetime of forwarded principal tokens.
 	TokenTTL = 2 * time.Minute
+	// Gateway is the name of the gateway, the only signer of users, API keys, step-ups and admin mode.
+	Gateway = "gateway"
+	// keyHeader names the signer of a token ("kid"); without it, the token is one of the gateway.
+	keyHeader = "kid"
 )
+
+// delegates are the services allowed to sign delegated principals.
+var delegates = map[string]bool{"events": true}
 
 // claims embeds Principal next to the registered claims it needs; Principal.ID is "sub".
 type claims struct {
@@ -64,7 +72,18 @@ func (s *Signer) PublicKey() string {
 	return base64.StdEncoding.EncodeToString(s.key.Public().(ed25519.PublicKey))
 }
 
-// Sign returns a signed token for p.
+// signerOf names the holder of the key that must sign p.
+func signerOf(p Principal) string {
+	switch p.Kind {
+	case KindService:
+		return p.ID
+	case KindDelegated:
+		return p.Delegate
+	}
+	return Gateway
+}
+
+// Sign returns a signed token for p. It is only valid when the key is the one of the signer of p.
 func (s *Signer) Sign(p Principal) (string, error) {
 	now := s.now()
 	c := claims{
@@ -74,42 +93,115 @@ func (s *Signer) Sign(p Principal) (string, error) {
 		IssuedAt:  jwt.NewNumericDate(now),
 		ExpiresAt: jwt.NewNumericDate(now.Add(TokenTTL)),
 	}
-	return jwt.NewWithClaims(jwt.SigningMethodEdDSA, c).SignedString(s.key)
+	t := jwt.NewWithClaims(jwt.SigningMethodEdDSA, c)
+	t.Header[keyHeader] = signerOf(p)
+	return t.SignedString(s.key)
 }
 
-// Verifier validates principal tokens.
+// Verifier validates principal tokens: the key of the gateway asserts anybody but the other services, the
+// key of a service only this service (and the users it is a delegate of).
 type Verifier struct {
-	key ed25519.PublicKey
-	now func() time.Time
+	gateway ed25519.PublicKey
+	// services is empty in development, where every service signs with the key of the gateway.
+	services map[string]ed25519.PublicKey
+	now      func() time.Time
 }
 
-// NewVerifier returns a verifier for a base64 (std) encoded Ed25519 public key.
-func NewVerifier(b64 string) (*Verifier, error) {
+func parsePublic(b64 string) (ed25519.PublicKey, error) {
 	raw, err := base64.StdEncoding.DecodeString(b64)
 	if err != nil || len(raw) != ed25519.PublicKeySize {
 		return nil, errors.New("principal: invalid public key")
 	}
-	return &Verifier{key: ed25519.PublicKey(raw), now: time.Now}, nil
+	return raw, nil
+}
+
+// NewVerifier returns a verifier for the base64 (std) encoded Ed25519 public key of the gateway and those of
+// the services, given as "name=key". Every key must be distinct.
+func NewVerifier(gateway string, services ...string) (*Verifier, error) {
+	key, err := parsePublic(gateway)
+	if err != nil {
+		return nil, err
+	}
+	v := &Verifier{gateway: key, services: map[string]ed25519.PublicKey{}, now: time.Now}
+	owners := map[string]string{string(key): Gateway}
+	for _, s := range services {
+		name, b64, _ := strings.Cut(s, "=")
+		name = strings.TrimSpace(name)
+		key, err := parsePublic(strings.TrimSpace(b64))
+		if err != nil || name == "" || name == Gateway || v.services[name] != nil {
+			return nil, fmt.Errorf("principal: invalid service key %q", name)
+		}
+		if owner, ok := owners[string(key)]; ok {
+			return nil, fmt.Errorf("principal: %s and %s share a key", name, owner)
+		}
+		owners[string(key)] = name
+		v.services[name] = key
+	}
+	return v, nil
+}
+
+// CheckSigner reports an error when the tokens s signs for the service would be refused.
+func (v *Verifier) CheckSigner(service string, s *Signer) error {
+	if len(v.services) > 0 && !v.services[service].Equal(s.key.Public()) {
+		return fmt.Errorf("principal: the signing key of %s does not match its public key", service)
+	}
+	return nil
+}
+
+// key returns the key of the signer named by a token.
+func (v *Verifier) key(t *jwt.Token) (any, error) {
+	name, named := t.Header[keyHeader].(string)
+	if !named || name == Gateway || len(v.services) == 0 {
+		return v.gateway, nil
+	}
+	if key, ok := v.services[name]; ok {
+		return key, nil
+	}
+	return nil, errors.New("unknown signer")
 }
 
 // Verify parses and validates a token.
 func (v *Verifier) Verify(token string) (Principal, error) {
 	var c claims
-	_, err := jwt.ParseWithClaims(token, &c, func(*jwt.Token) (any, error) { return v.key, nil },
+	t, err := jwt.ParseWithClaims(token, &c, v.key,
 		jwt.WithValidMethods([]string{jwt.SigningMethodEdDSA.Alg()}),
 		jwt.WithIssuer(issuer), jwt.WithAudience(audience), jwt.WithExpirationRequired(),
 		jwt.WithTimeFunc(v.now), jwt.WithLeeway(5*time.Second))
 	if err != nil {
 		return Principal{}, fmt.Errorf("principal: %w", err)
 	}
-	switch c.Kind {
-	case KindUser, KindAPIKey, KindService:
-		if c.ID == "" {
-			return Principal{}, errors.New("principal: missing subject")
+	signer := Gateway
+	if name, ok := t.Header[keyHeader].(string); ok {
+		signer = name
+	}
+	if err := c.valid(signer); err != nil {
+		return Principal{}, err
+	}
+	return c.Principal, nil
+}
+
+// valid checks that signer may assert p.
+func (p Principal) valid(signer string) error {
+	switch p.Kind {
+	case KindUser, KindAPIKey, KindService, KindDelegated:
+		if p.ID == "" {
+			return errors.New("principal: missing subject")
 		}
 	case KindAnonymous:
 	default:
-		return Principal{}, fmt.Errorf("principal: unknown kind %q", c.Kind)
+		return fmt.Errorf("principal: unknown kind %q", p.Kind)
 	}
-	return c.Principal, nil
+	if signerOf(p) != signer {
+		return fmt.Errorf("principal: %q may not assert this principal", signer)
+	}
+	if p.Kind != KindService && p.Kind != KindDelegated {
+		return nil
+	}
+	if p.Kind == KindDelegated && !delegates[signer] {
+		return fmt.Errorf("principal: %q may not act for a user", signer)
+	}
+	if p.AdminMode || p.Bearer || p.ACR != "" || !p.AuthTime.IsZero() || p.OwnerKind != "" || p.OwnerID != "" {
+		return errors.New("principal: a service cannot hold user claims")
+	}
+	return nil
 }

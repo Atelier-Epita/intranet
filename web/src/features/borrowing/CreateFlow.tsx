@@ -73,7 +73,6 @@ export function CreateFlow({ onClose, onCreated }: CreateFlowProps) {
           kind: borrower?.kind ?? 'member',
           member_id: borrower?.member_id,
           person_id: borrower?.person_id,
-          display_name: borrower?.kind === 'member' ? borrower.display_name : undefined,
         },
         item_ids: draft.items.map((i) => i.id),
         due_at: dueIso ?? '',
@@ -139,7 +138,7 @@ export function CreateFlow({ onClose, onCreated }: CreateFlowProps) {
         />
         {addError ? <ProblemAlert error={addError} /> : null}
         {draft.borrower && draft.step !== 'borrower' && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-secondary px-3 py-2 text-sm">
+          <div className="bg-secondary flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2 text-sm">
             <span className="min-w-0">
               {t('borrowing.create.borrowerIs', { name: draft.borrower.display_name })}
             </span>

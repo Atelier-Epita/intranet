@@ -1,27 +1,32 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Sheet } from '../../api/borrowingTypes';
+import { useSession } from '../../app/SessionContext';
 import { FileButton } from '../../components/FileButton';
 import { PhotoGallery } from '../../components/PhotoGallery';
 import { Timeline, type TimelineEntry } from '../../components/Timeline';
 import { formatDateTime } from '../../lib/dates';
+import { Permissions } from '../../lib/permissions';
 
 /** Chronological history of a sheet with its signed PDF, checkout and return photos. */
 export function SheetTimeline({ sheet }: { sheet: Sheet }) {
   const { t, i18n } = useTranslation();
+  const { can } = useSession();
   const names = new Map(sheet.lines.map((l) => [l.item_id, l.name]));
   const entries: TimelineEntry[] = [];
   const add = (at: string | undefined, key: string, title: string, body?: ReactNode) => {
     if (at) entries.push({ at, key, date: formatDateTime(at, i18n.language), title, body });
   };
   const sig = sheet.signature;
+  // The signed copies still name an erased borrower: the server then asks for this permission.
+  const readable = !sheet.borrower.erased || can(Permissions.identityRead);
   add(sheet.created_at, 'created', t('borrowing.timeline.created'));
   add(sheet.signing?.requested_at, 'signing', t('borrowing.timeline.signing'));
   add(
     sheet.submitted_at && (sig?.signed_at ?? sheet.submitted_at),
     'submitted',
     t('borrowing.timeline.submitted', { name: sig?.signer_name ?? '' }),
-    sig && (
+    readable && sig?.file_id && (
       <div className="flex flex-wrap gap-2">
         <FileButton id={sig.file_id} label={t('borrowing.sign.signedPdf')} />
         {sig.certificate_file_id && (

@@ -10,6 +10,7 @@ import (
 
 	"github.com/Atelier-Epita/intranet/pkg/audit"
 	"github.com/Atelier-Epita/intranet/pkg/clock"
+	"github.com/Atelier-Epita/intranet/pkg/cryptox"
 	"github.com/Atelier-Epita/intranet/pkg/docstore"
 	"github.com/Atelier-Epita/intranet/pkg/ids"
 	"github.com/Atelier-Epita/intranet/pkg/mongox"
@@ -18,10 +19,10 @@ import (
 	"github.com/Atelier-Epita/intranet/services/bank-sync/internal/store"
 )
 
-// Keyring seals provider credentials per connection (cryptox.Keyring).
+// Keyring seals provider credentials per connection and transaction texts per account (cryptox.Keyring).
 type Keyring interface {
-	SealString(ctx context.Context, subject, s string) (string, error)
-	OpenString(ctx context.Context, subject, sealed string) (string, error)
+	SealField(ctx context.Context, subject, field, s string) (string, error)
+	OpenField(ctx context.Context, subject, field, sealed string) (string, error)
 	Shred(ctx context.Context, subject string) error
 }
 
@@ -45,6 +46,7 @@ type Settings struct {
 type Service struct {
 	Store     *store.Store
 	Keys      Keyring
+	KEK       cryptox.KEK // seals the texts of the published transactions
 	Providers provider.Registry
 	Settings  Settings
 	Log       *slog.Logger
@@ -110,7 +112,7 @@ func (s *Service) Account(ctx context.Context, id string) (Account, error) {
 
 // session opens the sealed credential of c.
 func (s *Service) session(ctx context.Context, c Connection) (provider.Session, error) {
-	secret, err := s.Keys.OpenString(ctx, c.ID, c.Secret)
+	secret, err := s.Keys.OpenField(ctx, c.ID, secretField, c.Secret)
 	if err != nil {
 		return provider.Session{}, err
 	}

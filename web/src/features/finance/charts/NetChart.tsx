@@ -65,7 +65,7 @@ export function NetChart({ points }: { points: MonthPoint[] }) {
           </circle>
         ))}
       </svg>
-      <figcaption className="text-sm text-tertiary tabular-nums">
+      <figcaption className="text-tertiary text-sm tabular-nums">
         {t('finance.dashboard.charts.netNow', {
           amount: formatMoney(last?.value ?? 0, i18n.language),
         })}

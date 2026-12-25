@@ -1,11 +1,15 @@
 package event
 
 import (
+	"context"
 	"regexp"
 	"slices"
 	"strings"
 
+	"go.mongodb.org/mongo-driver/v2/bson"
+
 	"github.com/Atelier-Epita/intranet/pkg/ids"
+	"github.com/Atelier-Epita/intranet/pkg/mongox"
 )
 
 // Limits on invitations.
@@ -43,4 +47,13 @@ func normalizeInvitees(in *Invitees, f map[string]string) {
 // invited reports whether one of the reader's IDs is in list.
 func invited(list, mine []string) bool {
 	return slices.ContainsFunc(mine, func(id string) bool { return slices.Contains(list, id) })
+}
+
+// Invitations returns a page of the live events naming userID among their invited users, ordered by ID.
+func (s *Service) Invitations(ctx context.Context, userID, after string, limit int) ([]Event, error) {
+	out, err := mongox.Page[Event](ctx, s.Store.Calendar, mongox.NotDeleted(bson.D{{Key: "invitees.user_ids", Value: userID}}), after, limit)
+	if err != nil {
+		return nil, unavailable(err)
+	}
+	return out, nil
 }

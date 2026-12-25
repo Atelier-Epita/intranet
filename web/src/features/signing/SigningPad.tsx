@@ -58,7 +58,7 @@ export function SigningPad({ session, label, scanHint, onOutcome, initialMode }:
           <iframe
             title={label}
             src={embedSigningUrl(session, i18n.language)}
-            className="h-[75dvh] min-h-[480px] w-full rounded-xl bg-white ring-1 ring-secondary"
+            className="ring-secondary h-[75dvh] min-h-[480px] w-full rounded-xl bg-white ring-1"
             allow="clipboard-write"
           />
         ) : (
@@ -79,7 +79,7 @@ function PhoneSigning({ session, hint }: { session: SigningSession; hint: string
         alt={t('signing.qrAlt')}
         width={256}
         height={256}
-        className="size-64 max-w-full rounded-xl bg-white p-2 ring-1 ring-secondary [image-rendering:pixelated]"
+        className="ring-secondary size-64 max-w-full rounded-xl bg-white p-2 ring-1 [image-rendering:pixelated]"
       />
       <p className="max-w-sm text-sm">{hint}</p>
       <div className="flex flex-wrap justify-center gap-2">

@@ -4,11 +4,17 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"time"
+
+	"go.mongodb.org/mongo-driver/v2/bson"
+	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
 	"github.com/Atelier-Epita/intranet/pkg/eventstore"
 	"github.com/Atelier-Epita/intranet/pkg/ids"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/pkg/svcclient"
+	"github.com/Atelier-Epita/intranet/services/borrowing/internal/store"
 )
 
 func keyringDown(err error) error { return problem.Unavailable("keyring unavailable").Wrap(err) }
@@ -16,7 +22,6 @@ func keyringDown(err error) error { return problem.Unavailable("keyring unavaila
 // Create stores a draft sheet, possibly without items. Items must be available on the sheet site.
 func (s *Service) Create(ctx context.Context, in Input) (Sheet, error) {
 	now := s.Now.Now()
-	in.Borrower.DisplayName = strings.TrimSpace(in.Borrower.DisplayName)
 	if err := in.Validate(now); err != nil {
 		return Sheet{}, err
 	}
@@ -29,18 +34,11 @@ func (s *Service) Create(ctx context.Context, in Input) (Sheet, error) {
 		return Sheet{}, problem.Validation(fields)
 	}
 	b := Borrower{Kind: in.Borrower.Kind, MemberID: in.Borrower.MemberID, PersonID: in.Borrower.PersonID}
-	name := in.Borrower.DisplayName
-	if b.Kind == KindExternal {
-		p, err := s.Persons.Hold(ctx, b.PersonID, in.SiteID)
-		if problem.From(err).Code == "person_not_found" {
-			return Sheet{}, problem.Validation(map[string]string{"borrower.person_id": "not_found"})
-		}
-		if err != nil {
-			return Sheet{}, err
-		}
-		name = s.Persons.DisplayName(ctx, p)
+	name, err := s.holdBorrower(ctx, b, in.SiteID)
+	if err != nil {
+		return Sheet{}, err
 	}
-	if b.Name, err = s.Keys.SealString(ctx, b.Subject(), name); err != nil {
+	if b.Name, err = s.Keys.SealField(ctx, b.Subject(), nameField, name); err != nil {
 		return Sheet{}, keyringDown(err)
 	}
 	sh := Sheet{
@@ -55,6 +53,26 @@ func (s *Service) Create(ctx context.Context, in Input) (Sheet, error) {
 		return Sheet{}, err
 	}
 	return sh, nil
+}
+
+// holdBorrower checks that the borrower exists, suspends the retention of an external one and returns
+// their name.
+func (s *Service) holdBorrower(ctx context.Context, b Borrower, site string) (string, error) {
+	if b.Kind == KindMember {
+		name, err := s.Members.Name(ctx, b.MemberID)
+		if errors.Is(err, svcclient.ErrNotFound) || errors.Is(err, svcclient.ErrForbidden) {
+			return "", problem.Validation(map[string]string{"borrower.member_id": "not_found"})
+		}
+		return name, err
+	}
+	p, err := s.Persons.Hold(ctx, b.PersonID, site)
+	if problem.From(err).Code == "person_not_found" {
+		return "", problem.Validation(map[string]string{"borrower.person_id": "not_found"})
+	}
+	if err != nil {
+		return "", err
+	}
+	return s.Persons.DisplayName(ctx, p), nil
 }
 
 // Update edits a draft.
@@ -121,6 +139,26 @@ func (s *Service) cancel(ctx context.Context, sh Sheet) (Sheet, error) {
 		s.settle(ctx, sh)
 	}
 	return sh, err
+}
+
+// CancelAbandoned cancels the sheets not checked out and unchanged for maxAge, which restarts the
+// retention of their borrower. It returns the number cancelled.
+func (s *Service) CancelAbandoned(ctx context.Context, maxAge time.Duration) (int, error) {
+	limit := s.Now.Now().Add(-maxAge)
+	shs, err := s.find(ctx, bson.D{openStatus, {Key: "updated_at", Value: bson.D{{Key: "$lte", Value: limit}}}},
+		options.Find().SetLimit(jobBatch))
+	if err != nil {
+		return 0, err
+	}
+	return store.Batch(shs, func(sh Sheet) (bool, error) {
+		if sh.Status == StatusSigning { // the signature may be done although its event was missed
+			if sh, err = s.Refresh(ctx, sh.ID); err != nil || sh.UpdatedAt.After(limit) {
+				return false, err
+			}
+		}
+		_, err := s.cancel(ctx, sh)
+		return err == nil, err
+	})
 }
 
 // settle starts the identity retention of an external borrower; failures are retried by the job.

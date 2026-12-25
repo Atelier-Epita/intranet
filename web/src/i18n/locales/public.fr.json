@@ -64,11 +64,49 @@
     "title": "Politique de confidentialité",
     "controllerTitle": "Responsable du traitement",
     "controllerBody": "Les données personnelles sont traitées par l'association {{name}}.",
-    "dataTitle": "Données collectées",
-    "dataBody": "Les pages publiques ne collectent aucune donnée personnelle et n'utilisent aucun traceur publicitaire. Seuls deux cookies de préférence (langue et thème) sont déposés lorsque vous les modifiez.",
-    "intranetTitle": "Intranet",
-    "intranetBody": "L'intranet traite les données nécessaires à la gestion de l'association (membres, emprunts, trésorerie) sur la base de l'intérêt légitime et des obligations légales. Les durées de conservation sont limitées au strict nécessaire.",
+    "publicTitle": "Pages publiques",
+    "publicBody": "Les pages publiques ne demandent aucune donnée personnelle et n'utilisent ni mesure d'audience ni traceur publicitaire. Comme pour tout site, votre adresse IP est traitée pour vous répondre et limiter les abus.",
+    "cookiesTitle": "Cookies",
+    "cookiesBody": "Seuls des cookies nécessaires au fonctionnement du site sont utilisés ; ils ne demandent donc pas de consentement.",
+    "cookies": {
+      "session": "« atl_session » : session de l'intranet, déposé à la connexion, 12 heures au plus. La session se ferme après 2 heures sans activité.",
+      "login": "« atl_login » : protège la connexion en cours, 10 minutes au plus.",
+      "prefs": "« lang » et « theme » : langue et thème choisis, un an."
+    },
+    "cookiesLocal": "Le navigateur garde aussi quelques réglages d'affichage et les saisies en cours ; ces dernières sont effacées à la déconnexion.",
+    "purposesTitle": "Données traitées dans l'intranet et bases légales",
+    "purposes": {
+      "members": "Gestion des membres (identité, coordonnées, adhésions, mandats, formations, documents signés) : intérêt légitime de l'association à gérer ses membres et ses activités.",
+      "borrowing": "Prêt de matériel, y compris aux personnes extérieures (nom, date de naissance, contact, photo de la pièce d'identité) : intérêt légitime à retrouver le matériel prêté.",
+      "finance": "Devis, factures, achats, notes de frais et comptabilité (clients, fournisseurs, membres remboursés, opérations bancaires) : obligations légales comptables, et intérêt légitime pour le suivi des commandes.",
+      "security": "Sécurité (connexions, adresse IP, journal des actions) : intérêt légitime à protéger l'intranet et à retrouver l'auteur d'une action.",
+      "optional": "Services facultatifs que vous activez vous-même (compte Discord lié, assistant IA) : votre consentement, retiré en supprimant la liaison ou l'accès."
+    },
+    "recipientsTitle": "Destinataires",
+    "recipientsBody": "Dans l'association, chaque donnée n'est accessible qu'aux personnes qui en ont la permission. Selon les fonctions utilisées, des données sont aussi transmises à :",
+    "recipients": {
+      "google": "Google : connexion des membres, comptes Google Workspace de l'association (nom, adresse de l'association, adresse e-mail personnelle de récupération) et agenda des événements publics.",
+      "discord": "Discord : si vous liez votre compte, votre identifiant Discord et vos rôles sur les serveurs de l'association. Les événements publics y sont aussi annoncés. Les images de profil Discord affichées dans l'intranet sont chargées depuis Discord, qui reçoit alors votre adresse IP.",
+      "ign": "IGN (Géoplateforme) : l'adresse postale en cours de saisie dans un formulaire, pour proposer des adresses. La demande part de votre navigateur, avec votre adresse IP, sans cookie ni nom.",
+      "documenso": "Documenso, logiciel de signature électronique installé par l'association sur ses propres serveurs : nom, adresse e-mail et signature des signataires.",
+      "mail": "Le service de messagerie de l'association : adresse et contenu des notifications par e-mail.",
+      "bank": "Les banques de l'association et le service d'accès aux comptes qu'elle utilise : opérations bancaires.",
+      "assistant": "L'assistant IA que vous connectez vous-même : les données que vous lui demandez de lire, avec vos permissions.",
+      "host": "L'hébergeur indiqué dans les mentions légales."
+    },
+    "transfers": "Google et Discord sont des sociétés américaines : des données peuvent être traitées hors de l'Union européenne.",
+    "retentionTitle": "Durées de conservation",
+    "retention": {
+      "member": "Compte d'un membre : 15 jours après son départ, puis effacement ; le compte Google Workspace est suspendu dès le départ. L'historique d'adhésion reste sous un pseudonyme.",
+      "idPhoto": "Photo de la pièce d'identité et contact d'un emprunteur extérieur : un jour après le retour complet du matériel.",
+      "identity": "Nom et date de naissance de cet emprunteur : 5 ans après le retour complet.",
+      "loanSheet": "Fiche d'emprunt signée et son certificat, qui portent le nom de l'emprunteur : 5 ans après le retour complet du matériel, même si le compte est effacé, comme preuve du prêt.",
+      "finance": "Pièces comptables : pendant la durée imposée par la loi.",
+      "files": "Fichiers supprimés : 1 jour. Événements et projets supprimés : 30 jours.",
+      "logs": "Historique des connexions et adresses IP du journal des actions : un an. Le journal lui-même est conservé, sans nom ni adresse e-mail, même après l'effacement du compte."
+    },
     "rightsTitle": "Vos droits",
-    "rightsBody": "Vous disposez d'un droit d'accès, de rectification, d'effacement et d'opposition. Pour l'exercer, écrivez-nous à l'adresse ci-dessous. Vous pouvez également saisir la CNIL."
+    "rightsBody": "Vous disposez d'un droit d'accès, de rectification, d'effacement, de limitation du traitement, d'opposition et de portabilité de vos données, et vous pouvez retirer un consentement à tout moment. Les membres peuvent télécharger leurs données depuis leur profil. Pour exercer un droit, écrivez-nous à l'adresse ci-dessous.",
+    "complaint": "Vous pouvez également adresser une réclamation à la CNIL (www.cnil.fr)."
   }
 }

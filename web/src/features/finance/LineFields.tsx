@@ -27,7 +27,7 @@ export function Cell({ field, line, error, className, children }: CellProps) {
   const label = t(`finance.lines.${field}`);
   return (
     <div className={cx('flex min-w-0 flex-col gap-1', className)}>
-      <label htmlFor={id} className="font-medium text-secondary text-xs">
+      <label htmlFor={id} className="text-secondary text-xs font-medium">
         {label}
       </label>
       {children({
@@ -79,7 +79,7 @@ export function LineFields({ row, n, at, errors, onChange }: LineFieldsProps) {
     </Cell>
   );
   return (
-    <div className="grid @3xl:grid-cols-6 @lg:grid-cols-3 grid-cols-2 gap-3">
+    <div className="grid grid-cols-2 gap-3 @lg:grid-cols-3 @3xl:grid-cols-6">
       {input('quantity', 'quantity', { inputMode: 'decimal' })}
       {input('unit', 'unit', { maxLength: 16, list: units })}
       <datalist id={units}>
@@ -110,8 +110,8 @@ export function LineFields({ row, n, at, errors, onChange }: LineFieldsProps) {
         ...(row.adjustment ? { value: '' } : {}),
       })}
       <div className="flex flex-col gap-1">
-        <span className="font-medium text-secondary text-xs">{t('finance.lines.net')}</span>
-        <span className="flex h-10 items-center justify-end font-semibold text-primary text-sm tabular-nums">
+        <span className="text-secondary text-xs font-medium">{t('finance.lines.net')}</span>
+        <span className="text-primary flex h-10 items-center justify-end text-sm font-semibold tabular-nums">
           {net === undefined ? '—' : formatMoney(net, lang)}
         </span>
       </div>
@@ -123,7 +123,7 @@ export function LineFields({ row, n, at, errors, onChange }: LineFieldsProps) {
 export function AdjustmentBadge() {
   const { t } = useTranslation();
   return (
-    <span className="self-start rounded-md bg-utility-warning-50 px-2 py-0.5 font-medium text-utility-warning-700 text-xs ring-1 ring-utility-warning-200">
+    <span className="bg-utility-warning-50 text-utility-warning-700 ring-utility-warning-200 self-start rounded-md px-2 py-0.5 text-xs font-medium ring-1">
       {t('finance.lines.adjustment')}
     </span>
   );

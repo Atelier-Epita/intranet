@@ -104,7 +104,7 @@ func (in *LogInput) validate() error {
 }
 
 // LogManual records a manual job (cutter, embroidery, other) and posts the stock out movements of its
-// consumables with the caller principal.
+// consumables with the caller principal; the lines the caller may not take out of the stock are failed.
 func (s *Service) LogManual(ctx context.Context, d model.Device, in LogInput) (model.Job, error) {
 	if err := needKind(d, model.KindCutter, model.KindEmbroidery, model.KindOther); err != nil {
 		return model.Job{}, err
@@ -121,7 +121,7 @@ func (s *Service) LogManual(ctx context.Context, d model.Device, in LogInput) (m
 	}
 	f := map[string]string{}
 	for i, c := range in.Consumables {
-		it, code, err := s.Poster.Consumable(ctx, c.ItemID)
+		it, code, err := s.Poster.Consumable(ctx, c.ItemID, d.SiteID)
 		if err != nil {
 			return j, err
 		}
@@ -129,8 +129,11 @@ func (s *Service) LogManual(ctx context.Context, d model.Device, in LogInput) (m
 			f[fmt.Sprintf("consumables.%d", i)] = code
 			continue
 		}
-		j.Consumables = append(j.Consumables, model.StockLine{ItemID: c.ItemID, Quantity: c.Quantity, Unit: it.Unit,
-			Reference: fmt.Sprintf("devices:job:%s:%d", j.ID, i), Status: model.StockPending})
+		l, err := s.Poster.Line(ctx, it, c.Quantity, fmt.Sprintf("devices:job:%s:%d", j.ID, i), in.ProjectID)
+		if err != nil {
+			return j, err
+		}
+		j.Consumables = append(j.Consumables, l)
 	}
 	if err := problem.Invalid(f); err != nil {
 		return j, err
@@ -141,9 +144,9 @@ func (s *Service) LogManual(ctx context.Context, d model.Device, in LogInput) (m
 	return s.post(ctx, j.ID, d.Name, false)
 }
 
-// post sends the movements of the pending lines of a job, and of the failed ones when asked, then
+// post sends the movements of the pending lines of a job, and of the failed ones when a caller retries them, then
 // returns the job as stored: unchanged when another call is already posting its lines.
-func (s *Service) post(ctx context.Context, id, deviceName string, failed bool) (model.Job, error) {
+func (s *Service) post(ctx context.Context, id, deviceName string, retry bool) (model.Job, error) {
 	reason := "Machine"
 	if deviceName != "" {
 		reason += " : " + deviceName
@@ -155,9 +158,16 @@ func (s *Service) post(ctx context.Context, id, deviceName string, failed bool) 
 		}
 		changed := false
 		for i, l := range j.Consumables {
-			if l.Status == model.StockPending || failed && l.Status == model.StockFailed {
-				j.Consumables[i], changed = s.Poster.Post(postCtx, l, j.ProjectID, reason), true
+			switch {
+			case l.Status == model.StockDone || l.Status == model.StockFailed && !retry:
+				continue
+			case retry:
+				// An error leaves the line as it is: the caller tries again.
+				j.Consumables[i], _ = s.Poster.PostAs(postCtx, l, j.ProjectID, reason)
+			default:
+				j.Consumables[i] = s.Poster.Post(postCtx, l, j.ProjectID, reason)
 			}
+			changed = true
 		}
 		if !changed {
 			return nil

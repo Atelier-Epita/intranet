@@ -42,7 +42,7 @@ export function NotificationsPage() {
             <Link
               to="/app/profile"
               search={{ tab: 'notifications' }}
-              className="font-semibold text-brand-secondary hover:underline"
+              className="text-brand-secondary font-semibold hover:underline"
             >
               {t('notifications.page.settings')}
             </Link>
@@ -63,7 +63,7 @@ export function NotificationsPage() {
       <FilterBar
         end={
           count.data ? (
-            <span className="text-sm text-tertiary">
+            <span className="text-tertiary text-sm">
               {t('notifications.unread', { count: count.data })}
             </span>
           ) : undefined

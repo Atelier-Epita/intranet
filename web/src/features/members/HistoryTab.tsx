@@ -33,22 +33,22 @@ export function HistoryTab({ memberId }: { memberId: string }) {
           <EmptyState compact title={t('members.history.empty')} />
         ) : (
           <>
-            <ol className="relative flex flex-col gap-4 border-secondary border-l pl-5">
+            <ol className="border-secondary relative flex flex-col gap-4 border-l pl-5">
               {page.items.map((entry) => {
                 const details = historyDetails(entry);
                 return (
                   <li key={entry.id} className="relative">
                     <span
                       aria-hidden="true"
-                      className="absolute top-1.5 -left-[1.6rem] size-2.5 rounded-full bg-brand-solid ring-4 ring-bg-primary"
+                      className="bg-brand-solid ring-bg-primary absolute top-1.5 -left-[1.6rem] size-2.5 rounded-full ring-4"
                     />
-                    <p className="font-semibold text-primary text-sm">
+                    <p className="text-primary text-sm font-semibold">
                       {t(`members.history.kinds.${entry.kind}`, { defaultValue: entry.kind })}
                     </p>
                     <time dateTime={entry.at} className="text-tertiary text-xs">
                       {formatDateTime(entry.at, i18n.language)}
                     </time>
-                    {details && <p className="mt-1 break-words text-sm text-tertiary">{details}</p>}
+                    {details && <p className="text-tertiary mt-1 text-sm break-words">{details}</p>}
                   </li>
                 );
               })}

@@ -6,7 +6,7 @@ export function SwipeHandle() {
       aria-hidden="true"
       className="flex shrink-0 justify-center pt-2 pb-1 sm:hidden"
     >
-      <span className="h-1 w-10 rounded-full bg-quaternary" />
+      <span className="bg-quaternary h-1 w-10 rounded-full" />
     </div>
   );
 }

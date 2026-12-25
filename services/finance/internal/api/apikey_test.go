@@ -54,7 +54,7 @@ func TestAPIKeyIsNotItsOwner(t *testing.T) {
 	want(http.MethodPost, ePath+"/submit", nil, http.StatusOK)
 
 	x.authz.Grant(key, access.ExpenseApprove, paris)
-	if w := x.Call(http.MethodPost, ePath+"/approve", key, nil); w.Code != http.StatusForbidden {
+	if w := x.Call(http.MethodPost, ePath+"/approve", key, x.reviewed(ePath)); w.Code != http.StatusForbidden {
 		t.Fatalf("self approval through a key: %d", w.Code)
 	}
 }

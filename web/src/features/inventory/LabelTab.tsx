@@ -96,7 +96,7 @@ function LabelEditor({ queryKey, code, name, load, print: request }: LabelEditor
         hint={t(`inventory.label.templates.${template}.description`)}
       />
       {formats.isError && <ProblemAlert error={formats.error} onRetry={() => formats.refetch()} />}
-      <div className="flex justify-center rounded-xl bg-white p-4 ring-1 ring-secondary">
+      <div className="ring-secondary flex justify-center rounded-xl bg-white p-4 ring-1">
         {label.data && url ? (
           <img
             className="max-h-64 w-full max-w-sm object-contain"
@@ -107,7 +107,7 @@ function LabelEditor({ queryKey, code, name, load, print: request }: LabelEditor
           <Skeleton lines={4} />
         ) : null}
       </div>
-      <p className="text-sm text-tertiary">{t('inventory.label.scaleHint')}</p>
+      <p className="text-tertiary text-sm">{t('inventory.label.scaleHint')}</p>
       {label.isError && <ProblemAlert error={label.error} onRetry={() => void label.refetch()} />}
       <div>
         <Button

@@ -14,7 +14,7 @@ function DesignFiles(props: { owner: string; writable: boolean; title: string })
   const { owner, writable, title } = props;
   return (
     <section aria-label={title} className="flex flex-col gap-3">
-      <h4 className="font-semibold text-primary text-sm">{title}</h4>
+      <h4 className="text-primary text-sm font-semibold">{title}</h4>
       <OwnerFiles
         owner={owner}
         purpose="design"
@@ -36,7 +36,7 @@ export function LibraryTab({ device }: { device: Device }) {
   const writable = can(Permissions.deviceFileManage) || can(Permissions.devicesUpdate);
   return (
     <section aria-labelledby="library-title" className="flex flex-col gap-6">
-      <h3 id="library-title" className="font-semibold text-md text-primary">
+      <h3 id="library-title" className="text-md text-primary font-semibold">
         {t('devices.library.title')}
       </h3>
       <DesignFiles

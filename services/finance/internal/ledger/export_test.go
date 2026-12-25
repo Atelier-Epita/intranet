@@ -5,6 +5,7 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Atelier-Epita/intranet/services/finance/internal/ledger"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/testenv"
@@ -21,7 +22,7 @@ func TestPostAndExport(t *testing.T) {
 		t.Fatal("unbalanced entry posted")
 	}
 	var buf bytes.Buffer
-	n, err := ledger.ExportFEC(ctx, e.Store, "paris", 2026, &buf)
+	n, err := ledger.ExportFEC(ctx, e.Store, "paris", 2026, time.UTC, &buf)
 	if err != nil || n != 2 {
 		t.Fatalf("export %d %v", n, err)
 	}
@@ -30,7 +31,7 @@ func TestPostAndExport(t *testing.T) {
 		t.Fatalf("rows %q", rows)
 	}
 	buf.Reset()
-	if n, err := ledger.ExportFEC(ctx, e.Store, "lyon", 2026, &buf); err != nil || n != 0 || strings.Count(buf.String(), "\r\n") != 1 {
+	if n, err := ledger.ExportFEC(ctx, e.Store, "lyon", 2026, time.UTC, &buf); err != nil || n != 0 || strings.Count(buf.String(), "\r\n") != 1 {
 		t.Fatalf("empty export %d %v", n, err)
 	}
 }

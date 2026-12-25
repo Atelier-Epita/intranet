@@ -43,7 +43,7 @@ export function DeliveryLog({ webhook }: { webhook: string }) {
           <StatusBadge tone={TONES[d.status]}>
             {t(`notifications.deliveries.status.${d.status}`)}
           </StatusBadge>
-          {d.last_error && <code className="break-all text-xs">{d.last_error}</code>}
+          {d.last_error && <code className="text-xs break-all">{d.last_error}</code>}
         </span>
       ),
     },

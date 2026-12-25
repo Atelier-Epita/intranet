@@ -117,7 +117,7 @@ function PrintForm({ project, items, isCut = false, canPrint }: FormProps) {
                 isDisabled={at === 0}
                 onPress={() => setAt(at - 1)}
               />
-              <span className="text-center text-sm text-tertiary" aria-live="polite">
+              <span className="text-tertiary text-center text-sm" aria-live="polite">
                 {t('projects.production.labels.position', { index: at + 1, count: items.length })}
               </span>
               <Button
@@ -132,7 +132,7 @@ function PrintForm({ project, items, isCut = false, canPrint }: FormProps) {
           ) : null}
         </div>
         {isCut && (
-          <p className="text-sm text-warning-primary">
+          <p className="text-warning-primary text-sm">
             {t('projects.production.labels.cut', { count: items.length })}
           </p>
         )}
@@ -181,11 +181,11 @@ function PrinterSection({
     onSuccess: () => toast.success(t('projects.production.labels.sent', { count: items.length })),
   });
   if (printers.data?.length === 0) {
-    return <p className="text-sm text-tertiary">{t('projects.production.labels.noPrinter')}</p>;
+    return <p className="text-tertiary text-sm">{t('projects.production.labels.noPrinter')}</p>;
   }
   return (
     <PanelSection title={t('projects.production.labels.printer')}>
-      <div className="grid @md:grid-cols-2 gap-3">
+      <div className="grid gap-3 @md:grid-cols-2">
         {(printers.data?.length ?? 0) > 1 && (
           <SelectField
             label={t('projects.production.labels.choosePrinter')}

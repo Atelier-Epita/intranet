@@ -189,7 +189,7 @@ paths:
       tags: [items]
       operationId: updateItem
       summary: Partial update (409 on a deleted item or a version mismatch)
-      x-permission: inventory.item.update (again with the new project as parent when project_id changes)
+      x-permission: inventory.item.update (again with the new project as parent when project_id changes, on the site when it is emptied)
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ItemPatch'}}}}
       responses:
         '200': {$ref: '#/components/responses/Item'}
@@ -313,7 +313,7 @@ paths:
               schema:
                 type: object
                 properties:
-                  items: {type: array, items: {$ref: '#/components/schemas/Reservation'}}
+                  items: {type: array, items: {$ref: '#/components/schemas/Reservation'}, description: Empty without `inventory.stock.adjust` or `inventory.stock.reserve`}
                   quantity: {type: number}
                   reserved: {type: number}
                   available: {type: number}
@@ -470,7 +470,7 @@ paths:
                         name: {type: string}
                         unit: {type: string}
                         quantity: {type: number}
-                        cost: {type: number}
+                        cost: {type: number, description: With `inventory.item.read_cost` or `inventory.item.update` only}
         default: {$ref: '#/components/responses/Problem'}
   /v1/inventory/sites/{site}/settings:
     parameters: [$ref: '#/components/parameters/sitePath']
@@ -976,6 +976,84 @@ paths:
       responses:
         '200': {$ref: '#/components/responses/Issue'}
         default: {$ref: '#/components/responses/Problem'}
+  /v1/inventory/me/activity:
+    get:
+      tags: [items]
+      operationId: listMyActivity
+      summary: List what the caller did in the inventory, newest first
+      description: |
+        Signed-in users only (no permission), never an API key. The details of the events are left out (costs, reasons and references of the movements).
+      security:
+        - session: []
+      parameters:
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/cursor'
+      responses:
+        '200':
+          description: A page
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, kind, type, at, aggregate_id]
+                      properties:
+                        id: {type: string}
+                        kind: {type: string, enum: [borrow, maintenance, issue, move, edit, status, stock, lifecycle]}
+                        type: {type: string, examples: [inventory.stock.moved]}
+                        at: {type: string, format: date-time}
+                        site_id: {type: string}
+                        aggregate_id: {type: string}
+                        item_id: {type: string}
+                        quantity: {type: number, description: Of a stock movement}
+                        unit: {type: string}
+                  next_cursor: {type: string}
+        '403': {$ref: '#/components/responses/Problem'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/inventory/me/issues:
+    get:
+      tags: [issues]
+      operationId: listMyIssues
+      summary: List the issues reported by the caller, ascending by ID
+      description: |
+        Signed-in users only (no permission), never an API key. The assignee and the resolution are left out.
+      security:
+        - session: []
+      parameters:
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/cursor'
+      responses:
+        '200':
+          description: A page
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, item_id, site_id, title, photos, status, created_at]
+                      properties:
+                        id: {type: string}
+                        item_id: {type: string}
+                        site_id: {type: string}
+                        title: {type: string}
+                        description: {type: string}
+                        photos: {type: array, items: {type: string}}
+                        status: {type: string, enum: [open, in_progress, resolved]}
+                        created_at: {type: string, format: date-time}
+                        resolved_at: {type: string, format: date-time}
+                  next_cursor: {type: string}
+        '403': {$ref: '#/components/responses/Problem'}
+        default: {$ref: '#/components/responses/Problem'}
 components:
   securitySchemes:
     session: {type: apiKey, in: cookie, name: atl_session}
@@ -1086,11 +1164,11 @@ components:
         required_training_type_ids: {type: array, maxItems: 20, items: {type: string}, description: Indicative}
         photos: {type: array, maxItems: 20, items: {type: string, description: File ULID}}
         tags: {type: array, maxItems: 30, items: {type: string, maxLength: 40}}
-        purchase: {$ref: '#/components/schemas/Purchase'}
+        purchase: {$ref: '#/components/schemas/Purchase', description: Returned with `inventory.item.read_cost` or `inventory.item.update` only}
         custom_fields: {type: object, maxProperties: 30, additionalProperties: {type: string, maxLength: 500}}
         unit: {$ref: '#/components/schemas/Unit', description: Consumables only}
         low_stock_threshold: {type: number, minimum: 0, description: Consumables only}
-        unit_cost: {type: number, minimum: 0, description: EUR per unit}
+        unit_cost: {type: number, minimum: 0, description: EUR per unit; returned with `inventory.item.read_cost` or `inventory.item.update` only}
     ItemInput:
       allOf:
         - $ref: '#/components/schemas/ItemFields'
@@ -1127,7 +1205,7 @@ components:
             id: {type: string}
             version: {type: integer}
             reserved: {type: number, description: Quantity held by open reservations (available = quantity − reserved)}
-            reservations: {type: array, items: {$ref: '#/components/schemas/Reservation'}}
+            reservations: {type: array, items: {$ref: '#/components/schemas/Reservation'}, description: Returned with `inventory.stock.adjust` or `inventory.stock.reserve` only}
             status: {$ref: '#/components/schemas/Status'}
             short_code: {type: string, examples: [A-7K3QZ0MD]}
             quantity: {type: number}
@@ -1177,10 +1255,10 @@ components:
         delta: {type: number}
         balance: {type: number}
         unit: {$ref: '#/components/schemas/Unit'}
-        unit_cost: {type: number}
+        unit_cost: {type: number, description: With `inventory.item.read_cost` or `inventory.item.update` only}
         project_id: {type: string}
-        reference: {type: string}
-        reason: {type: string}
+        reference: {type: string, description: With `inventory.stock.adjust` or `inventory.stock.reserve` only}
+        reason: {type: string, description: Like `reference`}
     HistoryPage:
       type: object
       properties:

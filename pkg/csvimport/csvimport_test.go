@@ -104,3 +104,24 @@ func TestExport(t *testing.T) {
 		t.Fatalf("%q %v", w.Body, w.Header())
 	}
 }
+
+func TestReportIsLimited(t *testing.T) {
+	api := testkit.NewAPI(t, func(r gin.IRouter) {
+		r.POST("/import", func(c *gin.Context) {
+			rows, errs, ok := csvimport.Read(c, cols)
+			if !ok {
+				return
+			}
+			for _, r := range rows {
+				errs = append(errs, csvimport.LineErrors(r.Line, problem.Conflict("taken", "taken"))...)
+			}
+			csvimport.Finish(c, len(rows), errs, nil)
+		})
+	})
+	body, contentType := upload("file", "name\n"+strings.Repeat("a\n", 4000))
+	var rep struct{ Errors []csvx.LineError }
+	api.Expect(api.Call(http.MethodPost, "/import", "u1", body, "Content-Type", contentType), http.StatusUnprocessableEntity, &rep)
+	if n := len(rep.Errors); n != 1001 || !strings.Contains(rep.Errors[n-1].Message, "too many errors") {
+		t.Fatalf("%d errors", n)
+	}
+}

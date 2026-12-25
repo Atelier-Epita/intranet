@@ -61,17 +61,21 @@ func TestLoadKEKSettings(t *testing.T) {
 			env: map[string]string{
 				"CRYPTO_KEK_SOURCE": "barbican", "OS_AUTH_URL": "http://ks", "OS_APPLICATION_CREDENTIAL_ID": "id",
 				"OS_APPLICATION_CREDENTIAL_SECRET": "s", "OS_REGION_NAME": "r", "CRYPTO_KEK_BARBICAN_SECRET_ID": "sid",
+				"CRYPTO_KEK_BARBICAN_DECRYPT_SECRET_IDS": "old",
 			},
 			want: KEKSettings{Source: "barbican", BarbicanAuthURL: "http://ks", BarbicanCredID: "id",
-				BarbicanSecret: "s", BarbicanRegion: "r", BarbicanSecretID: "sid"},
+				BarbicanSecret: "s", BarbicanRegion: "r", BarbicanSecretID: "sid", Decrypt: "old"},
 		},
+		{name: "rotation", env: map[string]string{"CRYPTO_KEK": "k", "CRYPTO_KEK_DECRYPT": "a, b"},
+			want: KEKSettings{Source: "env", EnvKey: "k", Decrypt: "a, b"}},
 		{name: "barbican missing credentials", env: map[string]string{"CRYPTO_KEK_SOURCE": "barbican"},
 			want: KEKSettings{Source: "barbican"}, wantErr: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			for _, k := range []string{"CRYPTO_KEK_SOURCE", "CRYPTO_KEK", "OS_AUTH_URL", "OS_APPLICATION_CREDENTIAL_ID",
-				"OS_APPLICATION_CREDENTIAL_SECRET", "OS_REGION_NAME", "CRYPTO_KEK_BARBICAN_SECRET_ID"} {
+				"OS_APPLICATION_CREDENTIAL_SECRET", "OS_REGION_NAME", "CRYPTO_KEK_BARBICAN_SECRET_ID",
+				"CRYPTO_KEK_DECRYPT", "CRYPTO_KEK_BARBICAN_DECRYPT_SECRET_IDS"} {
 				t.Setenv(k, tt.env[k])
 			}
 			var l config.Loader

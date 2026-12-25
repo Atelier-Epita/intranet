@@ -89,4 +89,5 @@ Database `notifications`: `notifications`, `deliveries`, `webhooks`, `preference
 | `TRAINING_NOTICE`, `TRAINING_CHECK_INTERVAL` | `720h`, `24h` | Expiring trainings |
 | `BROADCAST_MAX_RECIPIENTS`, `CONTACT_CACHE_TTL` | `5000`, `10m` | Limits |
 
-It also needs the KEK variables. In the local stack, e-mails arrive in Mailpit (`http://localhost:8025`).
+It also needs the KEK variables; the `notifications-rewrap` job follows a
+[change of KEK](../architecture/encryption.md#changing-the-kek). In the local stack, e-mails arrive in Mailpit (`http://localhost:8025`).

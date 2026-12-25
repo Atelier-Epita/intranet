@@ -22,6 +22,7 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/outbox"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/telemetry"
+	"github.com/Atelier-Epita/intranet/pkg/tlsx"
 )
 
 // Main calls run with a context cancelled by SIGINT and SIGTERM and exits with status 1 on error.
@@ -35,6 +36,14 @@ func Main(name string, run func(ctx context.Context) error) {
 	}
 }
 
+// Prepare applies the settings shared by every service that must precede its connections.
+func Prepare(cfg config.Common, log *slog.Logger) error {
+	if cfg.IsProduction() && cfg.AllowInsecureInternal {
+		log.Warn("ALLOW_INSECURE_INTERNAL is set: internal connections may be clear or unauthenticated")
+	}
+	return tlsx.TrustCA(cfg.InternalCAFile)
+}
+
 // App holds the connections and background work of a service.
 type App struct {
 	Log   *slog.Logger
@@ -42,6 +51,8 @@ type App struct {
 	DB    *mongo.Database
 	// Server checks MongoDB and Kafka for readiness and verifies principal tokens.
 	Server *httpx.Server
+	// Verifier verifies principal tokens.
+	Verifier *principal.Verifier
 
 	name    string
 	kafka   kafkax.Config
@@ -53,22 +64,29 @@ type App struct {
 func Start(ctx context.Context, cfg config.Backend) (_ *App, err error) {
 	a := &App{
 		Log: logging.New(cfg.Service, cfg.LogLevel), name: cfg.Service,
-		kafka: kafkax.Config{Brokers: cfg.KafkaBrokers, ClientID: cfg.Service},
 	}
 	defer func() {
 		if err != nil {
 			a.Close()
 		}
 	}()
+	if err := cfg.Validate(); err != nil {
+		return nil, err
+	}
+	if err := Prepare(cfg.Common, a.Log); err != nil {
+		return nil, err
+	}
+	if a.Verifier, err = verifier(cfg); err != nil {
+		return nil, err
+	}
+	if a.kafka, err = kafkax.FromConfig(cfg.Kafka, cfg.Service); err != nil {
+		return nil, err
+	}
 	shutdown, err := telemetry.Setup(ctx, cfg.Common)
 	if err != nil {
 		return nil, err
 	}
 	a.closers = append(a.closers, func() { _ = shutdown(context.Background()) })
-	verifier, err := principal.NewVerifier(cfg.PrincipalKey)
-	if err != nil {
-		return nil, err
-	}
 	if a.Mongo, a.DB, err = mongox.Connect(ctx, mongox.Config{URI: cfg.MongoURI, Database: cfg.MongoDatabase}); err != nil {
 		return nil, err
 	}
@@ -82,10 +100,23 @@ func Start(ctx context.Context, cfg config.Backend) (_ *App, err error) {
 	a.Server = httpx.New(cfg.Common, a.Log)
 	a.Server.AddCheck("mongo", mongox.Ping(a.Mongo))
 	a.Server.AddCheck("kafka", producer.Ping)
-	a.Server.Engine.Use(principal.Middleware(verifier))
+	a.Server.Engine.Use(principal.Middleware(a.Verifier))
 	a.Go(a.Server.Run)
 	a.Go(outbox.NewRelay(a.DB, producer, a.Log).Run)
 	return a, nil
+}
+
+// verifier returns the verifier of cfg, after checking that others accept what the service signs.
+func verifier(cfg config.Backend) (*principal.Verifier, error) {
+	v, err := principal.NewVerifier(cfg.PrincipalKey, cfg.PrincipalServiceKeys...)
+	if err != nil || cfg.PrincipalSigningKey == "" {
+		return v, err
+	}
+	s, err := principal.NewSigner(cfg.PrincipalSigningKey)
+	if err != nil {
+		return nil, err
+	}
+	return v, v.CheckSigner(cfg.Service, s)
 }
 
 // Close releases the connections.

@@ -106,7 +106,7 @@ func (s *Service) prepareIssue(ctx context.Context, inv Invoice, now, date time.
 			return is, err
 		}
 	}
-	if err := is.buyer.convert(ctx, s.Keys.SealString); err != nil {
+	if err := is.buyer.convert(ctx, s.Keys.SealField); err != nil {
 		return is, problem.Unavailable("encryption unavailable").Wrap(err)
 	}
 	is.terms = TermsOf(is.cfg, c.PaymentTermsDays, inv.PaymentTermsDays)

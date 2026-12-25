@@ -104,3 +104,25 @@ func TestVision(t *testing.T) {
 		t.Fatalf("unconfigured: %v", err)
 	}
 }
+
+func TestMembersAndSignedFiles(t *testing.T) {
+	up := testenv.NewUpstream(t)
+	ctx := testkit.As(testenv.Member)
+	members := clients.NewMembers(up.URL)
+	if name, err := members.Name(ctx, testenv.Member); err != nil || name != "Ada Lovelace" {
+		t.Fatalf("name %q %v", name, err)
+	}
+	if _, err := members.Name(ctx, "00000000-0000-4000-8000-000000000009"); !errors.Is(err, svcclient.ErrNotFound) {
+		t.Fatalf("unknown member: %v", err)
+	}
+	up.AddFile("F1", "atl:borrowing:paris:sheet/S", nil)
+	req := principal.FromContext(ctx)
+	req.RequestID = "req-1"
+	if err := clients.NewSignedFiles(up.URL, testenv.Signer(t)).Delete(principal.WithContext(ctx, req), "F1"); err != nil || len(up.Files) != 0 {
+		t.Fatalf("delete: %v", err)
+	}
+	asService(t, up, "files")
+	if err := clients.NewSignedFiles(up.URL, nil).Delete(ctx, "F1"); status(err) != http.StatusServiceUnavailable {
+		t.Fatalf("without signer: %v", err)
+	}
+}

@@ -27,9 +27,9 @@ export interface SectionProps {
 export function Section({ title, hint, error, children }: SectionProps) {
   const message = useErrorMessage();
   return (
-    <fieldset className="m-0 flex min-w-0 flex-col gap-4 border-0 border-secondary border-t p-0 pt-4">
-      <legend className="float-left mb-1 w-full font-semibold text-md text-primary">{title}</legend>
-      {hint && <p className="-mt-2 text-sm text-tertiary">{hint}</p>}
+    <fieldset className="border-secondary m-0 flex min-w-0 flex-col gap-4 border-0 border-t p-0 pt-4">
+      <legend className="text-md text-primary float-left mb-1 w-full font-semibold">{title}</legend>
+      {hint && <p className="text-tertiary -mt-2 text-sm">{hint}</p>}
       {error && (
         <p role="alert" className="text-error-primary text-sm">
           {message(error)}

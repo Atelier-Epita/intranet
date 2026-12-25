@@ -69,9 +69,9 @@ export function DepartureActions({ member }: { member: Member }) {
   return (
     <section
       aria-labelledby="member-departure-title"
-      className="flex flex-col gap-3 rounded-xl p-4 ring-1 ring-error_subtle"
+      className="ring-error_subtle flex flex-col gap-3 rounded-xl p-4 ring-1"
     >
-      <h3 id="member-departure-title" className="font-semibold text-md text-primary">
+      <h3 id="member-departure-title" className="text-md text-primary font-semibold">
         {t('members.departure.title')}
       </h3>
       <ActionRow>

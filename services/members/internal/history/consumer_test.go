@@ -3,6 +3,7 @@ package history_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"slices"
 	"testing"
 	"time"
@@ -118,7 +119,9 @@ func TestKafka(t *testing.T) {
 		time.Sleep(200 * time.Millisecond)
 	}
 	stop()
-	<-done
+	if err := <-done; err != nil && !errors.Is(err, context.Canceled) {
+		t.Fatal(err)
+	}
 	if ctx.Err() != nil {
 		t.Fatal("assignment not projected")
 	}

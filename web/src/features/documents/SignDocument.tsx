@@ -38,7 +38,7 @@ export function SignDocument({ doc, onFailure }: SignDocumentProps) {
         <p className="text-sm">
           {t('documents.sign.outdated', { version: doc.current.number })}
           {doc.current.change_note && (
-            <span className="mt-1 block whitespace-pre-line text-tertiary">
+            <span className="text-tertiary mt-1 block whitespace-pre-line">
               {doc.current.change_note}
             </span>
           )}
@@ -115,7 +115,7 @@ function PendingDocument({ doc, onFailure }: SignDocumentProps) {
         <Button size="sm" color="secondary" iconLeading={RefreshCw01} onPress={refreshNow}>
           {t('signing.check')}
         </Button>
-        <p className="text-sm text-tertiary" aria-live="polite">
+        <p className="text-tertiary text-sm" aria-live="polite">
           {t('documents.sign.waiting')}
         </p>
       </div>

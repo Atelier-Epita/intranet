@@ -60,7 +60,7 @@ function DocumentCard({ doc }: { doc: DocumentToSign }) {
         {doc.state !== 'signed' && <SignDocument doc={doc} />}
         {signature && (
           <div className="flex flex-col gap-3">
-            <p className="text-sm text-tertiary">
+            <p className="text-tertiary text-sm">
               {t('documents.signedOn', {
                 version: signature.version,
                 date: formatDateTime(signature.signed_at, i18n.language),

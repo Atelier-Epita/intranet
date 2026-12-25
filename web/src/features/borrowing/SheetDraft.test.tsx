@@ -96,6 +96,18 @@ describe('SheetModal draft', () => {
     expect(within(panel).getByText(/En attente d'un membre habilité/)).toBeInTheDocument();
   });
 
+  it('does not let the creator sign for another member', async () => {
+    sheetApi(
+      sheet({ status: 'awaiting_signature', signing: { requested_at: '2026-10-07T08:55:00Z' } }),
+      { [`GET ${B}/sheets/s1/signing`]: problem(403, 'forbidden') },
+    );
+    open();
+    const signing = await screen.findByRole('region', { name: "Signature de l'emprunteur" });
+    expect(await within(signing).findByText(/signe depuis son propre compte/)).toBeInTheDocument();
+    expect(within(signing).queryByRole('alert')).not.toBeInTheDocument();
+    expect(within(signing).getByRole('button', { name: 'Modifier la fiche' })).toBeInTheDocument();
+  });
+
   it('withdraws a signature request to edit the sheet', async () => {
     const user = userEvent.setup();
     const api = sheetApi(

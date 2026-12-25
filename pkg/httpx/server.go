@@ -7,12 +7,15 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/Atelier-Epita/intranet/pkg/config"
 )
@@ -37,11 +40,34 @@ func New(cfg config.Common, log *slog.Logger) *Server {
 	e := gin.New()
 	e.ContextWithFallback = true
 	_ = e.SetTrustedProxies(nil)
+	e.RemoteIPHeaders = []string{"X-Forwarded-For"} // the only one every trusted proxy sets
 	s := &Server{Engine: e, cfg: cfg, log: log, checks: map[string]Check{}}
-	e.Use(gin.CustomRecovery(s.recover), RequestID(), otelgin.Middleware(cfg.Service), s.accessLog, Problems(log))
+	e.Use(gin.CustomRecovery(s.recover), RequestID(), otelgin.Middleware(cfg.Service), hidePath, s.accessLog, Problems(log))
 	e.GET("/healthz", func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"status": "ok"}) })
 	e.GET("/readyz", s.ready)
 	return s
+}
+
+// SafePath returns path as it may be logged: what follows the area of a public path can be a secret, such
+// as the token of a personal calendar.
+func SafePath(path string) string {
+	rest, ok := strings.CutPrefix(path, publicPrefix)
+	if !ok {
+		return path
+	}
+	if area, _, deeper := strings.Cut(rest, "/"); deeper {
+		return publicPrefix + area + "/*"
+	}
+	return path
+}
+
+const publicPrefix = "/v1/public/"
+
+// hidePath replaces the path otelgin put on the request span.
+func hidePath(c *gin.Context) {
+	if p := c.Request.URL.Path; SafePath(p) != p {
+		trace.SpanFromContext(c.Request.Context()).SetAttributes(attribute.String("url.path", SafePath(p)))
+	}
 }
 
 // TrustProxies sets the CIDRs allowed to provide X-Forwarded-For.

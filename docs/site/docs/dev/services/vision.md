@@ -32,14 +32,17 @@ timeout), `zxing-cpp` (codes), PyJWT (principal token), `prometheus-client`, opt
 
 ## Authentication
 
-Every `/v1` call needs the `X-Atl-Principal` token signed by the gateway (or by a service holding
-`PRINCIPAL_SIGNING_KEY`): EdDSA, `iss=atl-gateway`, `aud=atl-internal`, `exp` required (5 s leeway), `kind` in
+Every `/v1` call needs the `X-Atl-Principal` token signed by the gateway or, for its own identity only, by a service
+listed in `PRINCIPAL_SERVICE_KEYS` (header `kid`): EdDSA, `iss=atl-gateway`, `aud=atl-internal`, `exp` required (5 s leeway), `kind` in
 `user`, `api_key`, `service` and a non-empty `sub`. Otherwise 401 `unauthenticated`. See
 [identity](../architecture/identity.md). Any authenticated principal is accepted: there is no permission check.
 
 ## Identity extraction
 
-Images are decoded in memory (jpeg, png, webp, heic only; pixel limit), EXIF orientation applied, converted to RGB.
+Images are decoded in memory (jpeg, png, webp, heic only: no other decoder runs), EXIF orientation applied, converted
+to RGB. The pixel limit applies before decoding, and an image with more than 16 EXIF blocks is refused (400
+`invalid_image`). Decoding and analysis run in worker threads, `MAX_CONCURRENCY` at a time. Images enlarged for the OCR
+are at most 6000 px high, and OCR lines are cut at 200 characters.
 
 1. **CNI** (`kind` = `auto` or `fr_id_card`): grayscale, contrast-stretched copies are OCRed with the MRZ language and a
    MRZ character whitelist, trying in order the bottom half, the full image, the bottom half at a smaller width
@@ -96,7 +99,8 @@ None. Uploads are read in memory (the multipart parser never spools to disk) and
 `services/vision/Dockerfile` (build context `services/vision`): `python:3.14-slim-trixie`, `tesseract-ocr` +
 `tesseract-ocr-fra`, the BSD-3 `mrz` OCR-B model (DoubangoTelecom/tesseractMRZ, pinned by checksum), non-root
 user `10001`, `OMP_THREAD_LIMIT=1`, port 8090, healthcheck on `/healthz`. In `docker-compose.yml` it runs in the
-`apps` profile on `127.0.0.1:8090` with only `PRINCIPAL_PUBLIC_KEY` set.
+`apps` profile on `127.0.0.1:8090` with `PRINCIPAL_PUBLIC_KEY`; without `PRINCIPAL_SERVICE_KEYS`, services sign with
+the key of the gateway.
 
 Local run: `uv sync --all-extras`, `uv run pytest --cov` (coverage gate 85 %), then
 `PRINCIPAL_PUBLIC_KEY=... uv run python -m vision`.
@@ -105,7 +109,9 @@ Local run: `uv sync --all-extras`, `uv run pytest --cov` (coverage gate 85 %), t
 
 | Variable | Default | Description |
 |---|---|---|
-| `PRINCIPAL_PUBLIC_KEY` | required | Base64 raw 32-byte Ed25519 public key; startup fails without it |
+| `PRINCIPAL_PUBLIC_KEY` | required | Base64 raw 32-byte Ed25519 public key of the gateway; startup fails without it |
+| `PRINCIPAL_SERVICE_KEYS` | empty | `name=key` list, public keys of the services; required in production |
+| `APP_ENV` | empty | `production` requires `PRINCIPAL_SERVICE_KEYS` |
 | `HTTP_HOST`, `HTTP_PORT` | `0.0.0.0`, `8090` | Listen address |
 | `MAX_UPLOAD_BYTES` | `10485760` | Per image (10 MiB) |
 | `MAX_QR_IMAGES` | `10` | Images per QR request |
@@ -119,4 +125,4 @@ Local run: `uv sync --all-extras`, `uv run pytest --cov` (coverage gate 85 %), t
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | empty | Enables tracing (other `OTEL_*` variables read by the exporter) |
 
 Integer variables must be positive. The request body limit is `MAX_UPLOAD_BYTES` × `MAX_QR_IMAGES` + 64 KiB.
-vision does not read `APP_ENV`, `HTTP_ADDR` or `METRICS_ADDR`.
+vision does not read `HTTP_ADDR` or `METRICS_ADDR`.

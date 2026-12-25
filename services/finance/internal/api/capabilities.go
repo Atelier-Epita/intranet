@@ -11,7 +11,8 @@ import (
 // planner collects the checks needed to compute capabilities, deduplicated, so that a whole page
 // is decided with one CheckMany call.
 type planner struct {
-	uid string
+	// uid is the user behind the caller, id the caller itself (they differ for API keys).
+	uid, id string
 	// session tells the signed-in user from their API keys.
 	session bool
 	// platform reports whether invoices can be sent to an approved platform.
@@ -41,7 +42,7 @@ type planFunc[T any] func(p *planner, doc *T) func([]bool)
 // withCaps computes the capabilities of docs for the caller; authz failures count as denied.
 func withCaps[T any](h *Handler, ctx context.Context, docs []T, plan planFunc[T]) {
 	uid := principal.FromContext(ctx).UserID() //nolint:forbidigo // keys also need the submit scope, see planner.session
-	p := &planner{uid: uid, session: session(ctx) != "", platform: h.EInvoicing.Enabled(), index: map[string]int{}}
+	p := &planner{uid: uid, id: principal.FromContext(ctx).ID, session: session(ctx) != "", platform: h.EInvoicing.Enabled(), index: map[string]int{}}
 	apply := make([]func([]bool), len(docs))
 	for i := range docs {
 		apply[i] = plan(p, &docs[i])

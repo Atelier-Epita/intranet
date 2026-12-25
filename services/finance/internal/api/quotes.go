@@ -46,6 +46,9 @@ func (h *Handler) registerQuotes(g *gin.RouterGroup) {
 	g.POST("/preview", preview(either(can[quote.Quote](h, access.QuoteCreate), update),
 		func(ctx context.Context, in quotePreview) (quote.Quote, error) {
 			known, err := d.edited(ctx, in.ID)
+			if err == nil {
+				err = h.mayName(ctx, in.CustomerID, known.CustomerID)
+			}
 			if err != nil {
 				return known, err
 			}
@@ -55,6 +58,9 @@ func (h *Handler) registerQuotes(g *gin.RouterGroup) {
 		withdraw: h.Quotes.WithdrawSignature, current: func(q quote.Quote) *esign.Request { return q.Signing }})
 	g.POST("", create(d, can[quote.Quote](h, access.QuoteCreate), h.Quotes.Prepare,
 		func(ctx context.Context, q quote.Quote, _ quote.Input) (quote.Quote, error) {
+			if err := h.mayName(ctx, q.CustomerID, ""); err != nil {
+				return q, err
+			}
 			return h.Quotes.Create(ctx, q)
 		}))
 	g.GET("/:id", d.get)
@@ -62,6 +68,9 @@ func (h *Handler) registerQuotes(g *gin.RouterGroup) {
 		moved := q
 		moved.ProjectID = in.ProjectID
 		if err := move(ctx, update, moved, q.ProjectID, in.ProjectID); err != nil {
+			return q, err
+		}
+		if err := h.mayName(ctx, in.CustomerID, q.CustomerID); err != nil {
 			return q, err
 		}
 		in.SiteID = q.SiteID

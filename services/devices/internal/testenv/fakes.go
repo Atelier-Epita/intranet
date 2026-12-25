@@ -88,8 +88,11 @@ type Inventory struct {
 // NewInventory returns an empty fake.
 func NewInventory() *Inventory { return &Inventory{Items: map[string]clients.Item{}} }
 
-// Add stores an item.
+// Add stores an item, of the site paris by default.
 func (i *Inventory) Add(it clients.Item) {
+	if it.SiteID == "" {
+		it.SiteID = "paris"
+	}
 	i.Items[it.ID] = it
 }
 

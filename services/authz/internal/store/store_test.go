@@ -67,6 +67,12 @@ func TestStore(t *testing.T) {
 		if next, _ := s.ListLogins(ctx, "", page[1].ID, 10); len(next) != 1 {
 			t.Fatalf("next page: %+v", next)
 		}
+		if n, err := s.PurgeLogins(ctx, base.Add(time.Second)); n != 1 || err != nil {
+			t.Fatalf("purge: %d %v", n, err)
+		}
+		if left, _ := s.ListLogins(ctx, "u1", "", 10); len(left) != 2 {
+			t.Fatalf("after purge: %+v", left)
+		}
 		if err := s.DeleteLogins(ctx, "u1"); err != nil {
 			t.Fatal(err)
 		}

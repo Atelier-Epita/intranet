@@ -50,12 +50,12 @@ const GROUP =
 /** Typed date segments (day / month / year, localized order). */
 function Segments({ slot }: { slot?: 'start' | 'end' }) {
   return (
-    <AriaDateInput slot={slot} className="flex min-w-0 py-2 text-md sm:text-sm">
+    <AriaDateInput slot={slot} className="text-md flex min-w-0 py-2 sm:text-sm">
       {(segment) => (
         <AriaDateSegment
           segment={segment}
           className={cx(
-            'rounded px-0.5 text-primary tabular-nums caret-transparent focus:bg-brand-solid focus:text-black focus:outline-hidden',
+            'text-primary focus:bg-brand-solid rounded px-0.5 tabular-nums caret-transparent focus:text-black focus:outline-hidden',
             segment.isPlaceholder && 'text-placeholder',
             segment.type === 'literal' && 'text-fg-quaternary',
           )}
@@ -70,7 +70,7 @@ function CalendarButton() {
   return (
     <AriaButton
       aria-label={t('ui.date.open')}
-      className="touch-target relative mr-1 inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-fg-quaternary outline-focus-ring hover:bg-primary_hover focus-visible:outline-2"
+      className="touch-target text-fg-quaternary outline-focus-ring hover:bg-primary_hover relative mr-1 inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md focus-visible:outline-2"
     >
       <CalendarIcon className="size-4" aria-hidden="true" />
     </AriaButton>

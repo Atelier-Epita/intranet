@@ -34,10 +34,10 @@ export function AuditRecordDetail({ id }: { id: string }) {
     return (
       <div
         role="alert"
-        className="flex flex-col gap-2 rounded-xl bg-error-primary p-4 text-sm ring-1 ring-error_subtle"
+        className="bg-error-primary ring-error_subtle flex flex-col gap-2 rounded-xl p-4 text-sm ring-1"
       >
         <StatusBadge tone="error">{t('audit.notVerified')}</StatusBadge>
-        <p className="font-medium text-error-primary">{t('audit.tampered')}</p>
+        <p className="text-error-primary font-medium">{t('audit.tampered')}</p>
       </div>
     );
   }

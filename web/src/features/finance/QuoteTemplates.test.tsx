@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
 import { Permissions } from '../../lib/permissions';
-import { mockApi, page, problem } from '../../test/app';
+import { mockApi, noContent, page, problem } from '../../test/app';
 import { financeBase } from '../../test/financeFixtures';
 import { renderWithRouter } from '../../test/router';
 import { SettingsPage } from './SettingsPage';
@@ -87,4 +87,29 @@ it('previews and downloads a version', async () => {
   await user.click(screen.getAllByRole('button', { name: 'Aperçu' })[0] as HTMLElement);
   expect(await screen.findByTitle('Aperçu du document')).toBeInTheDocument();
   expect(screen.getByText("Devis d'exemple, avec des données fictives.")).toBeInTheDocument();
+});
+
+it('asks for a second factor before a version is published', async () => {
+  const user = userEvent.setup();
+  let steppedUp = false;
+  const api = open({
+    'POST /v1/finance/quote-templates': () =>
+      steppedUp ? version(3, true) : problem(403, 'step_up_required'),
+    'POST /v1/auth/step-up/challenge': { methods: ['totp'] },
+    'POST /v1/auth/step-up/verify': () => {
+      steppedUp = true;
+      return noContent();
+    },
+  });
+  await user.click(await screen.findByRole('button', { name: 'Publier une version' }));
+  const dialog = await screen.findByRole('dialog');
+  await user.upload(dialog.querySelector('input[type=file]') as HTMLInputElement, zip());
+  await user.click(within(dialog).getByRole('button', { name: 'Publier' }));
+  const stepUp = await screen.findByRole('dialog', { name: 'Valider votre identité' });
+  await user.type(
+    await within(stepUp).findByRole('textbox', { name: /Code de l'application/ }),
+    '123456{Enter}',
+  );
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  expect(api.find('POST /v1/finance/quote-templates')).toHaveLength(2);
 });

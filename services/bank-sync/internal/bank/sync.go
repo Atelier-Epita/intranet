@@ -263,12 +263,20 @@ func (s *Service) unknown(ctx context.Context, a Account, txs []provider.Transac
 func (s *Service) importBatch(ctx context.Context, a Account, txs []Transaction, last bool, until time.Time) error {
 	eff := docstore.Effects{Audit: []audit.Record{
 		s.Store.Record(ctx, "bank.account.sync", a.ARN().String()).WithRef("connection", a.ConnectionID)}}
-	for _, t := range txs {
-		eff.Events = append(eff.Events, docstore.Event{Type: EventTxImported, Subject: t.ID, Site: t.SiteID, Data: imported(t)})
+	stored := make([]Transaction, len(txs))
+	for i, t := range txs {
+		texts, err := s.eventTexts(t)
+		if err == nil {
+			stored[i], err = s.sealTexts(ctx, t)
+		}
+		if err != nil {
+			return unavailable(err)
+		}
+		eff.Events = append(eff.Events, docstore.Event{Type: EventTxImported, Subject: t.ID, Site: t.SiteID, Data: imported(t, texts)})
 	}
 	err := s.Store.TxEffects(ctx, func(ctx context.Context) (docstore.Effects, error) {
 		if len(txs) > 0 {
-			if _, err := s.Store.Transactions.InsertMany(ctx, txs); err != nil {
+			if _, err := s.Store.Transactions.InsertMany(ctx, stored); err != nil {
 				return eff, err
 			}
 		}

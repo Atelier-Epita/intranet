@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"time"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -35,12 +36,14 @@ func clean(s string) string {
 type fecWriter struct {
 	buf *bufio.Writer
 	enc io.Writer
+	// tz is the legal time zone of the validation dates.
+	tz *time.Location
 }
 
 // newFECWriter writes the header row to w.
-func newFECWriter(w io.Writer) (*fecWriter, error) {
+func newFECWriter(w io.Writer, tz *time.Location) (*fecWriter, error) {
 	buf := bufio.NewWriter(w)
-	f := &fecWriter{buf: buf, enc: charmap.ISO8859_15.NewEncoder().Writer(buf)}
+	f := &fecWriter{buf: buf, enc: charmap.ISO8859_15.NewEncoder().Writer(buf), tz: tz}
 	return f, f.row(FECColumns...)
 }
 
@@ -60,10 +63,14 @@ func latin(r rune) rune {
 // entry writes the rows of e.
 func (f *fecWriter) entry(e Entry) error {
 	number := fmt.Sprintf("%s-%d-%06d", strings.ToUpper(e.SiteID), e.FiscalYear, e.Number)
+	valid := fecDate(e.Date)
+	if at := e.ValidatedAt(); !at.IsZero() {
+		valid = at.In(f.tz).Format("20060102")
+	}
 	for _, l := range e.Lines {
 		err := f.row(e.Journal, e.JournalLabel, number, fecDate(e.Date), l.Account, clean(l.AccountLabel), l.AuxAccount,
 			clean(l.AuxLabel), clean(e.PieceRef), fecDate(e.PieceDate), clean(cmp.Or(l.Label, e.Label)),
-			money.Comma(l.DebitCents), money.Comma(l.CreditCents), "", "", fecDate(e.Date), "", "")
+			money.Comma(l.DebitCents), money.Comma(l.CreditCents), "", "", valid, "", "")
 		if err != nil {
 			return err
 		}
@@ -72,9 +79,9 @@ func (f *fecWriter) entry(e Entry) error {
 }
 
 // ExportFEC streams the entries of a site and fiscal year, ordered by entry number, to w and
-// returns the number of entries written.
-func ExportFEC(ctx context.Context, st *store.Store, site string, year int, w io.Writer) (int, error) {
-	fw, err := newFECWriter(w)
+// returns the number of entries written. The validation date of an entry is the day it was posted, in tz.
+func ExportFEC(ctx context.Context, st *store.Store, site string, year int, tz *time.Location, w io.Writer) (int, error) {
+	fw, err := newFECWriter(w, tz)
 	if err != nil {
 		return 0, err
 	}

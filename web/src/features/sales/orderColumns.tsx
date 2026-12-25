@@ -18,9 +18,9 @@ export function useOrderColumns(): Column<Order>[] {
       isRowHeader: true,
       cell: (o) => (
         <span className="flex flex-col">
-          <code className="font-medium text-sm">{o.number}</code>
+          <code className="text-sm font-medium">{o.number}</code>
           {o.subject && (
-            <span className="block max-w-[max(12rem,30cqi)] truncate text-tertiary text-xs">
+            <span className="text-tertiary block max-w-[max(12rem,30cqi)] truncate text-xs">
               {o.subject}
             </span>
           )}

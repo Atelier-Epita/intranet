@@ -42,11 +42,13 @@ func (s *Service) Movements(ctx context.Context, itemID, before string, limit in
 
 // CostLine is the consumption of one consumable by a project.
 type CostLine struct {
-	ItemID   string  `bson:"_id" json:"item_id"`
-	Name     string  `bson:"-" json:"name,omitempty"`
-	Unit     string  `bson:"unit" json:"unit"`
-	Quantity float64 `bson:"quantity" json:"quantity"`
-	Cost     float64 `bson:"cost" json:"cost"`
+	ItemID   string   `bson:"_id" json:"item_id"`
+	Name     string   `bson:"-" json:"name,omitempty"`
+	Unit     string   `bson:"unit" json:"unit"`
+	Quantity float64  `bson:"quantity" json:"quantity"`
+	Cost     *float64 `bson:"cost" json:"cost,omitempty"`
+	// SiteID is the site of the last movement.
+	SiteID string `bson:"site_id" json:"-"`
 }
 
 // Costs is the consumables cost of a project: Σ out × unit cost at movement time.
@@ -65,6 +67,7 @@ func (s *Service) ProjectCosts(ctx context.Context, projectID string, scope auth
 		bson.D{{Key: "$match", Value: match}},
 		bson.D{{Key: "$group", Value: bson.D{
 			{Key: "_id", Value: "$aggregate_id"},
+			{Key: "site_id", Value: bson.D{{Key: "$last", Value: "$data.site_id"}}},
 			{Key: "unit", Value: bson.D{{Key: "$last", Value: "$data.unit"}}},
 			{Key: "quantity", Value: bson.D{{Key: "$sum", Value: "$data.quantity"}}},
 			{Key: "cost", Value: bson.D{{Key: "$sum", Value: bson.D{{Key: "$multiply", Value: bson.A{
@@ -87,8 +90,9 @@ func (s *Service) ProjectCosts(ctx context.Context, projectID string, scope auth
 	}
 	for i := range out.Lines {
 		l := &out.Lines[i]
-		l.Cost, l.Quantity, l.Name = math.Round(l.Cost*100)/100, round(l.Quantity), names[l.ItemID]
-		out.Total += l.Cost
+		cost := math.Round(*l.Cost*100) / 100
+		l.Cost, l.Quantity, l.Name = &cost, round(l.Quantity), names[l.ItemID]
+		out.Total += cost
 	}
 	out.Total = math.Round(out.Total*100) / 100
 	return out, nil

@@ -77,11 +77,17 @@ export const updatePurchase = (id: string, input: PurchaseInput) =>
 
 export type PurchaseAction = 'approve' | 'refuse' | 'order' | 'cancel';
 
-/** Workflow action on a purchase; approve / refuse take an optional comment. */
-export const movePurchase = (id: string, action: PurchaseAction, comment?: string) =>
+/** Approval or refusal of the version the caller saw: a document changed since is refused (409). */
+export interface Decision {
+  version: number;
+  comment?: string;
+}
+
+/** Workflow action on a purchase; approve / refuse need the decision. */
+export const movePurchase = (id: string, action: PurchaseAction, decision?: Decision) =>
   http.post<Purchase>(
     `${BASE}/purchases/${enc(id)}/${action}`,
-    action === 'approve' || action === 'refuse' ? { comment } : undefined,
+    action === 'approve' || action === 'refuse' ? decision : undefined,
   );
 
 /** Records a delivery; without lines everything still awaited is received. */
@@ -113,10 +119,10 @@ export const deleteExpense = (id: string) => http.delete(`${BASE}/expenses/${enc
 
 export type ExpenseAction = 'submit' | 'approve' | 'refuse';
 
-export const moveExpense = (id: string, action: ExpenseAction, comment?: string) =>
+export const moveExpense = (id: string, action: ExpenseAction, decision?: Decision) =>
   http.post<Expense>(
     `${BASE}/expenses/${enc(id)}/${action}`,
-    action === 'submit' ? undefined : { comment },
+    action === 'submit' ? undefined : decision,
   );
 
 // Dashboard.
@@ -165,6 +171,22 @@ export const listJournal = (
   filters: { site: string; year: number; journal?: string } & PageParams,
   signal?: Signal,
 ) => listPage<JournalEntry>(`${BASE}/journal`, filters, signal);
+
+/** State of a fiscal year: a closed one takes no more entries. */
+export interface JournalClosing {
+  fiscal_year: number;
+  end_date: string;
+  closable: boolean;
+  closed_at?: string;
+  closed_by?: string;
+}
+
+export const getJournalClosing = (site: string, year: number, signal?: Signal) =>
+  http.get<JournalClosing>(`${BASE}/journal/closing?site=${enc(site)}&year=${year}`, signal);
+
+/** Closes a fiscal year that has ended, for good (sensitive). */
+export const closeFiscalYear = (site: string, year: number) =>
+  http.post<JournalClosing>(`${BASE}/journal/closing`, undefined, { site, year });
 
 /** FEC export of a site and fiscal year (sensitive, audited). */
 export const exportFec = (site: string, year: number) =>

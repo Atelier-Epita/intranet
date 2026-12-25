@@ -56,10 +56,10 @@ export function PurchaseReceiveModal({
           return (
             <li
               key={lid}
-              className="grid @md:grid-cols-[1fr_12rem] @md:items-start gap-3 rounded-xl bg-secondary p-3 ring-1 ring-secondary"
+              className="bg-secondary ring-secondary grid gap-3 rounded-xl p-3 ring-1 @md:grid-cols-[1fr_12rem] @md:items-start"
             >
               <div className="flex min-w-0 flex-col gap-1 text-sm">
-                <span className="flex flex-wrap items-center gap-2 font-medium text-primary">
+                <span className="text-primary flex flex-wrap items-center gap-2 font-medium">
                   {l.description}
                   {l.item_id && (
                     <StatusBadge tone="brand">{t('finance.purchases.stocked')}</StatusBadge>
@@ -80,7 +80,7 @@ export function PurchaseReceiveModal({
                 hint={range}
               />
               {errors[lid] && (
-                <p role="alert" className="@md:col-span-2 text-error-primary text-sm">
+                <p role="alert" className="text-error-primary text-sm @md:col-span-2">
                   {range}
                 </p>
               )}

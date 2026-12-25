@@ -75,7 +75,7 @@ function PurchaseForm({
       size="xl"
       submitLabel={purchase ? t('common.save') : t('finance.purchases.submit')}
     >
-      <div className="grid @md:grid-cols-2 gap-4">
+      <div className="grid gap-4 @md:grid-cols-2">
         {!purchase && (
           <SiteField
             defaultToMember

@@ -74,8 +74,8 @@ func (s *Store) EnsureIndexes(ctx context.Context) error {
 		s.Plans: {
 			idx("item_id", "_id"), idx("site_id", "_id"), uniqueWhenSet("open_task.id"), idx("next_due_at"), idx("every_uses"),
 		},
-		s.Issues:   {idx("item_id", "_id"), idx("site_id", "_id"), idx("status", "_id"), idx("project_id", "_id")},
-		s.EventLog: {idx("data.item_id", "_id"), idx("type", "data.project_id"), idx("aggregate_id", "_id")},
+		s.Issues:   {idx("item_id", "_id"), idx("site_id", "_id"), idx("status", "_id"), idx("project_id", "_id"), idx("reported_by", "_id")},
+		s.EventLog: {idx("meta.actor_id", "_id"), idx("data.item_id", "_id"), idx("type", "data.project_id"), idx("aggregate_id", "_id")},
 	}.Ensure(ctx)
 	if err != nil {
 		return err

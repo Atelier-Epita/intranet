@@ -49,7 +49,7 @@ export function ApiKeysTab({ project }: { project: Project }) {
         (k.grants ?? []).length === 0 ? (
           t('apiKeys.noScope')
         ) : (
-          <span className="whitespace-normal break-all font-mono text-xs">
+          <span className="font-mono text-xs break-all whitespace-normal">
             {(k.grants ?? []).map((g) => g.permission).join(', ')}
           </span>
         ),
@@ -94,7 +94,7 @@ export function ApiKeysTab({ project }: { project: Project }) {
         addLabel={t('apiKeys.create')}
         onAdd={() => form.open({ sub: 'new' })}
       />
-      <p className="text-sm text-tertiary">{t('projects.keys.lead')}</p>
+      <p className="text-tertiary text-sm">{t('projects.keys.lead')}</p>
       {keys.error && <ProblemAlert error={keys.error} />}
       <DataTable
         {...list}

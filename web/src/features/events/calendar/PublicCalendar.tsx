@@ -47,7 +47,7 @@ export function PublicCalendar(props: PublicCalendarProps) {
       {data.error && (
         <div
           role="alert"
-          className="mb-4 flex flex-wrap items-center gap-3 rounded-xl bg-error-primary p-4 text-error-primary text-sm"
+          className="bg-error-primary text-error-primary mb-4 flex flex-wrap items-center gap-3 rounded-xl p-4 text-sm"
         >
           <p>{t('events.loadError')}</p>
           <button type="button" className="font-semibold underline" onClick={data.retry}>
@@ -56,7 +56,7 @@ export function PublicCalendar(props: PublicCalendarProps) {
         </div>
       )}
       {data.loading && (
-        <p role="status" className="mb-3 text-sm text-tertiary">
+        <p role="status" className="text-tertiary mb-3 text-sm">
           {t('common.loading')}
         </p>
       )}

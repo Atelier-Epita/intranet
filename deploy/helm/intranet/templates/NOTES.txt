@@ -4,7 +4,15 @@ Web: {{ include "intranet.url.web" . }}   API: {{ include "intranet.url.api" . }
 
 Secrets are not created by the chart. Expected Secrets (names can be changed under connections.* and secrets.*):
   {{ include "intranet.fullname" . }}-mongodb   username, password
-  {{ include "intranet.fullname" . }}-principal signing-key, public-key
+  {{ include "intranet.fullname" . }}-principal signing-key, public-key, service-keys, <service>-signing-key   (tools/principal-keys.sh)
+  {{ include "intranet.fullname" . }}-kafka     username, password   (SASL SCRAM-SHA-512)
+  {{ include "intranet.fullname" . }}-valkey    password
+  {{ include "intranet.fullname" . }}-permify   api-key
+{{- if .Values.connections.permify.tls.enabled }}
+  {{ include "intranet.fullname" . }}-permify-tls tls.crt, tls.key   (name {{ include "intranet.fullname" . }}-permify)
+{{- end }}
+  {{ include "intranet.fullname" . }}-documenso-s3     access-key, secret-key   (its own key, limited to its bucket)
+  {{ include "intranet.fullname" . }}-documenso-valkey username, password   (its own ACL user)
   {{ include "intranet.fullname" . }}-crypto    kek
   {{ include "intranet.fullname" . }}-apikey    pepper
   {{ include "intranet.fullname" . }}-alerts    token   (Alertmanager webhook of notifications)
@@ -12,6 +20,18 @@ Secrets are not created by the chart. Expected Secrets (names can be changed und
   {{ include "intranet.fullname" . }}-oidc      client-secret
   {{ include "intranet.fullname" . }}-immudb    username, password
   {{ include "intranet.fullname" . }}-postgres  username, password   (Permify)
+{{- if .Values.app.allowInsecureInternal }}
+
+WARNING: app.allowInsecureInternal is set, internal connections may be readable or forged on the pod network.
+{{- end }}
+{{- if .Values.networkPolicy.allowNone }}
+
+WARNING: networkPolicy.allowNone is set.
+{{- end }}
+{{- if not .Values.connections.immudb.serverPublicKey.key }}
+
+WARNING: connections.immudb.serverPublicKey is not set, the state of immudb is not authenticated.
+{{- end }}
 {{- if not (or .Values.httpRoutes.web.enabled .Values.httpRoutes.api.enabled) }}
 
 No HTTPRoute is enabled: set httpRoutes.web.enabled and httpRoutes.api.enabled to expose the application.

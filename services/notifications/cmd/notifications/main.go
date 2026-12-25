@@ -58,7 +58,8 @@ func run(ctx context.Context) error {
 	members := clients.NewMembers(cfg.MembersURL, signer, cfg.ContactTTL)
 	holders := &clients.Holders{Authz: authz, Signer: signer}
 	preferences := &prefs.Service{Store: st}
-	hooks := &webhooks.Service{Store: st, Keys: cryptox.NewKeyring(app.DB, kek), AllowHTTP: cfg.WebhookAllowHTTP}
+	keys := cryptox.NewKeyring(app.DB, kek)
+	hooks := &webhooks.Service{Store: st, Keys: keys, AllowHTTP: cfg.WebhookAllowHTTP}
 	dispatcher := &dispatch.Dispatcher{Store: st, Prefs: preferences}
 
 	// Uncached: another replica may have consumed the deletion or restoration of the webhook owner.
@@ -93,5 +94,6 @@ func run(ctx context.Context) error {
 	})
 	trainings := &sources.Trainings{Members: members, Dispatcher: dispatcher, Within: cfg.TrainingNotice}
 	app.Every("notifications-trainings", cfg.TrainingInterval, "training expiry notifications dispatched", trainings.Run)
+	app.Every("notifications-rewrap", cryptox.RewrapInterval, "data keys rewrapped", keys.Rewrap)
 	return app.Run(ctx)
 }

@@ -86,9 +86,7 @@ export interface StatusChoice {
 
 /** What a dialog or a bulk action is about, kept in the URL as `on`. */
 export type Target =
-  | { kind: 'item' | 'line'; id: string }
-  | { kind: 'all' }
-  | { kind: 'selection' };
+  { kind: 'item' | 'line'; id: string } | { kind: 'all' } | { kind: 'selection' };
 
 /** Reads `item:<id>`, `line:<id>` or `all`; anything else is the current selection. */
 export function parseTarget(on: string | undefined): Target {

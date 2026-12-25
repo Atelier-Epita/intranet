@@ -36,17 +36,17 @@ function ToastCard({
   const Icon = ICONS[tone];
   return (
     <div
-      className="flex w-[min(24rem,calc(100vw-2rem))] items-start gap-3 rounded-xl bg-primary p-4 shadow-lg ring-1 ring-secondary"
+      className="bg-primary ring-secondary flex w-[min(24rem,calc(100vw-2rem))] items-start gap-3 rounded-xl p-4 shadow-lg ring-1"
       data-ui
     >
       <Icon className={cx('mt-0.5 size-5 shrink-0', ICON_TONES[tone])} aria-hidden="true" />
       <div className="min-w-0 flex-1">
-        <p className="font-semibold text-primary text-sm">{title}</p>
-        {description && <p className="mt-1 text-sm text-tertiary">{description}</p>}
+        <p className="text-primary text-sm font-semibold">{title}</p>
+        {description && <p className="text-tertiary mt-1 text-sm">{description}</p>}
       </div>
       <button
         type="button"
-        className="-m-1 inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-fg-quaternary hover:bg-primary_hover"
+        className="text-fg-quaternary hover:bg-primary_hover -m-1 inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md"
         onClick={() => sonner.dismiss(id)}
       >
         <XClose className="size-4" aria-hidden="true" />

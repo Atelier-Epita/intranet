@@ -125,7 +125,7 @@ func TestMoonrakerSettings(t *testing.T) {
 		}
 	}
 	d, err := e.Devices.SetMoonraker(ctx, d, device.MoonrakerInput{URL: " http://voron.local:7125/ ", Enabled: true, APIKey: new("secret")})
-	if err != nil || d.Moonraker.URL != "http://voron.local:7125" || !strings.HasPrefix(d.Moonraker.APIKey, "v1:") || !d.View().Moonraker.HasAPIKey {
+	if err != nil || d.Moonraker.URL != "http://voron.local:7125" || !strings.HasPrefix(d.Moonraker.APIKey, "v2:") || !d.View().Moonraker.HasAPIKey {
 		t.Fatalf("set: %+v %v", d.Moonraker, err)
 	}
 	if k, err := e.Devices.MoonrakerKey(ctx, d); err != nil || k != "secret" {

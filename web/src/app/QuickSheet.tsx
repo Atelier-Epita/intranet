@@ -35,10 +35,10 @@ export function QuickSheet({
       {actions.length > 0 && (
         <section
           aria-label={t('ui.mobile.create')}
-          className={cx(canScan && 'mt-5 border-secondary border-t pt-4')}
+          className={cx(canScan && 'border-secondary mt-5 border-t pt-4')}
         >
           {canScan && (
-            <h3 className="mb-3 font-semibold text-primary text-sm">{t('ui.mobile.create')}</h3>
+            <h3 className="text-primary mb-3 text-sm font-semibold">{t('ui.mobile.create')}</h3>
           )}
           <ul className="grid grid-cols-2 gap-2">
             {actions.map(({ key, icon: Icon, link }) => (
@@ -47,7 +47,7 @@ export function QuickSheet({
                   {...link}
                   onClick={close}
                   className={cx(
-                    'flex h-full min-h-14 items-center gap-3 rounded-xl p-3 font-semibold text-sm outline-focus-ring ring-1 ring-primary ring-inset focus-visible:outline-2',
+                    'outline-focus-ring ring-primary flex h-full min-h-14 items-center gap-3 rounded-xl p-3 text-sm font-semibold ring-1 ring-inset focus-visible:outline-2',
                     // The creation matching the current module stands out.
                     link.to && path.startsWith(link.to.split('/').slice(0, 3).join('/'))
                       ? 'bg-brand-500 text-black'

@@ -135,7 +135,7 @@ function TrainingTypeFormModal({ type, onClose }: { type?: TrainingType; onClose
       title={type ? t('trainingTypes.edit') : t('trainingTypes.add')}
     >
       <TextInput label={t('trainingTypes.name')} {...field('name')} maxLength={96} isRequired />
-      <div className="grid @md:grid-cols-2 gap-4">
+      <div className="grid gap-4 @md:grid-cols-2">
         <TextInput
           label={t('trainingTypes.validityDays')}
           hint={t('trainingTypes.validityHint')}

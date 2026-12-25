@@ -70,7 +70,7 @@ export function InvoiceDialog({ order, onClose, onDone }: DialogProps) {
       )}
       {v.mode === 'delivery' && (
         <fieldset className="flex flex-col gap-3">
-          <legend className="mb-1 font-medium text-secondary text-sm">
+          <legend className="text-secondary mb-1 text-sm font-medium">
             {t('sales.orders.deliveredQuantities')}
           </legend>
           {form.errors.quantities && (

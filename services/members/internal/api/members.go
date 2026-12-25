@@ -1,10 +1,13 @@
 package api
 
 import (
+	"context"
 	"net/http"
+	"slices"
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/Atelier-Epita/intranet/pkg/arn"
 	"github.com/Atelier-Epita/intranet/pkg/httpx"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
@@ -92,7 +95,7 @@ func (h *Handler) me(c *gin.Context) {
 }
 
 func (h *Handler) get(c *gin.Context) {
-	m, ok := h.loadMember(c, PermRead, true)
+	m, ok := h.readMember(c, c.Param("id"))
 	if !ok {
 		return
 	}
@@ -121,11 +124,31 @@ func (h *Handler) update(c *gin.Context) {
 	if !ok {
 		return
 	}
+	if err := h.mayAddSites(c.Request.Context(), m, p.SiteIDs); err != nil {
+		httpx.Fail(c, err)
+		return
+	}
 	update := h.Members.Update
 	if isSelf(c, m.ID) {
 		update = h.Members.UpdateOwn //nolint:forbidigo // self, checked above
 	}
 	reply(c, http.StatusOK)(update(c.Request.Context(), m.ID, p))
+}
+
+// mayAddSites checks members.member.update on the sites a patch adds to m.
+func (h *Handler) mayAddSites(ctx context.Context, m member.Member, sites *[]string) error {
+	if sites == nil || !member.ValidSites(*sites) { // the service refuses invalid ones
+		return nil
+	}
+	for _, s := range *sites {
+		if slices.Contains(m.SiteIDs, s) {
+			continue
+		}
+		if err := h.Authz.Check(ctx, PermUpdate, member.ARN(m.ID), arn.Site(s)); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (h *Handler) delete(c *gin.Context) {

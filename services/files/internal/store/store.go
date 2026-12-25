@@ -30,5 +30,6 @@ func New(client *mongo.Client, db *mongo.Database) *Store {
 func (s *Store) EnsureIndexes(ctx context.Context) error {
 	purge := mongox.Index("purge_at")
 	purge.Options = options.Index().SetPartialFilterExpression(bson.D{{Key: "purge_at", Value: bson.D{{Key: "$type", Value: "date"}}}})
-	return mongox.EnsureIndexes(ctx, s.Files, mongox.Index("owner", "deleted_at", "_id"), purge)
+	return mongox.EnsureIndexes(ctx, s.Files, mongox.Index("owner", "deleted_at", "_id"),
+		mongox.Index("uploaded_by", "deleted_at", "_id"), purge)
 }

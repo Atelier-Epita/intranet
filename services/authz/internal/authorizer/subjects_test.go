@@ -6,6 +6,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/Atelier-Epita/intranet/pkg/catalog"
 	"github.com/Atelier-Epita/intranet/services/authz/internal/model"
 )
 
@@ -13,7 +14,7 @@ func (d *fakeDir) RolesGranting(_ context.Context, perm string) ([]model.Role, e
 	var out []model.Role
 	for _, r := range d.roles {
 		for _, g := range r.Grants {
-			if g.Permission == perm {
+			if slices.Contains(catalog.Covering(perm), g.Permission) {
 				out = append(out, r)
 				break
 			}

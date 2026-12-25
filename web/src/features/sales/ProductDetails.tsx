@@ -51,7 +51,7 @@ export function ProductDetails({
       />
       {p.variants.length > 0 && (
         <div>
-          <h3 className="mb-2 font-semibold text-md text-primary">
+          <h3 className="text-md text-primary mb-2 font-semibold">
             {t('sales.products.variants')}
           </h3>
           <ul className="flex flex-col gap-1 text-sm">
@@ -66,7 +66,7 @@ export function ProductDetails({
       )}
       {p.tasks.length > 0 && (
         <div>
-          <h3 className="mb-2 font-semibold text-md text-primary">{t('sales.products.tasks')}</h3>
+          <h3 className="text-md text-primary mb-2 font-semibold">{t('sales.products.tasks')}</h3>
           <ul className="list-disc pl-5 text-sm">
             {p.tasks.map((task) => (
               <li key={task.name}>

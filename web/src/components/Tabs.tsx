@@ -43,7 +43,7 @@ export function Tabs<K extends string>({ label, tabs, value, onChange, idPrefix 
       ref={strip}
       role="tablist"
       aria-label={label}
-      className={`scrollbar-hide mb-4 flex gap-1 overflow-x-auto border-secondary border-b ${STRIP_FADE}`}
+      className={`scrollbar-hide border-secondary mb-4 flex gap-1 overflow-x-auto border-b ${STRIP_FADE}`}
       onKeyDown={onKeyDown}
       data-ui
     >
@@ -60,7 +60,7 @@ export function Tabs<K extends string>({ label, tabs, value, onChange, idPrefix 
           aria-selected={tab.key === value}
           tabIndex={tab.key === value ? 0 : -1}
           onClick={() => onChange(tab.key)}
-          className="-mb-px min-h-11 shrink-0 cursor-pointer whitespace-nowrap border-transparent border-b-2 px-3 py-2 font-semibold text-quaternary text-sm outline-focus-ring hover:text-secondary focus-visible:outline-2 focus-visible:-outline-offset-2 aria-selected:border-brand-500 aria-selected:text-primary"
+          className="text-quaternary outline-focus-ring hover:text-secondary aria-selected:border-brand-500 aria-selected:text-primary -mb-px min-h-11 shrink-0 cursor-pointer border-b-2 border-transparent px-3 py-2 text-sm font-semibold whitespace-nowrap focus-visible:outline-2 focus-visible:-outline-offset-2"
         >
           {tab.label}
         </button>

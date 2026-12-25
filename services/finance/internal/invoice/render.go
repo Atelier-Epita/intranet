@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"net/http"
 	"regexp"
@@ -12,6 +13,7 @@ import (
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
+	"github.com/Atelier-Epita/intranet/pkg/cryptox"
 	"github.com/Atelier-Epita/intranet/pkg/docstore"
 	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
@@ -37,6 +39,8 @@ func day(iso string) time.Time {
 	return t
 }
 
+var errErased = problem.Conflict("customer_erased", "the customer was erased, only the archived PDF is left")
+
 // Document returns the printable document of an issued invoice (buyer identity decrypted).
 func (s *Service) Document(ctx context.Context, inv Invoice) (doc.Document, error) {
 	d := doc.Document{TypeCode: doc.TypeInvoice, Title: "FACTURE", Number: inv.Number, IssueDate: day(inv.IssueDate), DueDate: day(inv.DueDate),
@@ -52,7 +56,9 @@ func (s *Service) Document(ctx context.Context, inv Invoice) (doc.Document, erro
 	}
 	if inv.Buyer != nil {
 		b := *inv.Buyer
-		if err := b.convert(ctx, s.Keys.OpenString); err != nil {
+		if err := b.convert(ctx, s.Keys.OpenField); errors.Is(err, cryptox.ErrShredded) {
+			return d, errErased.Wrap(err)
+		} else if err != nil {
 			return d, fmt.Errorf("invoice: open buyer: %w", err)
 		}
 		d.Buyer = b.Party()
@@ -105,13 +111,21 @@ func (s *Service) Archived(ctx context.Context, inv Invoice) []byte {
 }
 
 // PDF returns the Factur-X PDF of an issued invoice: the archived file, or a new rendering when it
-// cannot be read.
+// cannot be read. The invoices of an erased customer only exist as their archived file.
 func (s *Service) PDF(ctx context.Context, inv Invoice) ([]byte, error) {
 	if b := s.Archived(ctx, inv); b != nil {
 		return b, nil
 	}
 	b, _, err := s.FacturX(ctx, inv)
-	return b, err
+	return b, unreadable(err)
+}
+
+// unreadable tells that the archived file, the only copy of the invoice of an erased customer, was not read.
+func unreadable(err error) error {
+	if errors.Is(err, cryptox.ErrShredded) {
+		return problem.Unavailable("archived invoice not readable").Wrap(err)
+	}
+	return err
 }
 
 // XML returns the CII XML of an issued invoice, read from the archived file like PDF.

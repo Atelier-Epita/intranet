@@ -68,7 +68,7 @@ export function PrintsTab({ device }: { device: Device }) {
         <span className="flex min-w-0 flex-col gap-1">
           <span className="block max-w-[max(11rem,30cqi)] truncate">{p.filename}</span>
           {p.filament_used_mm !== undefined && (
-            <span className="font-normal text-tertiary">
+            <span className="text-tertiary font-normal">
               {t('devices.prints.filament', { m: (p.filament_used_mm / 1000).toFixed(2) })}
             </span>
           )}
@@ -93,7 +93,7 @@ export function PrintsTab({ device }: { device: Device }) {
               <ResourceLink
                 kind="project"
                 id={p.project_id}
-                className="font-semibold text-brand-secondary hover:underline"
+                className="text-brand-secondary font-semibold hover:underline"
               />
             )}
           </span>

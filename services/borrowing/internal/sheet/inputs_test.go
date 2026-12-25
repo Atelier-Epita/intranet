@@ -17,8 +17,7 @@ func fields(err error) map[string]string { return problem.From(err).Fields }
 
 func TestInputValidate(t *testing.T) {
 	now := time.Date(2026, 10, 6, 10, 0, 0, 0, time.UTC)
-	ok := Input{SiteID: "paris", Borrower: BorrowerInput{Kind: KindMember, MemberID: "00000000-0000-4000-8000-000000000001",
-		DisplayName: "Ada"}, ItemIDs: []string{idA}, DueAt: now.Add(time.Hour)}
+	ok := Input{SiteID: "paris", Borrower: BorrowerInput{Kind: KindMember, MemberID: "00000000-0000-4000-8000-000000000001"}, ItemIDs: []string{idA}, DueAt: now.Add(time.Hour)}
 	if err := ok.Validate(now); err != nil {
 		t.Fatal(err)
 	}
@@ -35,7 +34,7 @@ func TestInputValidate(t *testing.T) {
 	bad := Input{SiteID: "?", ProjectID: "x", Borrower: BorrowerInput{Kind: KindMember}, ItemIDs: []string{idA, idA},
 		DueAt: now.AddDate(2, 0, 0), Purpose: string(make([]rune, 501))}
 	f := fields(bad.Validate(now))
-	for _, k := range []string{"site_id", "project_id", "borrower.member_id", "borrower.display_name", "item_ids", "due_at", "purpose"} {
+	for _, k := range []string{"site_id", "project_id", "borrower.member_id", "item_ids", "due_at", "purpose"} {
 		if f[k] == "" {
 			t.Fatalf("missing %s: %v", k, f)
 		}

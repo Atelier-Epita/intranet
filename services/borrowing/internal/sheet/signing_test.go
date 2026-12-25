@@ -23,7 +23,7 @@ func TestRequestSignature(t *testing.T) {
 		t.Fatalf("request %+v %v", sh, err)
 	}
 	_, req := e.Upstream.Envelope(sh.Signing.EnvelopeID)
-	if req.Owner != sh.ARN().String() || req.Kind != sheet.EnvelopeKind || req.Language != "fr" ||
+	if !strings.HasPrefix(req.Owner, sh.ARN().String()+"/signature/") || req.Kind != sheet.EnvelopeKind || req.Language != "fr" ||
 		!strings.HasPrefix(string(req.Document), "%PDF-") || req.Signers[0].Name != "Ada Lovelace" || req.Signers[0].Email != "" ||
 		len(req.Signers[0].Fields) != 2 || req.RedirectURL != "https://intranet.example.org/signed?sheet="+sh.ID || len(req.Parents) != 1 {
 		t.Fatalf("envelope request %+v", req)

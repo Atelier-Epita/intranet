@@ -17,6 +17,10 @@ info:
     borrower and creator), inventory issues (`atl:inventory:<site>:issue/<id>`: reporter, handlers). The
     internal endpoints are not routed by the gateway.
 
+    The delegate alone decides, whatever the permission says, for the files of events, production items and
+    borrowing sheets; and for the deletion of those of borrowing sheets and signatures, quotes, invoices and
+    purchases. It is then asked with `"action": "delete"` and `"file": {"id", "purpose", "uploaded_by"}`.
+
     Uploads are sniffed (the client content type is ignored). Raster images (jpeg, png, gif, webp, heic) are
     converted to webp (metadata/EXIF removed, orientation applied, longest side capped) with a thumbnail;
     SVG is sanitised with an allow-list; pdf, csv, txt, xml (served as text), dst, exp, pes, jef and the 3D models stl, obj, 3mf and
@@ -122,6 +126,43 @@ paths:
                   url: {type: string, format: uri}
                   variant: {type: string, enum: [original, thumb]}
                   expires_at: {type: string, format: date-time}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/files/me/uploads:
+    get:
+      operationId: listMyUploads
+      summary: List the files sent by the caller, ascending by ID
+      description: |
+        Signed-in users only (no permission), never an API key. The owner is only given by its type. `name` is absent when the file may be
+        about someone else (borrowing sheets, invoices, quotes, orders, profile of another member).
+      security:
+        - session: []
+      parameters:
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/cursor'
+      responses:
+        '200':
+          description: A page
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, owner_type, content_type, size, created_at]
+                      properties:
+                        id: {type: string}
+                        owner_type: {type: string, examples: [inventory.item]}
+                        name: {type: string}
+                        content_type: {type: string}
+                        size: {type: integer}
+                        purpose: {type: string}
+                        created_at: {type: string, format: date-time}
+                  next_cursor: {type: string}
+        '403': {$ref: '#/components/responses/Problem'}
         default: {$ref: '#/components/responses/Problem'}
 components:
   securitySchemes:

@@ -85,10 +85,7 @@ export interface MemberFilters {
 
 /** Failed provisioning step. */
 export type ProvisioningError =
-  | 'workspace_failed'
-  | 'keycloak_failed'
-  | 'keycloak_link_failed'
-  | 'store_failed';
+  'workspace_failed' | 'keycloak_failed' | 'keycloak_link_failed' | 'store_failed';
 
 export interface Provisioning {
   id: string;

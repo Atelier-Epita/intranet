@@ -9,8 +9,8 @@ description: Clients, devis, factures, paiements, achats, notes de frais, budget
 Les trésoriers gèrent tout. Les membres d'un projet voient les documents de leur projet selon leur rôle. Chacun voit ses
 propres demandes d'achat et notes de frais.
 
-Seules deux actions demandent un [second facteur](./roles/index.md#second-facteur) : gérer les **connexions bancaires** et
-modifier les **paramètres**.
+Quatre actions demandent un [second facteur](./roles/index.md#second-facteur) : gérer les **connexions bancaires**, modifier
+les **paramètres**, changer le **modèle des devis** et **clôturer un exercice**.
 
 ## Clients et fournisseurs
 
@@ -61,7 +61,8 @@ Un modèle personnalisé avant l'arrivée des options reste valable, mais n'impr
 ajouter sont dans la [documentation technique](../dev/services/finance.md#quote-templates).
 
 Les nouveaux devis utilisent la dernière version. Un devis envoyé garde la sienne. **Revenir à cette version** remet une
-ancienne version en service.
+ancienne version en service. Publier et revenir à une version demandent un
+[second facteur](./roles/index.md#second-facteur) : le modèle peut afficher d'autres coordonnées bancaires.
 
 Les prix sont HT. Les totaux et la TVA sont calculés par l'intranet. Une ligne à 0 % de TVA demande un motif d'exonération.
 
@@ -131,7 +132,7 @@ chaque opération importée. Rien n'est comptabilisé sans confirmation.
 
 1. **Demande d'achat** : titre, justification, fournisseur, budget ou projet, lignes. Une ligne peut désigner un consommable
    de l'inventaire.
-2. **Décision** : **Approuver** ou **Refuser** (`finance.purchase.approve`).
+2. **Décision** : **Approuver** ou **Refuser** (`finance.purchase.approve`), jamais sa propre demande.
 3. **Marquer comme commandé**, puis **Enregistrer une réception**, partielle ou complète : le stock augmente d'autant.
 4. **Enregistrer la facture fournisseur**, puis **Enregistrer le paiement**.
 
@@ -148,6 +149,8 @@ Une demande se modifie jusqu'à l'approbation et s'annule jusqu'à la réception
 - **Budgets** (`finance.budget.manage`) : enveloppe par site, éventuellement par projet. La consommation HT est calculée en
   temps réel.
 - **Comptabilité** (`finance.export.run`) : journal des écritures et **Exporter le FEC**, par site et par exercice.
+- **Clôturer l'exercice** (`finance.journal.close`, second facteur) : possible une fois l'exercice terminé, et définitif. Plus
+  aucune écriture n'y est acceptée : datez les corrections de l'exercice en cours.
 
 ## Banque
 

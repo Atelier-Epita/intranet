@@ -55,7 +55,7 @@ func (s *Store) EnsureIndexes(ctx context.Context) error {
 			idx("status", "delivered_at"), idx("status", "started_at"), idx("consumables.status"),
 			newest("site_id"), newest("device_id"), newest("type"),
 		},
-		s.Prints: {mongox.Unique("device_id", "moonraker_job_id"), newest("device_id"), idx("stock.status")},
+		s.Prints: {mongox.Unique("device_id", "moonraker_job_id"), newest("device_id"), newest("user_id"), idx("stock.status")},
 	}.Ensure(ctx)
 }
 

@@ -35,6 +35,7 @@ export const FINANCE_PERMISSIONS: readonly Permission[] = [
   P.accountRead,
   P.accountManage,
   P.exportRun,
+  P.journalClose,
   P.templateManage,
 ];
 

@@ -15,7 +15,7 @@ export interface SectionHeaderProps {
 export function SectionHeader({ title, titleId, addLabel, onAdd, children }: SectionHeaderProps) {
   return (
     <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-      <h3 id={titleId} className="font-semibold text-md text-primary">
+      <h3 id={titleId} className="text-md text-primary font-semibold">
         {title}
       </h3>
       {children}

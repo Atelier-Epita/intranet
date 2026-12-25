@@ -62,7 +62,7 @@ export function LinkCallbackPage({ search }: { search: LinkCallbackSearch }) {
   }, [search, navigate, client, message, t]);
 
   return (
-    <p role="status" className="mx-auto w-full max-w-7xl px-4 py-12 text-tertiary">
+    <p role="status" className="text-tertiary mx-auto w-full max-w-7xl px-4 py-12">
       {t('discord.link.completing')}
     </p>
   );

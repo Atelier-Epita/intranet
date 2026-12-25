@@ -48,19 +48,19 @@ export function AdminHome() {
         description={t('admin.lead')}
       />
       <nav aria-label={t('admin.navLabel')}>
-        <ul className="grid @4xl:grid-cols-3 @md:grid-cols-2 gap-4">
+        <ul className="grid gap-4 @md:grid-cols-2 @4xl:grid-cols-3">
           {visibleSections(can).map((s) => (
             <li key={s.key}>
               <Link
                 to={s.to}
-                className="flex h-full items-start gap-4 rounded-xl bg-primary p-5 shadow-xs outline-focus-ring ring-1 ring-secondary transition hover:bg-primary_hover hover:ring-primary focus-visible:outline-2 focus-visible:outline-offset-2"
+                className="bg-primary outline-focus-ring ring-secondary hover:bg-primary_hover hover:ring-primary flex h-full items-start gap-4 rounded-xl p-5 shadow-xs ring-1 transition focus-visible:outline-2 focus-visible:outline-offset-2"
               >
                 <FeaturedIcon icon={ICONS[s.key]} color="brand" theme="light" size="md" />
                 <span className="min-w-0">
-                  <span className="block font-semibold text-md text-primary">
+                  <span className="text-md text-primary block font-semibold">
                     {t(`admin.sections.${s.key}`)}
                   </span>
-                  <span className="mt-1 block text-sm text-tertiary">
+                  <span className="text-tertiary mt-1 block text-sm">
                     {t(`admin.descriptions.${s.key}`)}
                   </span>
                 </span>
@@ -88,7 +88,7 @@ export function AdminHeader({
       title={t(`admin.sections.${section}`)}
       description={t(`admin.descriptions.${section}`)}
       eyebrow={
-        <Link to="/app/admin" className="font-semibold text-brand-secondary hover:underline">
+        <Link to="/app/admin" className="text-brand-secondary font-semibold hover:underline">
           {t('app.modules.admin')}
         </Link>
       }

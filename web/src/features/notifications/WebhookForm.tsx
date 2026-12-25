@@ -69,7 +69,7 @@ export function WebhookFormModal({ scope, onCreated, onClose }: WebhookFormModal
       size={scope === 'organization' ? 'lg' : 'md'}
       submitLabel={t('notifications.webhooks.submit')}
     >
-      <div className="grid @md:grid-cols-2 gap-4">
+      <div className="grid gap-4 @md:grid-cols-2">
         <SelectField
           label={t('notifications.webhooks.kind')}
           value={kind}
@@ -118,11 +118,11 @@ export function WebhookFormModal({ scope, onCreated, onClose }: WebhookFormModal
             value={types}
             onChange={setTypes}
           />
-          <p className="text-sm text-tertiary">{t('notifications.webhooks.typesHint')}</p>
+          <p className="text-tertiary text-sm">{t('notifications.webhooks.typesHint')}</p>
         </div>
       )}
       {kind === 'webhook' && (
-        <p className="text-sm text-tertiary">{t('notifications.webhooks.signature')}</p>
+        <p className="text-tertiary text-sm">{t('notifications.webhooks.signature')}</p>
       )}
     </FormModal>
   );

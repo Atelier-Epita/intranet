@@ -90,7 +90,7 @@ export function VariantsSection({
       error={errors.variants}
     >
       <div className="flex flex-wrap items-center gap-4">
-        <span className="font-medium text-secondary text-sm">{t('sales.variants.axes')}</span>
+        <span className="text-secondary text-sm font-medium">{t('sales.variants.axes')}</span>
         {candidates.map((a) => (
           <CheckboxField
             key={a.key}
@@ -109,7 +109,7 @@ export function VariantsSection({
           />
         ))}
         {v.variants.length > 0 && (
-          <span className="text-sm text-tertiary">{t('sales.variants.axesLocked')}</span>
+          <span className="text-tertiary text-sm">{t('sales.variants.axesLocked')}</span>
         )}
       </div>
       {axes.map((a) => (
@@ -134,7 +134,7 @@ export function VariantsSection({
       ))}
       {combos.size > 0 && (
         <>
-          <p className="text-sm text-tertiary">{t('sales.variants.gridHint')}</p>
+          <p className="text-tertiary text-sm">{t('sales.variants.gridHint')}</p>
           {v.variants.length === 0 && (
             <AddButton
               label={t('sales.variants.createAll', { count: combos.size })}

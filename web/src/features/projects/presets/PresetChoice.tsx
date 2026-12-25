@@ -27,13 +27,13 @@ export function PresetChoice({ presets, value, onChange }: PresetChoiceProps) {
           value={p.id}
           className={({ isSelected, isFocusVisible }) =>
             cx(
-              'relative flex cursor-pointer flex-col gap-1 rounded-xl p-4 text-sm ring-1 ring-primary ring-inset hover:bg-secondary',
-              isSelected && 'bg-brand-primary ring-2 ring-brand',
-              isFocusVisible && 'outline-2 outline-focus-ring outline-offset-2',
+              'ring-primary hover:bg-secondary relative flex cursor-pointer flex-col gap-1 rounded-xl p-4 text-sm ring-1 ring-inset',
+              isSelected && 'bg-brand-primary ring-brand ring-2',
+              isFocusVisible && 'outline-focus-ring outline-2 outline-offset-2',
             )
           }
         >
-          <span className="flex flex-wrap items-center gap-2 font-semibold text-primary">
+          <span className="text-primary flex flex-wrap items-center gap-2 font-semibold">
             {p.name}
             {p.is_default && <StatusBadge dot={false}>{t('projects.presets.usual')}</StatusBadge>}
           </span>

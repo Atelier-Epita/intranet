@@ -25,6 +25,7 @@ They are global, except on orders and on the dashboard, which can be granted per
 | Product files | `sales.asset.read`, `create`, `update`, `delete`, with `sales.product.read` |
 | Promotions | `sales.promotion.read`, `create`, `update`, `delete` |
 | Read orders, revisions, stock, production plan | `sales.order.read` |
+| List the orders one created (`/v1/sales/me/orders`) | Signed-in user, never an API key; nothing about the customer |
 | Create; edit; delete a draft | `sales.order.create`, `update`, `delete` |
 | Confirm, cancel | `sales.order.confirm`, `sales.order.cancel` |
 | Other statuses, receipt, quote, invoice, project, stock sync, link or unlink a purchase | `sales.order.update` |

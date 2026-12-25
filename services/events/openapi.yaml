@@ -308,6 +308,47 @@ paths:
         '404': {$ref: '#/components/responses/Problem'}
         '409': {$ref: '#/components/responses/Problem'}
         default: {$ref: '#/components/responses/Problem'}
+  /v1/events/me/invitations:
+    get:
+      tags: [events]
+      operationId: listMyInvitations
+      summary: List the events naming the caller among their invited users, ascending by ID
+      description: |
+        Signed-in users only (no permission), never an API key. Invitations through a role are not listed. The description, the author and
+        the other guests are left out: read the event for them.
+      security:
+        - session: []
+      parameters:
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/cursor'
+      responses:
+        '200':
+          description: A page
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, title, starts_at, ends_at, all_day, timezone, recurring, site_id, location, visibility]
+                      properties:
+                        id: {type: string}
+                        title: {type: string}
+                        starts_at: {type: string, format: date-time}
+                        ends_at: {type: string, format: date-time}
+                        all_day: {type: boolean}
+                        timezone: {type: string}
+                        recurring: {type: boolean}
+                        site_id: {type: string}
+                        location: {type: string}
+                        visibility: {type: string}
+                  next_cursor: {type: string}
+        '403': {$ref: '#/components/responses/Problem'}
+        default: {$ref: '#/components/responses/Problem'}
 components:
   securitySchemes:
     session: {type: apiKey, in: cookie, name: atl_session}
@@ -348,7 +389,7 @@ components:
       type: object
       required: [rrule]
       properties:
-        rrule: {type: string, description: 'RFC 5545 RRULE value without DTSTART, e.g. FREQ=WEEKLY;BYDAY=TU'}
+        rrule: {type: string, description: 'RFC 5545 RRULE value without DTSTART, e.g. FREQ=WEEKLY;BYDAY=TU. At most one occurrence a day (no list in BYHOUR, BYMINUTE or BYSECOND), COUNT up to 10000 and 512 characters'}
         exdates: {type: array, maxItems: 500, items: {type: string, format: date-time}, description: Excluded occurrence starts}
     Invitees:
       type: object

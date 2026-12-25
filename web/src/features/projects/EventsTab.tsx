@@ -30,7 +30,7 @@ export function EventsTab({ project }: { project: Project }) {
     { enabled: allowed },
   );
   const title = t('projects.events.title', { days: WINDOW_DAYS });
-  if (!allowed) return <p className="text-sm text-tertiary">{t('problem.forbidden')}</p>;
+  if (!allowed) return <p className="text-tertiary text-sm">{t('problem.forbidden')}</p>;
   return (
     <section aria-labelledby="project-events-title">
       <SectionHeader title={title} titleId="project-events-title">

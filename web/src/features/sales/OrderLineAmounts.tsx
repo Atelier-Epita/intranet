@@ -78,7 +78,7 @@ export function OrderLineAmounts(props: OrderLineAmountsProps) {
   );
   if (!isOption) {
     return (
-      <div className="grid @3xl:grid-cols-6 @lg:grid-cols-3 grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 gap-3 @lg:grid-cols-3 @3xl:grid-cols-6">
         {quantity}
         {others}
       </div>
@@ -107,7 +107,7 @@ export function OrderLineAmounts(props: OrderLineAmountsProps) {
           error={errors[`${at}description`]}
           onChange={(description) => patch({ description })}
         />
-        <div className="grid @lg:grid-cols-3 grid-cols-2 gap-3">{others}</div>
+        <div className="grid grid-cols-2 gap-3 @lg:grid-cols-3">{others}</div>
       </Fold>
     </>
   );

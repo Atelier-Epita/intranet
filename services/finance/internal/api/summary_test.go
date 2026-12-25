@@ -3,14 +3,17 @@ package api
 import (
 	"net/http"
 	"testing"
+
+	"github.com/Atelier-Epita/intranet/pkg/authzclient"
 )
 
 func TestSummaryAPI(t *testing.T) {
 	x := newHarness(t)
+	x.authz.Grant(member, "finance.customer.read", authzclient.Scope{All: true})
 	cust := x.customer()
 	inv := x.do(http.MethodPost, "/v1/finance/invoices", member, map[string]any{"site_id": "paris", "project_id": project,
 		"customer_id": cust, "lines": lines()}, http.StatusCreated)
-	x.do(http.MethodPost, "/v1/finance/invoices/"+inv["id"].(string)+"/issue", treasurer, nil, http.StatusOK)
+	x.do(http.MethodPost, "/v1/finance/invoices/"+inv["id"].(string)+"/issue", treasurer, x.reviewed("/v1/finance/invoices/"+inv["id"].(string)), http.StatusOK)
 	x.do(http.MethodPost, "/v1/finance/purchases", member, map[string]any{"site_id": "paris", "project_id": project, "title": "Planches",
 		"lines": []map[string]any{{"description": "Planche", "quantity": 1000, "unit_price_cents": 1200, "vat_rate_bp": 2000}}}, http.StatusCreated)
 	x.do(http.MethodPost, "/v1/finance/budgets", treasurer, map[string]any{"site_id": "paris", "project_id": project,

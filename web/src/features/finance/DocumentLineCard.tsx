@@ -47,8 +47,8 @@ export function DocumentLineCard({ row, editing }: { row: LineRow; editing: RowE
     <fieldset
       className={
         isOption
-          ? 'flex min-w-0 flex-col gap-3 border-secondary border-l-2 pl-3 outline-hidden'
-          : 'flex min-w-0 flex-col gap-3 rounded-xl bg-primary p-3 outline-hidden ring-1 ring-secondary'
+          ? 'border-secondary flex min-w-0 flex-col gap-3 border-l-2 pl-3 outline-hidden'
+          : 'bg-primary ring-secondary flex min-w-0 flex-col gap-3 rounded-xl p-3 ring-1 outline-hidden'
       }
       aria-label={t('sales.orders.lineN', { n })}
       data-line={row.key}
@@ -87,7 +87,7 @@ export function DocumentLineCard({ row, editing }: { row: LineRow; editing: RowE
         </div>
       </div>
       {row.productId && !isOption && (
-        <p className="-mt-1 text-tertiary text-xs">{t('finance.lines.linked')}</p>
+        <p className="text-tertiary -mt-1 text-xs">{t('finance.lines.linked')}</p>
       )}
       <LineFields row={row} n={n} at={at} errors={errors} onChange={patch} />
       <PersonalizationInputs

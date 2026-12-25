@@ -80,8 +80,8 @@
   },
   "person": {
     "new": "Enregistrer une nouvelle personne",
-    "consentNotice": "Information à donner à l'emprunteur : la photo de sa pièce d'identité est chiffrée, consultée uniquement par les responsables habilités (chaque accès est journalisé) et supprimée un jour après le retour complet. Ses nom, prénom et date de naissance sont archivés 5 ans.",
-    "consent": "La personne a été informée et accepte ce traitement.",
+    "consentNotice": "Information à donner à l'emprunteur : la photo de sa pièce d'identité est chiffrée, consultée uniquement par les responsables habilités (chaque accès est journalisé) et supprimée un jour après le retour complet. Ses nom, prénom et date de naissance, ainsi que la fiche signée, sont archivés 5 ans.",
+    "consent": "La personne a été informée de ce traitement.",
     "documentType": "Pièce présentée",
     "documents": {
       "fr_id_card": "Carte nationale d'identité (modèle 2021+)",
@@ -162,6 +162,7 @@
     "sent": "Fiche prête à être signée.",
     "waitingTitle": "Signature de l'emprunteur",
     "scan": "{{name}} scanne ce QR code avec son téléphone pour lire et signer la fiche, sans compte.",
+    "borrowerOnly": "{{name}} signe depuis son propre compte, en ouvrant cette fiche dans ses emprunts. Au comptoir, le staff qui gère les emprunts peut faire signer ici.",
     "frameTitle": "Signature de la fiche d'emprunt",
     "waiting": "En attente de la signature… La fiche se met à jour toute seule.",
     "edit": "Modifier la fiche",

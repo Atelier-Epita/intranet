@@ -1,4 +1,7 @@
 import datetime as dt
+import time
+
+import pytest
 
 from vision import epita
 from vision.ocr import Line
@@ -57,3 +60,37 @@ def test_rejects_stopwords_and_bad_dates():
     assert res.first_name is None
     assert res.last_name is None
     assert res.birth_date is None
+
+
+@pytest.mark.parametrize(
+    ("line", "first", "last"),
+    [
+        ("Jean Luc DE LA TOUR", "Jean Luc", "DE LA TOUR"),
+        ("DE LA TOUR Jean-Luc Marie", "Jean-Luc Marie", "DE LA TOUR"),
+        ("O'NEIL McKenzie", "McKenzie", "O'NEIL"),
+        ("A- B- CD", "A- B-", "CD"),  # A word fitting both parts goes to the first one.
+        ("Jean MARTIN 2025", None, None),
+        ("Jean", None, None),
+        ("jean MARTIN", None, None),
+    ],
+)
+def test_name_lines(line, first, last):
+    res = epita.extract(_lines(line), today=TODAY)
+    assert (res.first_name, res.last_name) == (first, last)
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "A" * 5000 + " " + "a" * 5000 + "!",
+        "Ab" * 5000 + "!",
+        "Ab " * 5000 + "!",
+        "AB " * 5000 + "!",
+        "A- " * 5000 + "!",
+        "NOM" + " " * 5000 + ":",
+    ],
+)
+def test_long_lines_are_matched_in_linear_time(line):
+    start = time.perf_counter()
+    epita.extract(_lines("EPITA", line), today=TODAY)
+    assert time.perf_counter() - start < 1

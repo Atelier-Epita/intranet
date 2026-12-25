@@ -25,11 +25,13 @@ OpenAPI: [devices](/dev/api/devices).
 | Create; delete | `devices.device.create`; `devices.device.delete` |
 | Edit, rotate the key, Moonraker settings, synchronise, cancel or retry a job | `devices.device.update` |
 | Send a job, log one, attribute a print, retry its stock | `devices.job.submit` on the site or the project |
-| Attribute a print to someone else | Also `devices.device.update` |
+| Attribute a print to someone else, change or clear the attribution of someone else | Also `devices.device.update` |
 | Add design files | `devices.file.manage` |
+| Prints attributed to oneself (`/v1/devices/me/prints`) | Signed-in user, never an API key |
 | Agent API | Key of the device |
 
-Stock is written with the rights of the caller, who also needs `inventory.stock.adjust`.
+Stock is written with the rights of the caller, who also needs `inventory.stock.adjust`; without it the job is logged
+and its stock line is `failed`. Consumables must be of the site of the machine.
 
 ## Device keys
 
@@ -64,7 +66,8 @@ the state and history every `DEVICES_MOONRAKER_INTERVAL`.
 - `last_error` is `unreachable`, `unauthorized`, `invalid_answer` or `not_found`.
 
 Moonraker has no users: a member attributes a print to themselves or a project, and can take the filament out of the
-stock. Each stock line is `pending`, `done` or `failed`, and is written only once, even when retried.
+stock. Each stock line is `pending`, `done` or `failed`, and is written only once, even when retried. A line is `pending`
+only once the right of its author is checked, because the maintenance job retries it as the service.
 
 ## Files and logs
 

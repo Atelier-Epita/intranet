@@ -47,7 +47,8 @@ type Suggestion struct {
 }
 
 // Transaction is a bank transaction imported from bank-sync. Category is the effective category:
-// the most probable one until a treasurer reviews it (CategoryReviewed).
+// the most probable one until a treasurer reviews it (CategoryReviewed). Counterparty and Remittance are
+// sealed at rest, CounterpartyKey is a keyed hash.
 type Transaction struct {
 	ID                  string                `bson:"_id" json:"id"`
 	AccountID           string                `bson:"account_id" json:"account_id"`
@@ -74,7 +75,7 @@ func (s *Service) Ingest(ctx context.Context, t Transaction) error {
 	if _, found, err := mongox.Get[Transaction](ctx, s.Store.Transactions, mongox.ByID(t.ID)); err != nil || found {
 		return err
 	}
-	t.CounterpartyKey = category.Normalize(t.Counterparty)
+	t.CounterpartyKey = counterpartyKey(s.Store, t.Counterparty)
 	sg, err := s.Suggest(ctx, t)
 	if err != nil {
 		return err
@@ -89,6 +90,9 @@ func (s *Service) Ingest(ctx context.Context, t Transaction) error {
 	if len(t.CategorySuggestions) > 0 {
 		t.Category = t.CategorySuggestions[0].ID
 	}
+	if t, err = s.sealTexts(ctx, t); err != nil {
+		return err
+	}
 	_, err = s.Store.Transactions.InsertOne(ctx, t)
 	if mongox.IsDuplicate(err) {
 		return nil
@@ -98,18 +102,33 @@ func (s *Service) Ingest(ctx context.Context, t Transaction) error {
 
 var errTxNotFound = problem.NotFound("transaction_not_found", "bank transaction not found")
 
-// reconcile marks a transaction as reconciled by a payment (within the payment transaction).
-func reconcile(ctx context.Context, st *store.Store, id, paymentID, site string) error {
-	res, err := st.Transactions.UpdateOne(ctx, bson.D{{Key: "_id", Value: id}, {Key: "site_id", Value: site},
-		{Key: "status", Value: openTx}},
-		bson.D{{Key: "$set", Value: bson.D{{Key: "status", Value: TxReconciled}, {Key: "payment_id", Value: paymentID}}}})
-	if err != nil {
+var errTxNotOpen = problem.Conflict("transaction_not_open", "the bank transaction is unknown, on another site or already handled")
+
+// reconcile marks the transaction of p as reconciled by it (within the payment transaction). The payment must be
+// what the bank moved: same direction, amount and date, in euros as the whole ledger.
+func reconcile(ctx context.Context, st *store.Store, p Payment) error {
+	open := bson.D{{Key: "_id", Value: p.BankTransactionID}, {Key: "site_id", Value: p.SiteID}, {Key: "status", Value: openTx}}
+	t, found, err := mongox.Get[Transaction](ctx, st.Transactions, open)
+	moved := p.AmountCents
+	if !p.Incoming {
+		moved = -moved
+	}
+	switch {
+	case err != nil:
 		return err
+	case !found:
+		return errTxNotOpen
+	case t.Currency != "EUR":
+		return problem.Conflict("currency_not_supported", "only transactions in euros can be reconciled")
+	case t.AmountCents != moved || t.BookingDate != p.Date:
+		return problem.Conflict("transaction_mismatch", "the payment differs from the amount, direction or date of the bank transaction")
 	}
-	if res.MatchedCount == 0 {
-		return problem.Conflict("transaction_not_open", "the bank transaction is unknown, on another site or already handled")
+	res, err := st.Transactions.UpdateOne(ctx, open,
+		bson.D{{Key: "$set", Value: bson.D{{Key: "status", Value: TxReconciled}, {Key: "payment_id", Value: p.ID}}}})
+	if err == nil && res.MatchedCount == 0 {
+		err = errTxNotOpen
 	}
-	return nil
+	return err
 }
 
 // LoadTransaction returns a bank transaction.
@@ -117,6 +136,9 @@ func (s *Service) LoadTransaction(ctx context.Context, id string) (Transaction, 
 	t, found, err := mongox.Get[Transaction](ctx, s.Store.Transactions, mongox.ByID(id))
 	if err == nil && !found {
 		err = errTxNotFound
+	}
+	if err == nil {
+		t, err = s.openTexts(ctx, t)
 	}
 	return t, store.Problem(err, settled)
 }
@@ -185,5 +207,9 @@ func (s *Service) ListTransactions(ctx context.Context, f TxFilter, after string
 			bson.D{{Key: "status", Value: openTx}},
 		}})
 	}
-	return store.PageBy[Transaction](ctx, s.Store.Transactions, d, f.Order, after, limit)
+	txs, err := store.PageBy[Transaction](ctx, s.Store.Transactions, d, f.Order, after, limit)
+	if err != nil {
+		return nil, err
+	}
+	return txs, s.openAll(ctx, txs)
 }

@@ -80,8 +80,8 @@
   },
   "person": {
     "new": "Register a new person",
-    "consentNotice": "Information for the borrower: the ID document photo is encrypted, only viewed by authorised staff (every access is logged) and deleted one day after the complete return. Names and birth date are archived for 5 years.",
-    "consent": "The person has been informed and accepts this processing.",
+    "consentNotice": "Information for the borrower: the ID document photo is encrypted, only viewed by authorised staff (every access is logged) and deleted one day after the complete return. Names, birth date and the signed sheet are archived for 5 years.",
+    "consent": "The person has been informed of this processing.",
     "documentType": "Document shown",
     "documents": {
       "fr_id_card": "French ID card (2021+ model)",
@@ -162,6 +162,7 @@
     "sent": "Sheet ready to be signed.",
     "waitingTitle": "Borrower signature",
     "scan": "{{name}} scans this QR code with their phone to read and sign the sheet, no account needed.",
+    "borrowerOnly": "{{name}} signs from their own account: they open this sheet in their borrowings. At the counter, the staff managing borrowings can have it signed here.",
     "frameTitle": "Borrowing sheet signature",
     "waiting": "Waiting for the signature… The sheet updates by itself.",
     "edit": "Edit the sheet",

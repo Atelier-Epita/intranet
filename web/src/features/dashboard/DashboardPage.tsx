@@ -43,7 +43,7 @@ export function DashboardPage() {
       />
       <DocumentsReminder />
       <QuickActions />
-      <div className="atelier-widgets grid @6xl:grid-cols-3 @lg:grid-cols-2 @min-[104rem]:grid-cols-4 items-start @md:gap-6 gap-4">
+      <div className="atelier-widgets grid items-start gap-4 @md:gap-6 @lg:grid-cols-2 @6xl:grid-cols-3 @min-[104rem]:grid-cols-4">
         {borrowing && <BorrowingsWidget />}
         <ApprovalsWidget />
         {can(Permissions.eventsRead) && <EventsWidget />}

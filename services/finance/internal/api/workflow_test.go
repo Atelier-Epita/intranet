@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Atelier-Epita/intranet/pkg/authzclient"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/payment"
 )
 
@@ -14,7 +15,7 @@ func TestPaymentAPI(t *testing.T) {
 	cust := x.customer()
 	inv := x.do(http.MethodPost, "/v1/finance/invoices", treasurer, map[string]any{"site_id": "paris", "customer_id": cust, "lines": lines()}, http.StatusCreated)
 	id := inv["id"].(string)
-	x.do(http.MethodPost, "/v1/finance/invoices/"+id+"/issue", treasurer, nil, http.StatusOK) // 108.00 TTC
+	x.do(http.MethodPost, "/v1/finance/invoices/"+id+"/issue", treasurer, x.reviewed("/v1/finance/invoices/"+id), http.StatusOK) // 108.00 TTC
 	pay := map[string]any{"site_id": "paris", "date": "2026-10-08", "method": "cheque", "incoming": true, "amount_cents": 8000,
 		"allocations": []map[string]any{{"kind": "invoice", "id": id, "amount_cents": 8000}}}
 	x.do(http.MethodPost, "/v1/finance/payments", member, pay, http.StatusForbidden)
@@ -57,11 +58,12 @@ func TestPaymentAPI(t *testing.T) {
 
 func TestProjectPayments(t *testing.T) {
 	x := newHarness(t)
+	x.authz.Grant(member, "finance.customer.read", authzclient.Scope{All: true})
 	cust := x.customer()
 	inv := x.do(http.MethodPost, "/v1/finance/invoices", member, map[string]any{"site_id": "paris", "project_id": project,
 		"customer_id": cust, "lines": lines()}, http.StatusCreated)
 	id := inv["id"].(string)
-	x.do(http.MethodPost, "/v1/finance/invoices/"+id+"/issue", treasurer, nil, http.StatusOK)
+	x.do(http.MethodPost, "/v1/finance/invoices/"+id+"/issue", treasurer, x.reviewed("/v1/finance/invoices/"+id), http.StatusOK)
 	pay := map[string]any{"site_id": "paris", "date": "2026-10-08", "method": "transfer", "incoming": true, "amount_cents": 1000,
 		"allocations": []map[string]any{{"kind": "invoice", "id": id, "amount_cents": 1000}}}
 	p := x.do(http.MethodPost, "/v1/finance/payments", treasurer, pay, http.StatusCreated)
@@ -91,8 +93,8 @@ func TestPurchaseAPI(t *testing.T) {
 	base := "/v1/finance/purchases/" + id
 	x.do(http.MethodGet, base, stranger, nil, http.StatusNotFound)
 	x.do(http.MethodPatch, base, member, body, http.StatusOK)
-	x.do(http.MethodPost, base+"/approve", member, nil, http.StatusForbidden)
-	x.do(http.MethodPost, base+"/approve", treasurer, map[string]any{"comment": "ok"}, http.StatusOK)
+	x.do(http.MethodPost, base+"/approve", member, x.reviewed(base), http.StatusForbidden)
+	x.do(http.MethodPost, base+"/approve", treasurer, x.reviewed(base), http.StatusOK)
 	x.do(http.MethodPost, base+"/order", member, nil, http.StatusOK)
 	x.do(http.MethodPost, base+"/receive", member, map[string]any{"lines": "x"}, http.StatusBadRequest)
 	r := x.do(http.MethodPost, base+"/receive", member, map[string]any{"lines": []map[string]any{{"line_id": "1", "quantity_milli": 1500}}}, http.StatusOK)
@@ -116,7 +118,7 @@ func TestPurchaseAPI(t *testing.T) {
 	// Files delegate: supplier documents.
 	owner := "atl:finance:paris:purchase/" + id
 	x.do(http.MethodPost, "/internal/v1/attachments/authorize", member, map[string]any{"owner": owner, "action": "read"}, http.StatusNoContent)
-	x.do(http.MethodPost, "/internal/v1/attachments/authorize", member, map[string]any{"owner": owner, "action": "write"}, http.StatusNoContent)
+	x.do(http.MethodPost, "/internal/v1/attachments/authorize", member, map[string]any{"owner": owner, "action": "write"}, http.StatusForbidden) // booked
 	x.do(http.MethodPost, "/internal/v1/attachments/authorize", stranger, map[string]any{"owner": owner, "action": "write"}, http.StatusForbidden)
 	x.do(http.MethodPost, "/internal/v1/attachments/authorize", stranger, map[string]any{"owner": owner, "action": "read"}, http.StatusNotFound)
 	x.do(http.MethodPost, "/internal/v1/attachments/authorize", member, map[string]any{"owner": "atl:finance:lyon:purchase/" + id, "action": "read"}, http.StatusNotFound)
@@ -135,8 +137,8 @@ func TestExpenseAPI(t *testing.T) {
 	x.do(http.MethodPatch, base, treasurer, body, http.StatusForbidden)
 	x.do(http.MethodPatch, base, member, body, http.StatusOK)
 	x.do(http.MethodPost, base+"/submit", member, nil, http.StatusOK)
-	x.do(http.MethodPost, base+"/approve", member, nil, http.StatusForbidden)
-	x.do(http.MethodPost, base+"/approve", treasurer, map[string]any{"comment": "ok"}, http.StatusOK)
+	x.do(http.MethodPost, base+"/approve", member, x.reviewed(base), http.StatusForbidden)
+	x.do(http.MethodPost, base+"/approve", treasurer, x.reviewed(base), http.StatusOK)
 	x.do(http.MethodPost, "/internal/v1/attachments/authorize", member, owner, http.StatusForbidden)
 	var page listPage[map[string]any]
 	x.Expect(x.Call(http.MethodGet, "/v1/finance/expenses", member, nil), http.StatusOK, &page)
@@ -149,7 +151,7 @@ func TestExpenseAPI(t *testing.T) {
 	}
 	d := x.do(http.MethodPost, "/v1/finance/expenses", member, body, http.StatusCreated)
 	x.do(http.MethodPost, "/v1/finance/expenses/"+d["id"].(string)+"/submit", member, nil, http.StatusOK)
-	x.do(http.MethodPost, "/v1/finance/expenses/"+d["id"].(string)+"/refuse", treasurer, nil, http.StatusOK)
+	x.do(http.MethodPost, "/v1/finance/expenses/"+d["id"].(string)+"/refuse", treasurer, x.reviewed("/v1/finance/expenses/"+d["id"].(string)), http.StatusOK)
 	x.do(http.MethodDelete, "/v1/finance/expenses/"+d["id"].(string), member, nil, http.StatusNoContent)
 	x.do(http.MethodPost, "/v1/finance/expenses", stranger, body, http.StatusForbidden)
 }
@@ -176,7 +178,7 @@ func TestBudgetsAndAccounting(t *testing.T) {
 
 	cust := x.customer()
 	inv := x.do(http.MethodPost, "/v1/finance/invoices", treasurer, map[string]any{"site_id": "paris", "customer_id": cust, "lines": lines()}, http.StatusCreated)
-	x.do(http.MethodPost, "/v1/finance/invoices/"+inv["id"].(string)+"/issue", treasurer, nil, http.StatusOK)
+	x.do(http.MethodPost, "/v1/finance/invoices/"+inv["id"].(string)+"/issue", treasurer, x.reviewed("/v1/finance/invoices/"+inv["id"].(string)), http.StatusOK)
 	x.Expect(x.Call(http.MethodGet, "/v1/finance/journal?site=paris&year=2026&journal=VE", treasurer, nil), http.StatusOK, &page)
 	if len(page.Items) != 1 {
 		t.Fatalf("journal %v", page.Items)

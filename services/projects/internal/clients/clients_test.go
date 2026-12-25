@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
 
 	"github.com/Atelier-Epita/intranet/pkg/principal"
@@ -74,8 +75,41 @@ func TestAuthz(t *testing.T) {
 	}
 }
 
+func TestRevokeProjectKeys(t *testing.T) {
+	var calls []string
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls = append(calls, r.Method+" "+r.RequestURI)
+		switch {
+		case r.Method == http.MethodDelete && r.URL.Path == "/v1/authz/projects/P1/api-keys/K1":
+			w.WriteHeader(http.StatusNotFound) // revoked meanwhile
+		case r.Method == http.MethodDelete:
+			w.WriteHeader(http.StatusNoContent)
+		case r.URL.Query().Get("cursor") == "":
+			_, _ = io.WriteString(w, `{"items":[{"id":"K1"},{"id":"K2","revoked_at":"2026-01-01T00:00:00Z"}],"next_cursor":"n 1"}`)
+		default:
+			_, _ = io.WriteString(w, `{"items":[{"id":"K3"}]}`)
+		}
+	}))
+	t.Cleanup(s.Close)
+	signer, err := principal.NewSigner(base64.StdEncoding.EncodeToString(make([]byte, ed25519.SeedSize)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := NewAuthz(s.URL, signer).RevokeProjectKeys(testkit.As("u"), "paris", "P1"); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{
+		"GET /v1/authz/projects/P1/api-keys?site=paris&limit=200",
+		"DELETE /v1/authz/projects/P1/api-keys/K1?site=paris",
+		"GET /v1/authz/projects/P1/api-keys?site=paris&limit=200&cursor=n+1",
+		"DELETE /v1/authz/projects/P1/api-keys/K3?site=paris",
+	}; !slices.Equal(calls, want) {
+		t.Fatalf("calls %q", calls)
+	}
+}
+
 func TestInventory(t *testing.T) {
-	reply, _ := json.Marshal(Costs{ProjectID: "P", Currency: "EUR", Total: 1.5, Lines: []CostLine{{ItemID: "I", Cost: 1.5}}})
+	reply, _ := json.Marshal(Costs{ProjectID: "P", Currency: "EUR", Total: 1.5, Lines: []CostLine{{ItemID: "I", Cost: new(1.5)}}})
 	url, calls := server(t, string(reply))
 	c, err := NewInventory(url).ProjectCosts(testkit.As("u"), "P 1")
 	if err != nil || c.Total != 1.5 || len(c.Lines) != 1 {

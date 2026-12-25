@@ -44,7 +44,7 @@ export function PurchaseTimeline({ purchase }: { purchase: Purchase }) {
   const steps = purchaseTimeline(purchase);
   const current = steps.findIndex((s) => s.status === purchase.status);
   return (
-    <ol className="flex flex-col gap-0 border-secondary border-l-2 pl-4" data-ui>
+    <ol className="border-secondary flex flex-col gap-0 border-l-2 pl-4" data-ui>
       {steps.map((s, i) => {
         const done = i <= current;
         return (
@@ -56,13 +56,13 @@ export function PurchaseTimeline({ purchase }: { purchase: Purchase }) {
             <span
               aria-hidden="true"
               className={cx(
-                'absolute top-3 -left-[1.3rem] size-2.5 rounded-full ring-2 ring-bg-primary',
+                'ring-bg-primary absolute top-3 -left-[1.3rem] size-2.5 rounded-full ring-2',
                 done ? 'bg-brand-solid' : 'bg-quaternary',
               )}
             />
             <span
               className={cx(
-                s.status === purchase.status ? 'font-semibold text-primary' : 'text-secondary',
+                s.status === purchase.status ? 'text-primary font-semibold' : 'text-secondary',
               )}
             >
               {t(`finance.statuses.purchase.${s.status}`)}

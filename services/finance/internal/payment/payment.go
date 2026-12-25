@@ -12,6 +12,7 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/arn"
 	"github.com/Atelier-Epita/intranet/pkg/authzclient"
 	"github.com/Atelier-Epita/intranet/pkg/clock"
+	"github.com/Atelier-Epita/intranet/pkg/cryptox"
 	"github.com/Atelier-Epita/intranet/pkg/docstore"
 	"github.com/Atelier-Epita/intranet/pkg/ids"
 	"github.com/Atelier-Epita/intranet/pkg/pagination"
@@ -121,6 +122,9 @@ type Service struct {
 	Settlers   map[string]Settler
 	Categories *category.Service
 	Clock      clock.Func
+	// Keys seals the texts of the bank transactions, KEK opens those of the bank-sync events.
+	Keys *cryptox.Keyring
+	KEK  *cryptox.AESKEK
 }
 
 // settled names the documents of a payment in conflicts.
@@ -150,7 +154,7 @@ func (s *Service) Record(ctx context.Context, in Input) (Payment, error) {
 		var eff docstore.Effects
 		var parts []ledger.Settlement
 		if p.BankTransactionID != "" {
-			if err := reconcile(ctx, s.Store, p.BankTransactionID, p.ID, p.SiteID); err != nil {
+			if err := reconcile(ctx, s.Store, p); err != nil {
 				return eff, err
 			}
 		}

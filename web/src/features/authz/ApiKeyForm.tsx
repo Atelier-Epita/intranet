@@ -60,7 +60,7 @@ export function ApiKeyFormModal(props: ApiKeyFormModalProps) {
       size="lg"
       submitLabel={t('apiKeys.createSubmit')}
     >
-      <div className="grid @md:grid-cols-2 gap-4">
+      <div className="grid gap-4 @md:grid-cols-2">
         <TextInput
           label={t('apiKeys.name')}
           value={name}

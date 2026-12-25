@@ -107,7 +107,7 @@ export function DesignationField({ n, value, error, onChange, onPick }: Designat
               id={listId}
               role="listbox"
               aria-label={t('finance.lines.suggestions')}
-              className="absolute inset-x-0 top-full z-20 mt-1 max-h-72 overflow-y-auto rounded-lg bg-primary p-1 shadow-lg ring-1 ring-secondary_alt"
+              className="bg-primary ring-secondary_alt absolute inset-x-0 top-full z-20 mt-1 max-h-72 overflow-y-auto rounded-lg p-1 shadow-lg ring-1"
             >
               {articles.map(({ id, product: p, variant }, i) => (
                 // biome-ignore lint/a11y/useKeyWithClickEvents: the text field handles the keys.
@@ -118,7 +118,7 @@ export function DesignationField({ n, value, error, onChange, onPick }: Designat
                   tabIndex={-1}
                   aria-selected={i === active}
                   className={cx(
-                    'flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-md px-2.5 py-2 text-sm hover:bg-primary_hover',
+                    'hover:bg-primary_hover flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-md px-2.5 py-2 text-sm',
                     i === active && 'bg-primary_hover',
                   )}
                   // Keeps the focus in the text field.
@@ -126,12 +126,12 @@ export function DesignationField({ n, value, error, onChange, onPick }: Designat
                   onClick={() => pick({ id, product: p, variant })}
                 >
                   <span className="min-w-0">
-                    <span className="block truncate font-medium text-primary">
+                    <span className="text-primary block truncate font-medium">
                       {articleName(p, variant)}
                     </span>
-                    <span className="block truncate text-tertiary text-xs">{variant || p.sku}</span>
+                    <span className="text-tertiary block truncate text-xs">{variant || p.sku}</span>
                   </span>
-                  <span className="shrink-0 text-secondary tabular-nums">
+                  <span className="text-secondary shrink-0 tabular-nums">
                     {formatMoney(catalogPrice(p, variant), i18n.language)}
                   </span>
                 </div>

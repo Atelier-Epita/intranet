@@ -66,7 +66,7 @@ export function ScanView({
         <button
           type="button"
           onClick={onResume}
-          className="absolute inset-0 cursor-pointer rounded-xl outline-focus-ring focus-visible:outline-3 focus-visible:outline-offset-[-3px]"
+          className="outline-focus-ring absolute inset-0 cursor-pointer rounded-xl focus-visible:outline-3 focus-visible:outline-offset-[-3px]"
         >
           <span ref={holder} aria-hidden="true" className="absolute inset-0" />
           {image && outline && (
@@ -90,7 +90,7 @@ export function ScanView({
               />
             </svg>
           )}
-          <span className="absolute inset-x-0 bottom-3 mx-auto flex w-fit items-center gap-2 rounded-full bg-black/75 px-3 py-1.5 font-semibold text-sm text-white">
+          <span className="absolute inset-x-0 bottom-3 mx-auto flex w-fit items-center gap-2 rounded-full bg-black/75 px-3 py-1.5 text-sm font-semibold text-white">
             <RefreshCw01 className="size-4" aria-hidden="true" />
             {t('ui.scan.again')}
           </span>

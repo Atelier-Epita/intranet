@@ -22,7 +22,7 @@ export function Lifecycle({ events }: { events: readonly LifecycleEvent[] }) {
       {events.map((e) => (
         <li key={`${e.code}-${e.at}`} className="flex flex-wrap gap-x-3">
           <span className="text-tertiary">{formatDateTime(e.at, i18n.language)}</span>
-          <span className="font-medium text-primary">
+          <span className="text-primary font-medium">
             {t(`finance.eInvoicing.events.${e.code}` as 'finance.eInvoicing.events.205', {
               defaultValue: e.code,
             })}

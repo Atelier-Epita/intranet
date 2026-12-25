@@ -26,8 +26,8 @@ export function ApiKeyCreateModal(props: Pick<ApiKeyFormModalProps, 'onCreated' 
     >
       {(errors) => (
         <fieldset className="flex flex-col gap-2">
-          <legend className="font-medium text-secondary text-sm">{t('apiKeys.scopes')}</legend>
-          <p className="text-sm text-tertiary">{t('apiKeys.scopesHint')}</p>
+          <legend className="text-secondary text-sm font-medium">{t('apiKeys.scopes')}</legend>
+          <p className="text-tertiary text-sm">{t('apiKeys.scopesHint')}</p>
           <QueryState query={catalogue}>
             {(perms) => (
               <GrantsEditor

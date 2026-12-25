@@ -43,7 +43,7 @@ func newHarness(t *testing.T) *harness {
 		"finance.invoice.read", "finance.invoice.create", "finance.invoice.update", "finance.invoice.delete",
 		"finance.invoice.issue", "finance.invoice.import", "finance.payment.read", "finance.payment.record", "finance.payment.import", "finance.payment.confirm",
 		"finance.purchase.read", "finance.purchase.request", "finance.purchase.approve",
-		"finance.expense.submit", "finance.expense.approve", "finance.budget.manage", "finance.export.run"} {
+		"finance.expense.submit", "finance.expense.approve", "finance.budget.manage", "finance.export.run", "finance.journal.close"} {
 		x.authz.Grant(treasurer, p, paris)
 	}
 	for _, p := range []string{"finance.quote.read", "finance.invoice.read", "finance.invoice.create", "finance.payment.read",
@@ -51,13 +51,20 @@ func newHarness(t *testing.T) *harness {
 		x.authz.Grant(member, p, authzclient.Scope{Projects: []string{project}})
 	}
 	x.authz.Grant(member, "finance.expense.submit", paris)
-	x.API = testkit.NewAPI(t, func(r gin.IRouter) {
+	x.serve(x.authz)
+	return x
+}
+
+// serve mounts the routes checked with authz.
+func (x *harness) serve(authz Authorizer) {
+	x.t.Helper()
+	env := x.env
+	x.API = testkit.NewAPI(x.t, func(r gin.IRouter) {
 		(&Handler{Store: env.Store, Settings: env.Settings, Customers: env.Customers, Suppliers: env.Suppliers, Quotes: env.Quotes, Templates: env.Templates,
 			Invoices: env.Invoices, Payments: env.Payments, Purchases: env.Purchases, Expenses: env.Expenses, Budgets: env.Budgets,
-			Categories: env.Categories, EInvoicing: env.EInvoicing, Authz: x.authz}).Register(r)
+			Categories: env.Categories, EInvoicing: env.EInvoicing, Authz: authz}).Register(r)
 		x.routes = r.(*gin.Engine).Routes()
 	})
-	return x
 }
 
 // do calls and checks the status, returning the decoded JSON object.
@@ -71,6 +78,12 @@ func (x *harness) do(method, path, user string, body any, status int) map[string
 	var out map[string]any
 	x.Expect(w, status, &out)
 	return out
+}
+
+// reviewed returns the body deciding on the current version of the document at path.
+func (x *harness) reviewed(path string) map[string]any {
+	x.t.Helper()
+	return map[string]any{"version": x.do(http.MethodGet, path, treasurer, nil, http.StatusOK)["version"], "comment": "ok"}
 }
 
 type listPage[T any] = pagination.Page[T]

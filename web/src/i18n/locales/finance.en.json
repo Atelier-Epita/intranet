@@ -503,6 +503,10 @@
     "fecDownload": "Download the {{year}} FEC",
     "entry": "Entry",
     "fecDone": "FEC export downloaded.",
+    "close": "Close fiscal year {{year}}",
+    "closedOn": "Fiscal year closed on {{date}}",
+    "closed": "Fiscal year closed.",
+    "closeWarning": "Closing is final: no entry can be recorded in this fiscal year for this site any more. Corrections are entries of the current fiscal year.",
     "fecExport": "Export the FEC",
     "lines": "Lines (debit / credit)"
   },

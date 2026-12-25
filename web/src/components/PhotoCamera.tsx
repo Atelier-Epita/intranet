@@ -75,25 +75,25 @@ export function PhotoCamera({
             aria-label={t('camera.preview')}
           />
           <header className="absolute inset-x-0 top-0 flex items-center justify-between gap-4 bg-linear-to-b from-black/70 to-transparent pt-[max(0.75rem,env(safe-area-inset-top))] pr-[max(0.75rem,env(safe-area-inset-right))] pb-6 pl-[max(1rem,env(safe-area-inset-left))]">
-            <AriaHeading slot="title" className="font-semibold text-lg text-white">
+            <AriaHeading slot="title" className="text-lg font-semibold text-white">
               {title ?? t('camera.open')}
             </AriaHeading>
             <AriaButton
               onPress={onClose}
               aria-label={t('camera.close')}
-              className="flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-full bg-black/60 pressed:bg-black text-white outline-white focus-visible:outline-3"
+              className="pressed:bg-black flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-full bg-black/60 text-white outline-white focus-visible:outline-3"
             >
               <XClose className="size-6" aria-hidden="true" />
             </AriaButton>
           </header>
           {state === 'starting' && (
-            <p role="status" className="absolute inset-0 m-auto h-fit px-6 text-center text-md">
+            <p role="status" className="text-md absolute inset-0 m-auto h-fit px-6 text-center">
               {t('camera.starting')}
             </p>
           )}
           {failed ? (
             <div className="absolute inset-0 m-auto flex h-fit max-w-sm flex-col gap-3 px-6">
-              <p role="alert" className="pb-3 text-center text-md">
+              <p role="alert" className="text-md pb-3 text-center">
                 {t(`camera.${state}`)}
               </p>
               <Button size="lg" className="w-full" onPress={() => setAttempt(attempt + 1)}>
@@ -120,7 +120,7 @@ export function PhotoCamera({
               isDisabled={state !== 'live'}
               onPress={shoot}
               aria-label={t('camera.shoot')}
-              className="absolute inset-x-0 bottom-[max(1.5rem,env(safe-area-inset-bottom))] mx-auto size-20 pressed:scale-90 cursor-pointer rounded-full border-4 border-white bg-white bg-clip-content p-1 shadow-[0_0_0_2px_rgb(0_0_0/0.5)] outline-white transition-transform focus-visible:outline-3 focus-visible:outline-offset-4 disabled:cursor-default disabled:opacity-40 [@media(orientation:landscape)_and_(max-height:500px)]:inset-x-auto [@media(orientation:landscape)_and_(max-height:500px)]:inset-y-0 [@media(orientation:landscape)_and_(max-height:500px)]:right-[max(1.5rem,env(safe-area-inset-right))] [@media(orientation:landscape)_and_(max-height:500px)]:my-auto"
+              className="pressed:scale-90 absolute inset-x-0 bottom-[max(1.5rem,env(safe-area-inset-bottom))] mx-auto size-20 cursor-pointer rounded-full border-4 border-white bg-white bg-clip-content p-1 shadow-[0_0_0_2px_rgb(0_0_0/0.5)] outline-white transition-transform focus-visible:outline-3 focus-visible:outline-offset-4 disabled:cursor-default disabled:opacity-40 [@media(orientation:landscape)_and_(max-height:500px)]:inset-x-auto [@media(orientation:landscape)_and_(max-height:500px)]:inset-y-0 [@media(orientation:landscape)_and_(max-height:500px)]:right-[max(1.5rem,env(safe-area-inset-right))] [@media(orientation:landscape)_and_(max-height:500px)]:my-auto"
             />
           )}
         </Dialog>

@@ -136,7 +136,7 @@ export function ProjectFormModal({ projectId, onClose, onSaved }: ProjectFormMod
     body = (
       <>
         {preset && presets.length > 1 && (
-          <p className="flex flex-wrap items-center gap-x-3 text-sm text-tertiary">
+          <p className="text-tertiary flex flex-wrap items-center gap-x-3 text-sm">
             {t('projects.presets.current', { name: preset.name })}
             <Button color="link-color" size="sm" onPress={() => setChosen(false)}>
               {t('projects.presets.change')}

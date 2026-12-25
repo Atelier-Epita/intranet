@@ -76,7 +76,7 @@ export function DocumentLines(props: DocumentLinesProps) {
 
   return (
     <fieldset className="m-0 flex min-w-0 flex-col gap-3 border-0 p-0" data-ui>
-      <legend className="mb-2 font-semibold text-md text-primary">
+      <legend className="text-md text-primary mb-2 font-semibold">
         {t('finance.lines.title')}
       </legend>
       {errors.lines && (

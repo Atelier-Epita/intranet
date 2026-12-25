@@ -107,11 +107,12 @@ func (s *Service) ListCosts(ctx context.Context, p project.Project, after string
 
 // InventoryLine is one consumable consumed by a project.
 type InventoryLine struct {
-	ItemID    string  `json:"item_id"`
-	Name      string  `json:"name,omitempty"`
-	Unit      string  `json:"unit"`
-	Quantity  float64 `json:"quantity"`
-	CostCents int64   `json:"cost_cents"`
+	ItemID   string  `json:"item_id"`
+	Name     string  `json:"name,omitempty"`
+	Unit     string  `json:"unit"`
+	Quantity float64 `json:"quantity"`
+	// CostCents is absent when the caller may not see the unit cost.
+	CostCents *int64 `json:"cost_cents,omitempty"`
 }
 
 // Summary is the aggregated cost of a project.
@@ -167,8 +168,11 @@ func (s *Service) Costs(ctx context.Context, p project.Project) (Summary, error)
 	case err == nil:
 		out.Inventory.Available, out.Inventory.TotalCents = true, Cents(inv.Total)
 		for _, l := range inv.Lines {
-			out.Inventory.Lines = append(out.Inventory.Lines, InventoryLine{
-				ItemID: l.ItemID, Name: l.Name, Unit: l.Unit, Quantity: l.Quantity, CostCents: Cents(l.Cost)})
+			line := InventoryLine{ItemID: l.ItemID, Name: l.Name, Unit: l.Unit, Quantity: l.Quantity}
+			if l.Cost != nil {
+				line.CostCents = new(Cents(*l.Cost))
+			}
+			out.Inventory.Lines = append(out.Inventory.Lines, line)
 		}
 	case errors.Is(err, context.Canceled):
 		return out, err

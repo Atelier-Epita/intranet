@@ -27,7 +27,7 @@ export function KindLabel({ kind }: { kind: string }) {
 export function StockState({ line }: { line: StockLine }) {
   const { t } = useTranslation();
   return (
-    <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-tertiary">
+    <span className="text-tertiary inline-flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
       <span>{t('devices.stock.line', { quantity: line.quantity, unit: line.unit ?? '' })}</span>
       <DeviceStatusBadge kind="stock" status={line.status} />
       {line.error && (

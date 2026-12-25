@@ -29,14 +29,6 @@ func (g *DisgoGateway) Run(ctx context.Context, h Handler) error {
 	fatal := make(chan error, 1)
 	opts := []gateway.ConfigOpt{
 		gateway.WithIntents(gateway.IntentGuilds, gateway.IntentGuildMembers),
-		gateway.WithCloseHandler(func(_ gateway.Gateway, err error, reconnect bool) {
-			if !reconnect {
-				select {
-				case fatal <- fmt.Errorf("discordapi: gateway closed: %w", err):
-				default:
-				}
-			}
-		}),
 	}
 	if g.URL != "" {
 		opts = append(opts, gateway.WithURL(g.URL))
@@ -47,6 +39,11 @@ func (g *DisgoGateway) Run(ctx context.Context, h Handler) error {
 	opts = append(opts, g.Options...)
 	gw := gateway.New(g.Token, func(_ gateway.Gateway, _ gateway.EventType, _ int, ev gateway.EventData) {
 		Dispatch(ctx, h, ev)
+	}, func(_ gateway.Gateway, err error) { // only called when disgo gives up reconnecting
+		select {
+		case fatal <- fmt.Errorf("discordapi: gateway closed: %w", err):
+		default:
+		}
 	}, opts...)
 	if err := gw.Open(ctx); err != nil {
 		return fmt.Errorf("discordapi: gateway open: %w", err)

@@ -56,7 +56,7 @@ export function TransmissionSection({ invoice }: { invoice: Invoice }) {
       <div className="flex flex-wrap items-center gap-3">
         <StatusBadge tone={TONES[state]}>{t(`finance.eInvoicing.states.${state}`)}</StatusBadge>
         {regime && (
-          <span className="text-sm text-tertiary">{t(`finance.eInvoicing.regimes.${regime}`)}</span>
+          <span className="text-tertiary text-sm">{t(`finance.eInvoicing.regimes.${regime}`)}</span>
         )}
       </div>
       {state === 'rejected' && (

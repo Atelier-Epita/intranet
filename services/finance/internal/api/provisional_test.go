@@ -13,7 +13,7 @@ func TestInvoiceShowsProvisionalPayment(t *testing.T) {
 	inv := x.do(http.MethodPost, "/v1/finance/invoices", treasurer,
 		map[string]any{"site_id": "paris", "customer_id": x.customer(), "lines": lines()}, http.StatusCreated)
 	id := inv["id"].(string)
-	issued := x.do(http.MethodPost, "/v1/finance/invoices/"+id+"/issue", treasurer, nil, http.StatusOK)
+	issued := x.do(http.MethodPost, "/v1/finance/invoices/"+id+"/issue", treasurer, x.reviewed("/v1/finance/invoices/"+id), http.StatusOK)
 	gross := int64(issued["totals"].(map[string]any)["gross_cents"].(float64))
 	read := func() (map[string]any, map[string]any) {
 		one := x.do(http.MethodGet, "/v1/finance/invoices/"+id, treasurer, nil, http.StatusOK)

@@ -34,7 +34,7 @@ export function ItemRow({ item, host, isLoose, past, selectable, canChange }: It
   const waiting = item.status === 'waiting' ? item.waiting_note : undefined;
   return (
     <div
-      className={cx('flex min-w-0 flex-1 items-start @lg:gap-3 gap-2 py-1.5', past && 'opacity-60')}
+      className={cx('flex min-w-0 flex-1 items-start gap-2 py-1.5 @lg:gap-3', past && 'opacity-60')}
     >
       {selectable && isLive(item) && (
         <Checkbox
@@ -48,10 +48,10 @@ export function ItemRow({ item, host, isLoose, past, selectable, canChange }: It
       )}
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-0.5">
         <div className="min-w-0 flex-1 basis-40">
-          <p className={cx('break-words font-medium text-primary text-sm', past && 'line-through')}>
+          <p className={cx('text-primary text-sm font-medium break-words', past && 'line-through')}>
             {title}
           </p>
-          <p className="flex flex-wrap items-center gap-x-2 text-tertiary text-xs">
+          <p className="text-tertiary flex flex-wrap items-center gap-x-2 text-xs">
             <code>{item.code}</code>
             {isLoose && item.kind === 'option' && <span>{t('projects.production.option')}</span>}
             {host && (
@@ -80,12 +80,12 @@ export function ItemRow({ item, host, isLoose, past, selectable, canChange }: It
               {t('projects.production.surplus.label')}
             </StatusBadge>
           )}
-          {texts && <p className="line-clamp-2 break-words text-secondary text-sm">« {texts} »</p>}
+          {texts && <p className="text-secondary line-clamp-2 text-sm break-words">« {texts} »</p>}
           {waiting && (
-            <p className="line-clamp-2 break-words text-sm text-warning-primary">{waiting}</p>
+            <p className="text-warning-primary line-clamp-2 text-sm break-words">{waiting}</p>
           )}
           {item.failure_reason && (
-            <p className="line-clamp-2 break-words text-error-primary text-sm">
+            <p className="text-error-primary line-clamp-2 text-sm break-words">
               {item.failure_reason}
             </p>
           )}

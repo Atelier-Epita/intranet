@@ -34,11 +34,11 @@ export function EventPage({ event }: { event: PublicEventDetail }) {
           </StatusBadge>
         )}
       </div>
-      <dl className="mt-6 grid max-w-3xl gap-4 border-paper-line border-y py-5 sm:grid-cols-2">
+      <dl className="border-paper-line mt-6 grid max-w-3xl gap-4 border-y py-5 sm:grid-cols-2">
         <div className="flex min-w-0 gap-3">
-          <Calendar className="mt-0.5 size-5 shrink-0 text-ink-muted" aria-hidden="true" />
+          <Calendar className="text-ink-muted mt-0.5 size-5 shrink-0" aria-hidden="true" />
           <div className="min-w-0">
-            <dt className="font-bold text-ink text-sm">
+            <dt className="text-ink text-sm font-bold">
               {event.recurring ? t('events.nextOccurrence') : t('events.when')}
             </dt>
             <dd className="text-ink-muted first-letter:uppercase">
@@ -50,16 +50,16 @@ export function EventPage({ event }: { event: PublicEventDetail }) {
         </div>
         {place && (
           <div className="flex min-w-0 gap-3">
-            <MarkerPin01 className="mt-0.5 size-5 shrink-0 text-ink-muted" aria-hidden="true" />
+            <MarkerPin01 className="text-ink-muted mt-0.5 size-5 shrink-0" aria-hidden="true" />
             <div className="min-w-0">
-              <dt className="font-bold text-ink text-sm">{t('events.where')}</dt>
-              <dd className="break-words text-ink-muted">{place}</dd>
+              <dt className="text-ink text-sm font-bold">{t('events.where')}</dt>
+              <dd className="text-ink-muted break-words">{place}</dd>
             </div>
           </div>
         )}
       </dl>
       {event.description && (
-        <p className="mt-6 max-w-3xl whitespace-pre-wrap break-words text-ink text-md">
+        <p className="text-ink text-md mt-6 max-w-3xl break-words whitespace-pre-wrap">
           {event.description}
         </p>
       )}

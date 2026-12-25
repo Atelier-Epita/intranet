@@ -3,6 +3,7 @@ import { listPublicEvents } from '../../api/public';
 import { addDays, dayRange, isIsoDay, isoDay, startOfDayIso } from '../../lib/dates';
 import { pageHead } from '../../lib/head';
 import { loaderSignal } from '../../lib/loaderSignal';
+import { NO_STORE } from '../../lib/pageCache';
 import { EventsPage } from '../../pages/EventsPage';
 
 const EVENTS_PERIOD_DAYS = 7;
@@ -47,6 +48,7 @@ export const Route = createFileRoute('/_public/events')({
       return { today, now, from, days, events: [], nextCursor: undefined, error: true };
     }
   },
+  headers: ({ loaderData }) => (loaderData?.error ? NO_STORE : undefined),
   component: Events,
 });
 

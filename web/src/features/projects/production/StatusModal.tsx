@@ -70,7 +70,7 @@ export function StatusModal({ project, lines, target, item, onClose }: Props) {
           <Radio
             key={s}
             value={s}
-            className="relative flex min-h-12 cursor-pointer items-center justify-center rounded-lg selected:bg-brand-primary px-2 text-center font-semibold selected:text-primary text-secondary text-sm ring-1 ring-primary selected:ring-2 selected:ring-brand ring-inset focus-visible:outline-2 focus-visible:outline-focus-ring focus-visible:outline-offset-2"
+            className="selected:bg-brand-primary selected:text-primary text-secondary ring-primary selected:ring-2 selected:ring-brand focus-visible:outline-focus-ring relative flex min-h-12 cursor-pointer items-center justify-center rounded-lg px-2 text-center text-sm font-semibold ring-1 ring-inset focus-visible:outline-2 focus-visible:outline-offset-2"
           >
             {t(`projects.production.statuses.${s}`)}
           </Radio>
@@ -106,7 +106,7 @@ export function StatusModal({ project, lines, target, item, onClose }: Props) {
         />
       )}
       {(line || items.length > 1) && status === 'todo' && (
-        <p className="text-sm text-warning-primary">
+        <p className="text-warning-primary text-sm">
           {t('projects.production.status.todoWarning')}
         </p>
       )}

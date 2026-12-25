@@ -46,7 +46,7 @@ export function BankCallbackPage({ params }: { params: BankCallbackParams }) {
     });
   }, [params, navigate, queryClient]);
   return (
-    <p role="status" aria-live="polite" className="py-12 text-center text-md text-tertiary" data-ui>
+    <p role="status" aria-live="polite" className="text-md text-tertiary py-12 text-center" data-ui>
       {t('finance.bank.completing')}
     </p>
   );

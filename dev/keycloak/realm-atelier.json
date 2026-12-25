@@ -23,6 +23,10 @@
   "roles": {
     "realm": [
       {
+        "name": "intranet-superadmin",
+        "description": "Super-administrateur"
+      },
+      {
         "name": "intranet-admin",
         "description": "Bureau"
       },
@@ -834,14 +838,14 @@
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": false,
       "redirectUris": [
-        "*"
+        "http://${PUBLIC_HOST}:8080/v1/auth/callback"
       ],
       "webOrigins": [
         "+"
       ],
       "attributes": {
         "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "*"
+        "post.logout.redirect.uris": "http://${PUBLIC_HOST}:3000/*"
       }
     },
     {
@@ -863,7 +867,7 @@
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": false,
       "redirectUris": [
-        "*"
+        "http://${PUBLIC_HOST}:3005/api/auth/callback/oidc"
       ],
       "webOrigins": [
         "+"
@@ -886,6 +890,7 @@
         }
       ],
       "realmRoles": [
+        "intranet-superadmin",
         "intranet-admin",
         "default-roles-atelier"
       ]

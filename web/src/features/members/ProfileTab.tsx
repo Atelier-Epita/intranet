@@ -37,7 +37,7 @@ export function ProfileTab({ member }: { member: Member }) {
         <>
           {canPrivate && (
             <section aria-labelledby="member-private-title" className="flex flex-col gap-2">
-              <h3 id="member-private-title" className="font-semibold text-md text-primary">
+              <h3 id="member-private-title" className="text-md text-primary font-semibold">
                 {t('members.private.title')}
               </h3>
               <Spoiler label={t('members.private.title')}>
@@ -140,7 +140,7 @@ function StatusForm({ member }: { member: Member }) {
   });
   return (
     <section aria-labelledby="member-status-title" className="flex flex-col gap-3">
-      <h3 id="member-status-title" className="font-semibold text-md text-primary">
+      <h3 id="member-status-title" className="text-md text-primary font-semibold">
         {t('members.changeStatus')}
       </h3>
       <div className="flex flex-wrap items-end gap-3">

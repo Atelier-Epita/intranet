@@ -12,8 +12,9 @@ Créés à l'installation pour toute l'association, puis modifiables. Ils ne peu
 
 | Rôle | Rôle Keycloak | Contenu |
 |---|---|---|
-| **Bureau** | `intranet-admin` | tout, sauf `finance.account.manage` et `finance.export.run` |
-| **Trésorier** | `intranet-treasurer` | tout `finance.*` et `sales.*`, production, réservation de stock, lecture des membres et des projets |
+| **Super-administrateur** | `intranet-superadmin` | tout (`*`), y compris les permissions à venir ; seul à pouvoir gérer tous les rôles |
+| **Bureau** | `intranet-admin` | tout, sauf `finance.account.manage`, `finance.export.run` et `finance.journal.close` |
+| **Trésorier** | `intranet-treasurer` | tout `finance.*` et `sales.*`, production, réservation de stock, lecture de l'inventaire avec ses coûts, des membres et des projets |
 | **Coordinateur** | — | événements (gestion complète), projets (lecture, modification, `read_all`), annonces ; lecture des membres, de l'inventaire, des emprunts, des ventes et de la production |
 | **Lab Manager** | — | tout `inventory.*` et `devices.*` ; `borrowing.*` sauf `borrowing.identity.read` ; validation des formations ; lecture des membres et du catalogue ; production (tâches, étiquettes, échecs) |
 | **Membre** | — | créer événements, projets et fiches d'emprunt ; lire membres, inventaire et machines ; signaler et traiter un incident ; demander un achat ; soumettre une note de frais ; envoyer une tâche à une machine |
@@ -26,7 +27,7 @@ Chaque projet reçoit deux rôles : **Responsable** (toutes les permissions de p
 ([détail](../projets.md#membres-et-rôles)).
 
 Une mise à jour de l'intranet ne change pas le contenu des rôles existants : une nouvelle permission, comme
-`projects.preset.manage`, est à leur ajouter à la main.
+`projects.preset.manage`, est à leur ajouter à la main par un super-administrateur, qui la reçoit automatiquement.
 
 ## Catalogue des permissions
 
@@ -54,7 +55,7 @@ Une mise à jour de l'intranet ne change pas le contenu des rôles existants : u
 
 | Permission | Type |
 |---|---|
-| `inventory.item.read`, `.create`, `.update`, `.delete` | P |
+| `inventory.item.read`, `.read_cost`, `.create`, `.update`, `.delete` | P |
 | `inventory.item.read_all` | É |
 | `inventory.location.read`, `.create`, `.update`, `.delete` | |
 | `inventory.stock.adjust`, `.reserve` | P |
@@ -95,8 +96,8 @@ Une mise à jour de l'intranet ne change pas le contenu des rôles existants : u
 | `finance.purchase.approve` | |
 | `finance.received_invoice.read`, `.process` | |
 | `finance.expense.submit`, `.approve` | |
-| `finance.budget.manage`, `finance.account.read`, `finance.export.run`, `finance.template.manage` | |
-| `finance.account.manage` | S |
+| `finance.budget.manage`, `finance.account.read`, `finance.export.run` | |
+| `finance.account.manage`, `finance.journal.close`, `finance.template.manage` | S |
 | `sales.product.*`, `sales.asset.*`, `sales.promotion.*` (`read`, `create`, `update`, `delete`) | |
 | `sales.order.read`, `.create`, `.update`, `.delete`, `.confirm`, `.cancel` | |
 | `sales.dashboard.read` | |

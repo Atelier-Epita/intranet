@@ -22,7 +22,7 @@ export function PrintFields({
   const set = (patch: Partial<PrintOptions>) => onChange({ ...value, ...patch });
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-sm text-tertiary">{t('finance.print.hint')}</p>
+      <p className="text-tertiary text-sm">{t('finance.print.hint')}</p>
       <SelectField
         label={t('finance.print.options')}
         value={value.options}
@@ -140,7 +140,7 @@ export function useFrozenPrint(doc: PrintedDoc): DetailItem {
     value: (
       <>
         {parts.filter(Boolean).join(' · ')}
-        <span className="block text-tertiary text-xs">{t('finance.print.frozen')}</span>
+        <span className="text-tertiary block text-xs">{t('finance.print.frozen')}</span>
       </>
     ),
   };

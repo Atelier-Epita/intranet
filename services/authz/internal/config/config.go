@@ -15,9 +15,12 @@ const devPepper = "dev-only-api-key-pepper"
 // Config is the authz service configuration.
 type Config struct {
 	config.Backend
-	PermifyAddr    string
-	PermifyTenant  string
-	PermifyAPIKey  string
+	PermifyAddr   string
+	PermifyTenant string
+	PermifyAPIKey string
+	PermifyTLS    config.TLS
+	// LoginRetention is how long the login history is kept.
+	LoginRetention time.Duration
 	APIKeyPepper   string
 	DefaultRole    string
 	StepUpACR      string
@@ -57,6 +60,8 @@ func Load() (Config, error) {
 		PermifyAddr:    l.String("PERMIFY_ADDR", "localhost:3478"),
 		PermifyTenant:  l.String("PERMIFY_TENANT", "t1"),
 		PermifyAPIKey:  l.String("PERMIFY_API_KEY", ""),
+		PermifyTLS:     config.LoadTLS(&l, "PERMIFY"),
+		LoginRetention: l.Duration("LOGIN_HISTORY_RETENTION", 365*24*time.Hour),
 		DefaultRole:    l.String("DEFAULT_ROLE_FOR_USERS", ""),
 		StepUpACR:      l.String("STEP_UP_ACR", "passkey"),
 		StepUpMaxAge:   l.Duration("STEP_UP_MAX_AGE", 15*time.Minute),
@@ -89,7 +94,7 @@ func Load() (Config, error) {
 	if c.Keycloak.Enabled() && (c.Keycloak.ClientID == "" || c.Keycloak.ClientSecret == "") {
 		errs = append(errs, errors.New("KEYCLOAK_CLIENT_ID and KEYCLOAK_CLIENT_SECRET are required with KEYCLOAK_URL"))
 	}
-	if c.ReconcileEvery <= 0 || c.StepUpMaxAge <= 0 || c.Keycloak.SyncEvery <= 0 {
+	if c.ReconcileEvery <= 0 || c.StepUpMaxAge <= 0 || c.Keycloak.SyncEvery <= 0 || c.LoginRetention <= 0 {
 		errs = append(errs, errors.New("intervals must be positive"))
 	}
 	return c, errors.Join(append([]error{l.Err()}, errs...)...)

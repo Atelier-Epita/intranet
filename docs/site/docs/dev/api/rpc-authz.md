@@ -21,7 +21,7 @@ of the caller, except `AuthenticateAPIKey`. There is no other authentication bet
 | `LookupResources` | Where does the caller hold a permission? | services with filtered lists | anyone |
 | `EffectivePermissions` | Every permission of the caller | gateway (`/v1/auth/me`) | anyone |
 | `SubjectRoles` | Roles of the caller | events, search | anyone |
-| `LookupSubjects` | Users holding a permission on a resource | notifications | a service |
+| `LookupSubjects` | Users holding a permission on a resource | notifications | `notifications` |
 | `UserRoles` | Global roles of up to 100 users | discord | `discord` |
 | `AuthenticateAPIKey` | Is this key valid, and whose is it? | gateway | – |
 | `StepUpChallenge` | Second factors of a user | gateway | `gateway` |
@@ -70,7 +70,10 @@ A denial is an answer, not an error. The errors are:
 - `LookupSubjects` ignores admin mode and step-up, and never lists API keys. When the default role grants the
   permission, `default_role` is true and the holders are not all listed.
 - `AuthenticateAPIKey` updates `last_used_at` at most once a minute. The gateway checks expiry and networks.
-- A service principal is allowed everything.
+- A service only holds the permissions of the calls it makes on its own behalf, on every resource. They are listed in
+  `services/authz/internal/authorizer/services.go`; a new call between services needs its permission there.
+- A `delegated` principal (the feed of an absent user) only gets the `SubjectRoles` of the user and the
+  `LookupResources` of `events.event.read_private` and `events.event.update`.
 
 ## Client
 

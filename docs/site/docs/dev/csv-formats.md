@@ -22,7 +22,7 @@ A file is checked completely first. If one line is wrong, nothing is written and
 error. Otherwise the lines are written one by one, and a failure on one line does not undo the others.
 
 The answer holds `dry_run`, `valid` (number of valid lines), `errors` and, after a real import, `lines` with the
-result of each line. An error holds `line` (the header is line 1), `column` and `message`:
+result of each line. At most 1 000 errors are listed; a last one then says that others were left out. An error holds `line` (the header is line 1), `column` and `message`:
 
 | Cause | `column` | `message` |
 |---|---|---|
@@ -34,8 +34,9 @@ result of each line. An error holds `line` (the header is line 1), `column` and 
 
 ## Writing a file
 
-UTF-8 with BOM, separator `,`, lists joined with `|`, numbers with a dot. A cell starting with `=`, `+`, `-`, `@`,
-tab or CR gets a leading `'` so that a spreadsheet never runs it. Exports follow the filters of the list and the
+UTF-8 with BOM, separator `,`, lists joined with `|`, numbers with a dot. A `'` is added before `=`, `+`, `-` or
+`@` at the start of a cell or after a `;`, `,`, tab or line break inside it, so that a spreadsheet never runs it,
+whatever separator it uses. Reading a file removes these `'`. Exports follow the filters of the list and the
 rights of the caller, and are audited.
 
 | Export | Permission | Notes |

@@ -39,7 +39,8 @@ start with it in production. Its user has the ID `00000000-0000-4000-8000-000000
 `GET /v1/auth/step-up` renews it without a second factor.
 
 To use the stack from another machine, copy `.env.example` to `.env`, set `PUBLIC_HOST` to the host name or
-IP of the machine and rebuild the web image.
+IP of the machine and `DEV_BIND=0.0.0.0`, then rebuild the web image. The stack uses public development secrets:
+only do this on a network you trust.
 
 :::caution Resetting local data
 Old local data is not migrated when a stored value changes. Wipe the volumes with `docker compose down -v`.
@@ -71,7 +72,7 @@ Development secrets are defaults in `docker-compose.yml`. Never reuse them.
 | Grafana (`admin` / `admin`) | 3001 | Prometheus | 9091 |
 | Mailpit | 8025 | | |
 
-The left column is published on every interface, the right one on `127.0.0.1` only. The ports of the services
+Every port is published on `127.0.0.1` only. `DEV_BIND` changes it for the left column. The ports of the services
 are in the [service list](./services/index.md).
 
 ## Make targets
@@ -101,20 +102,30 @@ Configuration comes from env vars only. These are common to the Go services; eac
 | `METRICS_ADDR` | see the [service list](./services/index.md) | Private `/metrics` listener |
 | `LOG_LEVEL` | `info` | slog level |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | empty | Enables trace export |
-| `PRINCIPAL_PUBLIC_KEY` | required | Base64 Ed25519 key that verifies principal tokens |
+| `PRINCIPAL_PUBLIC_KEY` | required | Base64 Ed25519 key of the gateway |
+| `PRINCIPAL_SERVICE_KEYS` | empty | Public keys of the services, `name=key,…`; required in production, see [Identity](./architecture/identity.md#principal-token) |
 | `KAFKA_BROKERS` | `localhost:19092` | Comma-separated brokers |
+| `KAFKA_TLS`, `KAFKA_CA_FILE` | `false`, empty | TLS of Kafka; required in production |
+| `KAFKA_SASL_USERNAME`, `KAFKA_SASL_PASSWORD` | empty | SCRAM-SHA-512 credentials; required in production |
+| `INTERNAL_CA_FILE` | empty | PEM authorities trusted by `https` calls between services, next to the system ones |
+| `ALLOW_INSECURE_INTERNAL` | `false` | Accepts clear or unauthenticated Kafka and Valkey in production; only when the cluster encrypts and restricts its traffic |
 | `AUTHZ_URL` | `http://localhost:8081` | authz RPC |
 | `MONGO_URI` | `mongodb://localhost:27017/?directConnection=true` | MongoDB |
 | `MONGO_DATABASE` | service name (`bank` for bank-sync) | Database of the service |
+
+`KAFKA`, `VALKEY`, `PERMIFY` and `IMMUDB` also accept `<name>_TLS_SERVER_NAME`, and `<name>_CLIENT_CERT_FILE` with
+`<name>_CLIENT_KEY_FILE`. MongoDB takes its TLS options in `MONGO_URI`.
 
 Some services also need these groups:
 
 | Variable | Default | Description |
 |---|---|---|
-| `PRINCIPAL_SIGNING_KEY` | required where used | Base64 Ed25519 seed: gateway, and services that act on their own |
+| `PRINCIPAL_SIGNING_KEY` | required where used | Base64 Ed25519 seed: gateway, and services that act on their own. One per service in production |
 | `CRYPTO_KEK_SOURCE` | `env` | `env` or `barbican` |
 | `CRYPTO_KEK` | required with `env` | Base64 32-byte key |
+| `CRYPTO_KEK_DECRYPT` | empty | With `env`: previous base64 keys, comma-separated, that only decrypt during a rotation |
 | `OS_AUTH_URL`, `OS_APPLICATION_CREDENTIAL_ID`, `OS_APPLICATION_CREDENTIAL_SECRET`, `CRYPTO_KEK_BARBICAN_SECRET_ID` | required with `barbican` | Barbican access; `OS_REGION_NAME` is optional |
+| `CRYPTO_KEK_BARBICAN_DECRYPT_SECRET_IDS` | empty | With `barbican`: secret IDs of the previous keys, comma-separated, that only decrypt during a rotation |
 | `S3_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` | required where used | S3 access |
 | `S3_REGION` | `garage` | S3 region |
 | `S3_PUBLIC_ENDPOINT` | `S3_ENDPOINT` | Host of the URLs given to browsers |

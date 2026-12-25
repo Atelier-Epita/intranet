@@ -18,7 +18,7 @@ export function useItemColumns(): Column<Item>[] {
       cell: (item) => (
         <div className="flex min-w-0 flex-col gap-1">
           <span className="break-words">{item.name}</span>
-          <span className="@min-[38rem]:hidden font-mono font-normal text-tertiary text-xs">
+          <span className="text-tertiary font-mono text-xs font-normal @min-[38rem]:hidden">
             {item.short_code}
           </span>
           <span className="flex flex-wrap gap-1 empty:hidden">
@@ -44,7 +44,7 @@ export function useItemColumns(): Column<Item>[] {
       sortable: true,
       header: t('inventory.fields.code'),
       hideBelow: 'md',
-      cell: (item) => <code className="whitespace-nowrap text-sm">{item.short_code}</code>,
+      cell: (item) => <code className="text-sm whitespace-nowrap">{item.short_code}</code>,
     },
     {
       id: 'kind',

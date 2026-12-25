@@ -109,9 +109,12 @@ func (s *Service) Create(ctx context.Context, in Input) (Connection, error) {
 	return c, err
 }
 
+// secretField names the credential of a connection in the keyring.
+const secretField = "secret"
+
 // activate seals the session secret and marks c active.
 func (s *Service) activate(ctx context.Context, c *Connection, sess provider.Session) error {
-	sealed, err := s.Keys.SealString(ctx, c.ID, sess.Secret)
+	sealed, err := s.Keys.SealField(ctx, c.ID, secretField, sess.Secret)
 	if err != nil {
 		return unavailable(err)
 	}

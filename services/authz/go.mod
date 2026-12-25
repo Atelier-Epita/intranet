@@ -1,12 +1,12 @@
 module github.com/Atelier-Epita/intranet/services/authz
 
-go 1.27.1
+go 1.27.5
 
 require (
-	buf.build/gen/go/permifyco/permify/protocolbuffers/go v1.36.11-20260417170026-08b37474f24f.1
+	buf.build/gen/go/permifyco/permify/protocolbuffers/go v1.36.12-20260417170026-08b37474f24f.2
 	github.com/Permify/permify-go v0.6.0
-	golang.org/x/image v0.46.0
-	google.golang.org/grpc v1.80.0
+	golang.org/x/image v0.49.0
+	google.golang.org/grpc v1.86.0
 )
 
 require (

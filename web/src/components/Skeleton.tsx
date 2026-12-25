@@ -16,7 +16,7 @@ export function Skeleton({ lines = 3, className }: { lines?: number; className?:
         <span
           // biome-ignore lint/suspicious/noArrayIndexKey: static placeholders.
           key={i}
-          className="h-4 animate-pulse rounded-md bg-tertiary last:w-2/3"
+          className="bg-tertiary h-4 animate-pulse rounded-md last:w-2/3"
           aria-hidden="true"
         />
       ))}

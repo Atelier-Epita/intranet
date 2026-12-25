@@ -34,7 +34,8 @@ func (h *Handler) charts(c *gin.Context) {
 	var out Charts
 	err := h.fill(ctx, section{access.PaymentRead, func(s authzclient.Scope) (err error) {
 		out.Cashflow, err = sum.Cashflow(ctx, s, q.Site, today, months)
-		return err
+		return h.audited(ctx, err, h.Store.Record(ctx, "finance.cashflow.read",
+			access.Collection(access.TypePayment, auditSite(q.Site)).String()))
 	}}, section{access.InvoiceRead, func(s authzclient.Scope) (err error) {
 		out.Aging, err = sum.Aging(ctx, s, q.Site, today)
 		return err

@@ -106,6 +106,10 @@ func (h *Handler) createKey(owner keyOwner) gin.HandlerFunc {
 		if !ok || !httpx.BindJSON(c, &in) {
 			return
 		}
+		// The key of a user is bounded by its owner at each use; the one of a project by whoever gets its secret.
+		if kind == principal.OwnerProject && !h.mayGive(c, in.Grants) {
+			return
+		}
 		k, raw, err := h.Keys.Create(c.Request.Context(), kind, id, in)
 		httpx.Write(c, http.StatusCreated, createdKey{APIKey: k, Key: raw}, err)
 	}
@@ -141,7 +145,7 @@ func (h *Handler) revokeOwnKey(owner keyOwner) gin.HandlerFunc {
 func (h *Handler) rotateKey(owner keyOwner) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		k, ok := h.ownKey(c, owner)
-		if !ok {
+		if !ok || k.OwnerKind == principal.OwnerProject && !h.mayGive(c, k.Grants) {
 			return
 		}
 		k, raw, err := h.Keys.Rotate(c.Request.Context(), k.ID)

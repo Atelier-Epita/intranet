@@ -136,11 +136,11 @@ export function QrReader({ onDone }: { onDone: () => void }) {
       {found ? (
         <div role="status" className="flex flex-col gap-3">
           <div className="min-w-0">
-            <p className="break-words font-semibold text-lg text-primary">
+            <p className="text-primary text-lg font-semibold break-words">
               {found.target?.name ?? t('ui.scan.page')}
             </p>
             {found.target && (
-              <p className="text-sm text-tertiary">
+              <p className="text-tertiary text-sm">
                 {t(`ui.scan.kinds.${found.target.kind}`)} · <code>{found.code}</code>
               </p>
             )}
@@ -187,7 +187,7 @@ export function QrReader({ onDone }: { onDone: () => void }) {
           placeholder={t('ui.scan.code')}
           autoCapitalize="characters"
           autoComplete="off"
-          className="min-h-11 min-w-0 flex-1 rounded-lg bg-primary px-3 text-md text-primary outline-focus-ring ring-1 ring-primary ring-inset focus-visible:outline-2"
+          className="bg-primary text-md text-primary outline-focus-ring ring-primary min-h-11 min-w-0 flex-1 rounded-lg px-3 ring-1 ring-inset focus-visible:outline-2"
         />
         <Button type="submit" size="md" color="secondary" className="min-h-11">
           {t('ui.scan.openCode')}

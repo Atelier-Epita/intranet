@@ -69,7 +69,6 @@ export interface Identity {
 export interface BorrowerInput {
   kind: BorrowerKind;
   member_id?: string;
-  display_name?: string;
   person_id?: string;
 }
 
@@ -128,7 +127,8 @@ export interface Sheet {
   signing?: { requested_at: string };
   /** Signed PDF and signing certificate (files of the sheet). */
   signature?: {
-    file_id: string;
+    /** Missing once its retention ended. */
+    file_id?: string;
     certificate_file_id?: string;
     signer_name: string;
     signed_at: string;

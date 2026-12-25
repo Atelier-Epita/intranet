@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: Audit API
   version: 1.0.0
-  description: Tamper-evident audit records (immudb). Requires `audit.record.read` (sensitive, passkey step-up).
+  description: Tamper-evident audit records (immudb). Requires `audit.record.read`, except for the own actions of the caller.
 servers:
   - url: https://api.atelier-maker.fr
 security:
@@ -51,6 +51,45 @@ paths:
                     properties: {verified: {type: boolean}}
         '409': {$ref: '#/components/responses/Problem'}
         default: {$ref: '#/components/responses/Problem'}
+  /v1/audit/me/records:
+    get:
+      operationId: listMyAuditRecords
+      summary: List the records of the caller's own actions, newest first
+      description: |
+        Signed-in users only (no permission), never an API key.
+        Also holds what their API keys did. IDs of other people in `resource` read `*`; `refs` is left out.
+      security:
+        - session: []
+      parameters:
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/cursor'
+      responses:
+        '200':
+          description: A page
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, time, service, action, outcome, actor_kind]
+                      properties:
+                        id: {type: string}
+                        time: {type: string, format: date-time}
+                        service: {type: string}
+                        action: {type: string}
+                        resource: {type: string}
+                        outcome: {type: string, enum: [success, denied, failure]}
+                        actor_kind: {type: string, enum: [user, api_key]}
+                        admin_mode: {type: boolean}
+                        ip: {type: string, description: Absent once its retention is over}
+                  next_cursor: {type: string}
+        '403': {$ref: '#/components/responses/Problem'}
+        default: {$ref: '#/components/responses/Problem'}
 components:
   securitySchemes:
     session: {type: apiKey, in: cookie, name: atl_session}
@@ -91,7 +130,7 @@ components:
         owner_kind: {type: string}
         owner_id: {type: string}
         admin_mode: {type: boolean}
-        ip: {type: string}
+        ip: {type: string, description: "Address of the actor, absent once its retention (AUDIT_IP_RETENTION) is over; not covered by the verification"}
         request_id: {type: string}
         trace_id: {type: string}
         refs: {type: object, additionalProperties: {type: string}}

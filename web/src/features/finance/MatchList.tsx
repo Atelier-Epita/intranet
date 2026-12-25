@@ -112,7 +112,7 @@ export function MatchList({ site }: { site: string }) {
       cell: (tx) => (
         <span className="block max-w-56 whitespace-normal">
           {tx.counterparty || '—'}
-          {tx.remittance && <span className="block text-tertiary text-xs">{tx.remittance}</span>}
+          {tx.remittance && <span className="text-tertiary block text-xs">{tx.remittance}</span>}
         </span>
       ),
     },

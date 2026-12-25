@@ -17,7 +17,7 @@ export function PublicFooter({ settings }: { settings: PublicSettings | null }) 
   return (
     <footer data-ui>
       <div
-        className={`${PUBLIC_WRAP} flex flex-wrap items-center justify-between gap-x-8 gap-y-1 border-paper-line border-t py-2 text-ink-muted text-xs`}
+        className={`${PUBLIC_WRAP} border-paper-line text-ink-muted flex flex-wrap items-center justify-between gap-x-8 gap-y-1 border-t py-2 text-xs`}
       >
         <nav aria-label={t('footer.label')}>
           <ul className="flex flex-wrap gap-x-5">

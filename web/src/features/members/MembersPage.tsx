@@ -187,7 +187,7 @@ export function MembersPage() {
         <SiteField allowAll value={filters.site ?? ''} onChange={set('site')} />
         {can(Permissions.membersDelete) && (
           <ToggleField
-            className="sm:!w-auto self-center"
+            className="self-center sm:!w-auto"
             label={t('members.filters.includeDeleted')}
             checked={Boolean(filters.include_deleted)}
             onChange={(on) => setFilters({ ...filters, include_deleted: on || undefined })}
@@ -258,13 +258,13 @@ function BulkFailures({
   return (
     <div
       role="alert"
-      className="mb-4 flex @md:flex-row flex-col @md:items-start gap-2 rounded-xl bg-warning-primary p-4 text-sm ring-1 ring-warning_subtle"
+      className="bg-warning-primary ring-warning_subtle mb-4 flex flex-col gap-2 rounded-xl p-4 text-sm ring-1 @md:flex-row @md:items-start"
     >
       <div className="min-w-0 flex-1">
-        <p className="font-semibold text-primary">
+        <p className="text-primary font-semibold">
           {t('members.bulk.failures', { count: failures.length })}
         </p>
-        <ul className="mt-1 list-disc pl-5 text-secondary">
+        <ul className="text-secondary mt-1 list-disc pl-5">
           {failures.map((f) => (
             <li key={f.id}>
               <code>{f.id}</code> :{' '}

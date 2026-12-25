@@ -16,7 +16,7 @@ export function ScopeSwitch({ kind, scopes, value, onChange }: ScopeSwitchProps)
   if (scopes.length < 2) return null;
   return (
     <fieldset
-      className="flex max-w-full flex-wrap rounded-lg p-0.5 ring-1 ring-primary ring-inset"
+      className="ring-primary flex max-w-full flex-wrap rounded-lg p-0.5 ring-1 ring-inset"
       data-ui
     >
       <legend className="sr-only">{t('finance.purchases.scope')}</legend>
@@ -27,7 +27,7 @@ export function ScopeSwitch({ kind, scopes, value, onChange }: ScopeSwitchProps)
           aria-pressed={value === scope}
           onClick={() => onChange(scope)}
           className={cx(
-            'touch-target relative min-h-9 cursor-pointer rounded-md px-3 font-semibold text-sm outline-focus-ring focus-visible:outline-2',
+            'touch-target outline-focus-ring relative min-h-9 cursor-pointer rounded-md px-3 text-sm font-semibold focus-visible:outline-2',
             value === scope
               ? 'bg-brand-solid text-black shadow-xs'
               : 'text-quaternary hover:text-secondary',

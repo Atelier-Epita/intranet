@@ -45,7 +45,7 @@ export function FecExportModal({
       submitLabel={t('finance.accounting.fecDownload', { year })}
     >
       <Callout>{t('finance.accounting.fecNotice')}</Callout>
-      <div className="grid @md:grid-cols-2 gap-4">
+      <div className="grid gap-4 @md:grid-cols-2">
         <SiteField value={site} onChange={setSite} isRequired error={errors.site} />
         <TextInput
           label={t('finance.accounting.fiscalYear')}

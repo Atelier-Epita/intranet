@@ -37,6 +37,8 @@ Without it, public pages render with "information unavailable" fallbacks.
 | `VITE_API_URL`     | runtime | API base URL used by the browser (the SSR server hands it to the page; the build-time value is only a fallback) |
 | `API_INTERNAL_URL` | runtime | API base URL used by the SSR server (optional)      |
 | `PUBLIC_WEB_URL`   | runtime | Public site URL for absolute link preview tags (`og:url`, `og:image`); without it they are relative and Discord shows no image |
+| `S3_PUBLIC_ENDPOINT` | runtime | Host of the pictures, same value as for `files`: limits `img-src` in the content security policy; any HTTPS host without it |
+| `DOCUMENSO_PUBLIC_URL` | runtime | Public URL of Documenso: limits `frame-src`; any HTTPS host without it |
 | `PORT`, `HOST`     | runtime | SSR server listen address (default `0.0.0.0:3000`)  |
 
 ## Docker

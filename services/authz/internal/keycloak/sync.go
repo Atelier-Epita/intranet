@@ -2,6 +2,7 @@ package keycloak
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"slices"
@@ -26,44 +27,53 @@ type Sync struct {
 
 const watermark = "keycloak_events"
 
-// SyncRoles makes the Keycloak-sourced assignments of every mapped role match Keycloak.
+// SyncRoles makes the Keycloak-sourced assignments of every mapped role match Keycloak. A role that cannot be
+// read, such as one missing from the realm, keeps its assignments and does not stop the others.
 func (s *Sync) SyncRoles(ctx context.Context) error {
 	rs, err := s.Store.MappedRoles(ctx)
 	if err != nil {
 		return err
 	}
+	var errs []error
 	for _, r := range rs {
-		members, err := s.Source.RoleMembers(ctx, r.KeycloakRole)
-		if err != nil {
-			return fmt.Errorf("role %s: %w", r.KeycloakRole, err)
+		if err := s.syncRole(ctx, r); err != nil {
+			errs = append(errs, fmt.Errorf("role %s: %w", r.KeycloakRole, err))
 		}
-		current, err := s.Store.FindAssignments(ctx, store.AssignmentFilter{RoleID: r.ID, SubjectKind: model.SubjectUser})
-		if err != nil {
+	}
+	return errors.Join(errs...)
+}
+
+func (s *Sync) syncRole(ctx context.Context, r model.Role) error {
+	members, err := s.Source.RoleMembers(ctx, r.KeycloakRole)
+	if err != nil {
+		return err
+	}
+	current, err := s.Store.FindAssignments(ctx, store.AssignmentFilter{RoleID: r.ID, SubjectKind: model.SubjectUser})
+	if err != nil {
+		return err
+	}
+	have := map[string]bool{}
+	var stale []roles.Subject
+	for _, a := range current {
+		have[a.SubjectID] = true
+		if a.Source == model.SourceKeycloak && !slices.Contains(members, a.SubjectID) {
+			stale = append(stale, roles.Subject{Kind: model.SubjectUser, ID: a.SubjectID})
+		}
+	}
+	var missing []roles.Subject
+	for _, id := range members {
+		if !have[id] && roles.ValidID(id) {
+			missing = append(missing, roles.Subject{Kind: model.SubjectUser, ID: id})
+		}
+	}
+	for batch := range slices.Chunk(missing, roles.MaxBulk) {
+		if _, err := s.Roles.Assign(ctx, r.ID, batch, model.SourceKeycloak); err != nil {
 			return err
 		}
-		have := map[string]bool{}
-		var stale []roles.Subject
-		for _, a := range current {
-			have[a.SubjectID] = true
-			if a.Source == model.SourceKeycloak && !slices.Contains(members, a.SubjectID) {
-				stale = append(stale, roles.Subject{Kind: model.SubjectUser, ID: a.SubjectID})
-			}
-		}
-		var missing []roles.Subject
-		for _, id := range members {
-			if !have[id] && roles.ValidID(id) {
-				missing = append(missing, roles.Subject{Kind: model.SubjectUser, ID: id})
-			}
-		}
-		for batch := range slices.Chunk(missing, roles.MaxBulk) {
-			if _, err := s.Roles.Assign(ctx, r.ID, batch, model.SourceKeycloak); err != nil {
-				return err
-			}
-		}
-		for batch := range slices.Chunk(stale, roles.MaxBulk) {
-			if _, err := s.Roles.Unassign(ctx, r.ID, batch, model.SourceKeycloak); err != nil {
-				return err
-			}
+	}
+	for batch := range slices.Chunk(stale, roles.MaxBulk) {
+		if _, err := s.Roles.Unassign(ctx, r.ID, batch, model.SourceKeycloak); err != nil {
+			return err
 		}
 	}
 	return nil

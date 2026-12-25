@@ -3,6 +3,7 @@ package permify
 
 import (
 	"context"
+	"crypto/tls"
 	"fmt"
 	"sync"
 
@@ -11,6 +12,7 @@ import (
 	permifygrpc "github.com/Permify/permify-go/grpc"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/status"
 
@@ -26,6 +28,8 @@ type Config struct {
 	Tenant   string
 	// APIKey is the optional Permify pre-shared key.
 	APIKey string
+	// TLS is nil for a clear connection.
+	TLS *tls.Config
 }
 
 // Client talks to Permify.
@@ -47,9 +51,13 @@ func (b bearer) GetRequestMetadata(context.Context, ...string) (map[string]strin
 
 func (bearer) RequireTransportSecurity() bool { return false }
 
-// Dial connects to Permify (plaintext gRPC).
+// Dial connects to Permify.
 func Dial(cfg Config) (*Client, error) {
-	opts := []grpc.DialOption{grpc.WithTransportCredentials(insecure.NewCredentials())}
+	creds := insecure.NewCredentials()
+	if cfg.TLS != nil {
+		creds = credentials.NewTLS(cfg.TLS)
+	}
+	opts := []grpc.DialOption{grpc.WithTransportCredentials(creds)}
 	if cfg.APIKey != "" {
 		opts = append(opts, grpc.WithPerRPCCredentials(bearer(cfg.APIKey)))
 	}

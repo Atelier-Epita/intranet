@@ -21,13 +21,25 @@ export function permissionParts(name: string): {
   return { service, resource, action };
 }
 
+/** Whether a permission name is a wildcard (`*`, `<service>.*` or `<service>.<resource>.*`). */
+export function isWildcard(name: string): boolean {
+  return name === '*' || name.endsWith('.*');
+}
+
+/** Whether a granted name, a permission or a wildcard, gives the permission `name`. */
+export function covers(granted: string, name: string): boolean {
+  return granted === name || (isWildcard(granted) && name.startsWith(granted.slice(0, -1)));
+}
+
 /**
  * Builds the ARN pattern of a grant: organisation `atl:<svc>:*:<type>/*`,
  * site `atl:<svc>:<site>:<type>/*` or a single resource `atl:<svc>:<site|*>:<type>/<id>`.
+ * `*` and `<svc>.*` cover several types: `atl:<svc|*>:<site|*>:<any>`, never a single resource.
  */
 export function grantResource(permission: string, scope: GrantScope): string {
   const { service, resource } = permissionParts(permission);
   const site = scope.level === 'organization' ? '*' : scope.site || '*';
+  if (permission === '*' || resource === '*') return `atl:${service}:${site}:*/*`;
   const id = scope.level === 'resource' ? scope.id : '*';
   return `atl:${service}:${site}:${resource}/${id}`;
 }

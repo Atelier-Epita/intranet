@@ -32,6 +32,9 @@ type Config struct {
 	BankTopic string
 	// JobInterval is the period of the background jobs (PDF retries, quote expiry).
 	JobInterval time.Duration
+	// RetentionYears is how long the identity of a deleted individual is kept after the fiscal year of
+	// their last accounting document.
+	RetentionYears int
 	// Timezone is the legal timezone of dates (invoice years, due dates).
 	Timezone *time.Location
 }
@@ -49,6 +52,7 @@ func Load() (Config, error) {
 		KEK:            cryptox.LoadKEKSettings(&l),
 		BankTopic:      l.String("FINANCE_BANK_TOPIC", "bank.transaction.v1"),
 		JobInterval:    l.Duration("FINANCE_JOB_INTERVAL", 5*time.Minute),
+		RetentionYears: l.Int("FINANCE_RETENTION_YEARS", 10),
 	}
 	c.Platform = afnor.Config{
 		FlowURL:      l.String("EINVOICING_FLOW_URL", "https://api.superpdp.tech/afnor-flow"),
@@ -65,6 +69,9 @@ func Load() (Config, error) {
 	c.SearchKey, keyErr = searchKey(l.String("FINANCE_SEARCH_KEY", ""), c.KEK)
 	if c.JobInterval <= 0 {
 		jobErr = errors.New("FINANCE_JOB_INTERVAL must be positive")
+	}
+	if c.RetentionYears < 1 {
+		jobErr = errors.Join(jobErr, errors.New("FINANCE_RETENTION_YEARS must be positive"))
 	}
 	return c, errors.Join(jobErr, platformErr, l.Err(), tzErr, keyErr)
 }

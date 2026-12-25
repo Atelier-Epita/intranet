@@ -20,7 +20,7 @@ type BorrowerView struct {
 
 // SignatureView is the API representation of a signature.
 type SignatureView struct {
-	FileID            string    `json:"file_id"`
+	FileID            string    `json:"file_id,omitempty"`
 	CertificateFileID string    `json:"certificate_file_id,omitempty"`
 	SignerName        string    `json:"signer_name"`
 	SignedAt          time.Time `json:"signed_at"`
@@ -58,13 +58,12 @@ type View struct {
 	CancelledAt      *time.Time     `json:"cancelled_at,omitempty"`
 }
 
-// BorrowerInput selects the borrower of a new sheet. DisplayName is required for members
-// (snapshot of the member profile name); externals reference an existing person.
+// BorrowerInput selects the borrower of a new sheet: an existing member or external person. Their
+// name is never taken from the caller.
 type BorrowerInput struct {
-	Kind        string `json:"kind"`
-	MemberID    string `json:"member_id"`
-	PersonID    string `json:"person_id"`
-	DisplayName string `json:"display_name"`
+	Kind     string `json:"kind"`
+	MemberID string `json:"member_id"`
+	PersonID string `json:"person_id"`
 }
 
 // Input describes a sheet to create. Drafts may have no items yet (e.g. before a QR detection);
@@ -101,7 +100,6 @@ func (in Input) Validate(now time.Time) error {
 	switch in.Borrower.Kind {
 	case KindMember:
 		f.check(memberRe.MatchString(in.Borrower.MemberID), "borrower.member_id", "format")
-		f.check(validName(in.Borrower.DisplayName), "borrower.display_name", "required")
 	case KindExternal:
 		f.check(ids.Valid(in.Borrower.PersonID), "borrower.person_id", "format")
 	default:

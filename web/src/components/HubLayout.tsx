@@ -28,7 +28,7 @@ export function HubNav({ label, tabs, className }: HubNavProps) {
       ref={strip}
       aria-label={label}
       className={cx(
-        'scrollbar-hide flex gap-1 overflow-x-auto border-secondary border-b',
+        'scrollbar-hide border-secondary flex gap-1 overflow-x-auto border-b',
         STRIP_FADE,
         className,
       )}
@@ -59,7 +59,7 @@ export interface HubLayoutProps {
 export function HubLayout({ title, navLabel, tabs }: HubLayoutProps) {
   return (
     <div className="flex min-w-0 flex-col" data-ui>
-      <p className="mb-1 font-medium text-brand-secondary text-sm">{title}</p>
+      <p className="text-brand-secondary mb-1 text-sm font-medium">{title}</p>
       <HubNav label={navLabel} tabs={tabs} className="mb-6" />
       <Outlet />
     </div>

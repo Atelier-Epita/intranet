@@ -3,16 +3,20 @@ package store
 
 import (
 	"context"
+	"crypto/ecdsa"
+	"crypto/tls"
 	"encoding/json"
 	"fmt"
 	"log/slog"
-	"os"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/codenotary/immudb/pkg/api/schema"
 	immu "github.com/codenotary/immudb/pkg/client"
+	"go.mongodb.org/mongo-driver/v2/mongo"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials"
 
 	"github.com/Atelier-Epita/intranet/pkg/audit"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
@@ -29,6 +33,7 @@ var ddl = []string{
 	`CREATE INDEX IF NOT EXISTS ON audit_records(actor_id)`,
 	`CREATE INDEX IF NOT EXISTS ON audit_records(resource)`,
 	`CREATE INDEX IF NOT EXISTS ON audit_records(action)`,
+	`CREATE INDEX IF NOT EXISTS ON audit_records(owner_id)`,
 }
 
 const columns = "id, time, service, action, resource, outcome, actor_kind, actor_id, owner_kind, owner_id, admin_mode, ip, request_id, trace_id, refs"
@@ -36,36 +41,50 @@ const columns = "id, time, service, action, resource, outcome, actor_kind, actor
 // Store reads and writes audit records.
 // It uses the deprecated SQLQuery on purpose: VerifyRow needs the *schema.Row it returns.
 type Store struct {
-	c  immu.ImmuClient
-	o  Options
-	mu sync.RWMutex // held exclusively while the session is reopened
+	c     immu.ImmuClient
+	o     Options
+	state *stateCache
+	ips   ips
+	mu    sync.RWMutex // held exclusively while the session is reopened
 }
 
 // Options configure the immudb connection.
 type Options struct {
 	Address, User, Password, Database string
 	Port                              int
-	// StateDir holds the client verification state; defaults to the OS temp dir.
-	StateDir string
+	// TLS is nil for a clear connection.
+	TLS *tls.Config
+	// PublicKey verifies the signature of the server on its state, nil to skip it.
+	PublicKey *ecdsa.PublicKey
+	// DB holds the verified state of immudb and the addresses of the records, kept for IPRetention.
+	DB          *mongo.Database
+	IPRetention time.Duration
 	// Logger reports session reopenings; defaults to slog.Default().
 	Logger *slog.Logger
 }
 
 // Open connects to immudb and ensures the schema.
 func Open(ctx context.Context, o Options) (*Store, error) {
-	if o.StateDir == "" {
-		o.StateDir = os.TempDir()
-	}
 	if o.Logger == nil {
 		o.Logger = slog.Default()
 	}
-	c := immu.NewClient().WithOptions(immu.DefaultOptions().WithAddress(o.Address).WithPort(o.Port).WithDir(o.StateDir))
-	if err := c.OpenSession(ctx, []byte(o.User), []byte(o.Password), o.Database); err != nil {
-		return nil, fmt.Errorf("store: open session: %w", err)
+	opts := immu.DefaultOptions().WithAddress(o.Address).WithPort(o.Port)
+	if o.TLS != nil {
+		opts = opts.WithDialOptions([]grpc.DialOption{grpc.WithTransportCredentials(credentials.NewTLS(o.TLS))})
 	}
-	s := &Store{c: c, o: o}
+	s := &Store{
+		c: immu.NewClient().WithOptions(opts), o: o, state: &stateCache{coll: o.DB.Collection("immudb_state")},
+		ips: ips{coll: o.DB.Collection("record_ips"), keep: o.IPRetention},
+	}
+	if err := s.ips.ensureIndexes(ctx); err != nil {
+		return nil, err
+	}
+	if err := s.open(ctx); err != nil {
+		return nil, err
+	}
 	for _, q := range ddl {
-		if _, err := c.SQLExec(ctx, q, nil); err != nil {
+		if _, err := s.c.SQLExec(ctx, q, nil); err != nil {
+			_ = s.c.CloseSession(ctx)
 			return nil, fmt.Errorf("store: schema: %w", err)
 		}
 	}
@@ -87,8 +106,11 @@ func (s *Store) Ping(ctx context.Context) error {
 	})
 }
 
-// Insert stores r; inserting an existing ID is a no-op (idempotent replays).
+// Insert stores r, its address apart; inserting an existing ID is a no-op (idempotent replays).
 func (s *Store) Insert(ctx context.Context, r audit.Record) error {
+	if err := s.ips.put(ctx, r); err != nil {
+		return err
+	}
 	refs := ""
 	if len(r.Refs) > 0 {
 		b, _ := json.Marshal(r.Refs)
@@ -100,7 +122,7 @@ func (s *Store) Insert(ctx context.Context, r audit.Record) error {
 		@trace_id, @refs) ON CONFLICT DO NOTHING`, map[string]any{
 			"id": r.ID, "time": r.Time.UTC(), "service": r.Service, "action": r.Action, "resource": r.Resource,
 			"outcome": string(r.Outcome), "actor_kind": string(r.ActorKind), "actor_id": r.ActorID,
-			"owner_kind": r.OwnerKind, "owner_id": r.OwnerID, "admin_mode": r.AdminMode, "ip": r.IP,
+			"owner_kind": r.OwnerKind, "owner_id": r.OwnerID, "admin_mode": r.AdminMode, "ip": "",
 			"request_id": r.RequestID, "trace_id": r.TraceID, "refs": refs,
 		})
 		return err
@@ -114,6 +136,7 @@ func (s *Store) Insert(ctx context.Context, r audit.Record) error {
 // Filter narrows a query. Empty fields are ignored.
 type Filter struct {
 	ActorID  string
+	OwnerID  string // of the API key used
 	Resource string
 	Action   string
 	From, To time.Time
@@ -131,7 +154,7 @@ func (s *Store) Query(ctx context.Context, f Filter, limit int) ([]audit.Record,
 	}
 	// The first equality filter picks the index.
 	for _, eq := range []struct{ column, value string }{
-		{"actor_id", f.ActorID}, {"resource", f.Resource}, {"action", f.Action},
+		{"actor_id", f.ActorID}, {"owner_id", f.OwnerID}, {"resource", f.Resource}, {"action", f.Action},
 	} {
 		if eq.value == "" {
 			continue
@@ -167,10 +190,11 @@ func (s *Store) Query(ctx context.Context, f Filter, limit int) ([]audit.Record,
 	for _, row := range res.Rows {
 		out = append(out, decode(row))
 	}
-	return out, nil
+	return out, s.ips.fill(ctx, out)
 }
 
-// Get returns a record and verifies it cryptographically against the server state.
+// Get returns a record and verifies it cryptographically against the server state. Its address, which
+// immudb does not hold, is not covered.
 func (s *Store) Get(ctx context.Context, id string) (audit.Record, bool, error) {
 	var res *schema.SQLQueryResult
 	err := s.call(ctx, func(c immu.ImmuClient) (err error) {
@@ -190,7 +214,11 @@ func (s *Store) Get(ctx context.Context, id string) (audit.Record, bool, error) 
 	if err != nil {
 		return audit.Record{}, true, fmt.Errorf("store: verification failed: %w", err)
 	}
-	return decode(row), true, nil
+	recs := []audit.Record{decode(row)}
+	if err := s.ips.fill(ctx, recs); err != nil {
+		return audit.Record{}, false, err
+	}
+	return recs[0], true, nil
 }
 
 func decode(row *schema.Row) audit.Record {

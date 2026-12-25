@@ -8,6 +8,7 @@ import (
 
 	"golang.org/x/text/encoding/charmap"
 
+	"github.com/Atelier-Epita/intranet/pkg/ids"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/money"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/settings"
 )
@@ -105,7 +106,7 @@ func TestFECWriter(t *testing.T) {
 		e.Lines[i].AccountLabel = AccountLabel(e.Lines[i].Account)
 	}
 	var buf bytes.Buffer
-	w, err := newFECWriter(&buf)
+	w, err := newFECWriter(&buf, time.UTC)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,5 +122,39 @@ func TestFECWriter(t *testing.T) {
 	if len(cols) != 18 || cols[0] != "VE" || cols[2] != "PARIS-2026-000007" || cols[3] != "20261007" || cols[4] != "411000" ||
 		cols[7] != "Café du coin   ?" || cols[11] != "12,00" || cols[12] != "0,00" || cols[15] != "20261007" {
 		t.Fatalf("columns %q", cols)
+	}
+}
+
+// TestFECValidationDate: ValidDate is the day an entry was posted in the legal time zone, also for the entries
+// stored without that date.
+func TestFECValidationDate(t *testing.T) {
+	paris, err := time.LoadLocation("Europe/Paris")
+	if err != nil {
+		t.Fatal(err)
+	}
+	posted := time.Date(2026, 10, 7, 23, 30, 0, 0, time.UTC) // the 8th in Paris
+	lines := []Line{{Account: "411000", DebitCents: 1}, {Account: "706000", CreditCents: 1}}
+	for name, tc := range map[string]struct {
+		entry Entry
+		want  string
+	}{
+		"posted":       {Entry{ID: "x", Date: "2026-01-02", CreatedAt: posted, Lines: lines}, "20261008"},
+		"from the ID":  {Entry{ID: ids.NewAt(posted), Date: "2026-01-02", Lines: lines}, "20261008"},
+		"unknown date": {Entry{ID: "x", Date: "2026-01-02", Lines: lines}, "20260102"},
+	} {
+		var buf bytes.Buffer
+		w, err := newFECWriter(&buf, paris)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := w.entry(tc.entry); err != nil {
+			t.Fatal(err)
+		}
+		if err := w.buf.Flush(); err != nil {
+			t.Fatal(err)
+		}
+		if row := strings.Split(strings.Split(buf.String(), "\r\n")[1], "\t"); row[3] != "20260102" || row[15] != tc.want {
+			t.Errorf("%s: %q", name, row)
+		}
 	}
 }

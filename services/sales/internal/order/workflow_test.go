@@ -24,6 +24,12 @@ func TestStatusWorkflow(t *testing.T) {
 		if o, err = s.Orders.ChangeStatus(ctx, o, to); err != nil || o.Status != to {
 			t.Fatalf("to %s: %v", to, err)
 		}
+		if o.CanMove(order.StatusCancelled) != (to != order.StatusDelivered && to != order.StatusClosed) {
+			t.Fatalf("cancellation of a %s order", to)
+		}
+		if to == order.StatusDelivered { // its stock is consumed
+			code(t, mustFail(s.Orders.ChangeStatus(ctx, o, order.StatusCancelled)), "invalid_transition")
+		}
 	}
 	if o.ConfirmedAt == nil || o.Version != 6 {
 		t.Fatalf("confirmed at %v version %d", o.ConfirmedAt, o.Version)

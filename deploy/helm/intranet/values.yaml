@@ -4,9 +4,9 @@
 # existing Secrets; the chart never creates one. Permify is deployed by the chart (services.permify).
 #
 # Secret reference convention: { secret: <name>, <xxx>Key: <key> }. An empty secret name falls back to
-# <fullname>-<group> (mongodb, valkey, immudb, s3, keycloak, oidc, postgres, permify, principal, crypto, apikey,
-# alerts, documenso, discord, einvoicing).
-# An empty key disables the variable.
+# <fullname>-<group> (mongodb, kafka, valkey, immudb, s3, keycloak, oidc, postgres, permify, principal, crypto,
+# apikey, alerts, documenso, discord, einvoicing).
+# An empty key disables the variable; the chart refuses to render without the ones that protect a connection.
 
 nameOverride: ""
 fullnameOverride: ""
@@ -25,6 +25,18 @@ app:
   env: production
   logLevel: info
   otlpEndpoint: ""
+  # Accept clear or unauthenticated connections to Kafka, Valkey and Permify, and the credentials of the core
+  # services in Documenso. Only when the network encrypts and restricts them (e.g. Cilium WireGuard).
+  allowInsecureInternal: false
+  # Private authority trusted, next to the public ones, by the HTTPS calls to S3, OpenSearch and Keycloak.
+  internalCA: {secret: "", configMap: "", key: ca.crt}
+
+# Address ranges (CIDR) whose X-Forwarded-For header is trusted: rate limits, API key allow-lists and audit
+# records use the visitor's address. Required, or set "none" when pods receive visitors directly.
+trustedProxies:
+  none: false
+  public: [] # sources of the public Gateway, as seen by the pods
+  pods: [] # pod network: web and mcp call the gateway for their visitors
 
 # Public host names, the single source of truth for URLs, CORS origins, OIDC callback, routes and certificates.
 hosts:
@@ -55,18 +67,33 @@ connections:
     egress: {auto: true, rules: []}
   kafka:
     brokers:
-      - {host: kafka.databases.svc.cluster.local, port: 9092}
+      - {host: kafka.databases.svc.cluster.local, port: 9093}
+    # ca: Secret or ConfigMap holding the authority of the brokers; none: public authorities.
+    tls: {enabled: true, ca: {secret: "", configMap: "", key: ca.crt}}
+    # SASL SCRAM-SHA-512. One user per service (services.<name>.kafka.credentials) allows topic ACLs.
+    credentials: {secret: "", usernameKey: username, passwordKey: password}
     egress: {auto: true, rules: []}
   valkey:
     host: valkey.databases.svc.cluster.local
     port: 6379
-    credentials: {secret: "", key: ""}
+    tls: {enabled: true, ca: {secret: "", configMap: "", key: ca.crt}}
+    credentials: {secret: "", key: password}
     egress: {auto: true, rules: []}
+    # Documenso never gets the password above: ACL user limited to its keys (see the README), or its own
+    # instance (host, port). Credentials default to the Secret <fullname>-documenso-valkey.
+    documenso:
+      host: ""
+      port: 0
+      credentials: {secret: "", usernameKey: username, passwordKey: password}
   immudb:
     host: immudb.databases.svc.cluster.local
     port: 3322
     database: defaultdb
+    tls: {enabled: false, ca: {secret: "", configMap: "", key: ca.crt}}
     credentials: {secret: "", usernameKey: username, passwordKey: password}
+    # PEM public key of the server's --signingKey: without it, a replaced immudb is not detected before the
+    # audit service has verified a first state. Default Secret <fullname>-immudb when the key is set.
+    serverPublicKey: {secret: "", key: ""}
     egress: {auto: true, rules: []}
   s3:
     endpoint: http://s3.example.org:3900
@@ -75,6 +102,9 @@ connections:
     region: garage
     credentials: {secret: "", accessKeyKey: access-key, secretKeyKey: secret-key}
     egress: {auto: true, rules: []}
+    # Key of Documenso, limited to its own bucket (default Secret <fullname>-documenso-s3).
+    documenso:
+      credentials: {secret: "", accessKeyKey: access-key, secretKeyKey: secret-key}
   opensearch:
     url: http://opensearch.databases.svc.cluster.local:9200
     egress: {auto: true, rules: []}
@@ -115,8 +145,11 @@ connections:
     # Set to use an external Permify (and disable services.permify); empty targets the chart's own.
     addr: ""
     tenant: t1
-    # Preshared key shared by authz and the chart's Permify; leave the key empty to run without authn.
-    apiKey: {secret: "", key: ""}
+    # Preshared key shared by authz and the chart's Permify.
+    apiKey: {secret: "", key: api-key}
+    # serverSecret: kubernetes.io/tls Secret of the chart's Permify, valid for the name <fullname>-permify
+    # (default <fullname>-permify-tls). ca: authority that signed it.
+    tls: {enabled: true, serverSecret: "", ca: {secret: "", configMap: "", key: ca.crt}}
     egress: {auto: true, rules: []}
   # Discord REST API (discord.com) and gateway websocket (wss, port 443) used by the discord service.
   # Resume URLs point to regional gateway hosts (gateway-<region>.discord.gg), hence the pattern.
@@ -137,9 +170,13 @@ connections:
     egress: {auto: true, rules: []}
 
 secrets:
-  principal: {secret: "", signingKey: signing-key, publicKey: public-key}
+  # Identity of the callers between services. The gateway signs with <signingKey>, every other service with its
+  # own <service>-<signingKey>; <serviceKeys> lists their public keys. tools/principal-keys.sh creates them all.
+  principal: {secret: "", signingKey: signing-key, publicKey: public-key, serviceKeys: service-keys}
   # source: env reads CRYPTO_KEK from the Secret; any other source is configured through service env vars.
-  kek: {source: env, secret: "", key: kek}
+  # During a rotation, the previous keys only decrypt: decryptKey names the Secret key holding them (base64, comma
+  # separated); barbicanDecryptSecretIds lists their IDs with source: barbican.
+  kek: {source: env, secret: "", key: kek, decryptKey: "", barbicanDecryptSecretIds: []}
   apikeyPepper: {secret: "", key: pepper}
   # Bearer token Alertmanager sends to the notifications webhook (required in production).
   alertWebhook: {secret: "", key: token}
@@ -382,11 +419,22 @@ monitoring:
     additionalGroups: []
 
 # ---------------------------------------------------------------------------------------------------------
-# Cilium network policies (one CiliumNetworkPolicy per service, deny by default)
+# Network policies (one per service, deny by default). Without Cilium, installing fails with "no matches for
+# kind CiliumNetworkPolicy": disable it and enable "kubernetes" (ingress only, needs a CNI that enforces it).
 # ---------------------------------------------------------------------------------------------------------
 networkPolicy:
-  cilium:
+  # Accept a deployment without any network policy.
+  allowNone: false
+  kubernetes:
     enabled: false
+    # Peers allowed to reach the services marked "exposed", and Prometheus (NetworkPolicy peers).
+    gateway:
+      - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: gateway-system}}
+    prometheus:
+      - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: monitoring}}
+        podSelector: {matchLabels: {app.kubernetes.io/name: prometheus}}
+  cilium:
+    enabled: true
     ingress:
       enabled: true
       # Peers allowed to reach services marked "exposed" (gateway, web); each entry is a CiliumNetworkPolicy
@@ -425,7 +473,8 @@ defaults:
   updateStrategy: {type: RollingUpdate} # StatefulSet
   podManagementPolicy: Parallel # StatefulSet
 
-  # Per-service overrides of image.{registry,repository,name,tag,digest,pullPolicy}.
+  # Per-service overrides of image.{registry,repository,name,tag,digest,pullPolicy}. The digest wins over the
+  # tag: change both together.
   image: {}
   command: []
   args: []
@@ -434,6 +483,7 @@ defaults:
   # principalSigningKey principalPublicKey kek apikeyPepper alertWebhook permifyServer documensoServer
   # documensoClient discord einvoicing.
   uses: []
+  kafka: {} # {credentials: {secret, usernameKey, passwordKey}} (per-service Kafka user)
   mongo: {} # {database: <name>, credentials: {secret, usernameKey, passwordKey}} (per-service DB user)
   urls: [] # services whose <NAME>_URL is injected
   calls: [] # other services called (network policies only)
@@ -534,6 +584,7 @@ services:
       WEB_URL: '{{ include "intranet.url.web" . }}'
       WEB_ORIGINS: '{{ include "intranet.url.web" . }}'
       OAUTH_AUDIENCES: '{{ include "intranet.url.mcp" . }}'
+      TRUSTED_PROXIES: '{{ concat .Values.trustedProxies.public .Values.trustedProxies.pods | join "," }}'
     hpa: {enabled: true}
   # MCP server: forwards the caller's OAuth token or API key to the gateway (no database).
   mcp:
@@ -546,6 +597,7 @@ services:
       MCP_RESOURCE_URL: '{{ include "intranet.url.mcp" . }}'
       WEB_URL: '{{ include "intranet.url.web" . }}'
       MCP_DOCS_URL: https://docs.atelier-maker.fr/guide/profil/assistants-ia
+      TRUSTED_PROXIES: '{{ .Values.trustedProxies.public | join "," }}'
     hpa: {enabled: true}
   authz:
     port: 8081
@@ -555,16 +607,21 @@ services:
       WEBAUTHN_RP_ID: '{{ .Values.hosts.web }}'
       WEBAUTHN_RP_NAME: L'Atelier
       WEBAUTHN_ORIGINS: '{{ include "intranet.url.web" . }}'
+      # Login history: IP address and browser of each login.
+      LOGIN_HISTORY_RETENTION: 8760h
     hpa: {enabled: true}
   members:
     port: 8082
     uses: [mongodb, kafka, principalPublicKey, principalSigningKey, keycloak, kek]
-    urls: [authz, files, signatures]
+    # The GDPR export and the erasure ask the other services for what they hold about a member.
+    urls: [authz, files, signatures, audit, borrowing, devices, discord, events, finance, inventory, notifications, projects, sales]
     env: {MEMBERS_SIGNED_REDIRECT_URL: '{{ include "intranet.url.web" . }}/signed'}
   audit:
     port: 8083
-    uses: [kafka, principalPublicKey, immudb]
+    # MongoDB: IP addresses (not in immudb, which never forgets) and last verified state of immudb.
+    uses: [mongodb, kafka, principalPublicKey, immudb]
     urls: [authz]
+    env: {AUDIT_IP_RETENTION: 8760h}
   files:
     port: 8084
     uses: [mongodb, kafka, principalPublicKey, s3]
@@ -587,9 +644,13 @@ services:
   borrowing:
     port: 8087
     uses: [mongodb, kafka, principalPublicKey, principalSigningKey, s3, kek]
-    urls: [authz, inventory, vision, files, signatures]
-    # Page shown on the borrower's phone after signing a sheet ({id} = sheet ID).
-    env: {BORROWING_SIGNED_REDIRECT_URL: '{{ include "intranet.url.web" . }}/signed?sheet={id}'}
+    urls: [authz, inventory, members, vision, files, signatures]
+    env:
+      # Page shown on the borrower's phone after signing a sheet ({id} = sheet ID).
+      BORROWING_SIGNED_REDIRECT_URL: '{{ include "intranet.url.web" . }}/signed?sheet={id}'
+      # Sheets left as draft, awaiting signature or approval are cancelled after this delay.
+      BORROWING_DRAFT_RETENTION: 336h
+      BORROWING_SIGNED_RETENTION_YEARS: "5"
   projects:
     port: 8088
     uses: [mongodb, kafka, principalPublicKey, principalSigningKey]
@@ -625,6 +686,11 @@ services:
     urls: [authz, members]
     # SMTP_HOST, SMTP_PORT, SMTP_FROM, ALERT_EMAIL through env; SMTP_USER, SMTP_PASSWORD through secretEnv.
     env: {WEB_URL: '{{ include "intranet.url.web" . }}'}
+    # Webhooks of the members and SMTP relay (submission ports) outside the cluster.
+    networkPolicy:
+      egress:
+        - toEntities: [world]
+          toPorts: [{ports: [{port: "443", protocol: TCP}, {port: "465", protocol: TCP}, {port: "587", protocol: TCP}]}]
   finance:
     port: 8091
     uses: [mongodb, kafka, principalPublicKey, principalSigningKey, kek, einvoicing]
@@ -637,9 +703,15 @@ services:
     uses: [mongodb, kafka, principalPublicKey, kek]
     urls: [authz]
     mongo: {database: bank}
-    # Set BANK_PROVIDERS (the default is the mock provider) and provider credentials (WISE_SCA_PRIVATE_KEY,
-    # ENABLEBANKING_APP_ID, ENABLEBANKING_PRIVATE_KEY) through env / secretEnv.
-    env: {BANK_REDIRECT_URL: '{{ include "intranet.url.web" . }}/finance/bank/callback'}
+    # BANK_PROVIDERS: wise, enablebanking (comma separated). Provider credentials (WISE_SCA_PRIVATE_KEY,
+    # ENABLEBANKING_APP_ID, ENABLEBANKING_PRIVATE_KEY) through secretEnv.
+    env:
+      BANK_PROVIDERS: wise
+      BANK_REDIRECT_URL: '{{ include "intranet.url.web" . }}/finance/bank/callback'
+    networkPolicy:
+      egress:
+        - toFQDNs: [{matchName: api.wise.com}, {matchName: api.enablebanking.com}]
+          toPorts: [{ports: [{port: "443", protocol: TCP}]}]
   search:
     port: 8093
     uses: [mongodb, kafka, principalPublicKey, principalSigningKey, opensearch]
@@ -648,6 +720,11 @@ services:
     port: 8094
     uses: [mongodb, kafka, principalPublicKey, principalSigningKey, kek]
     urls: [authz, inventory, projects]
+    # 3D printers (Moonraker), at the addresses set by the managers.
+    networkPolicy:
+      egress:
+        - toEntities: [world]
+          toPorts: [{ports: [{port: "80", protocol: TCP}, {port: "443", protocol: TCP}, {port: "7125", protocol: TCP}]}]
   vision:
     port: 8090
     metricsPort: 0
@@ -672,6 +749,9 @@ services:
       API_INTERNAL_URL: '{{ include "intranet.svc.url" (dict "root" . "name" "gateway") }}'
       VITE_API_URL: '{{ include "intranet.url.api" . }}'
       PUBLIC_WEB_URL: '{{ include "intranet.url.web" . }}'
+      # Hosts allowed by the content security policy.
+      S3_PUBLIC_ENDPOINT: '{{ .Values.connections.s3.publicEndpoint | default .Values.connections.s3.endpoint }}'
+      DOCUMENSO_PUBLIC_URL: '{{ if ne (toString .Values.services.documenso.enabled) "false" }}{{ include "intranet.url.sign" . }}{{ end }}'
     probes:
       startup: {path: /favicon.svg}
       liveness: {path: /favicon.svg}
@@ -687,7 +767,7 @@ services:
     commonEnv: false
     listenEnv: {name: ""}
     uses: [permifyServer]
-    image: {registry: ghcr.io, repository: permify/permify, tag: v1.7.4}
+    image: {registry: ghcr.io, repository: permify/permify, tag: v1.7.4, digest: "sha256:ab2d1585083b71cf2fca82bf5a9466b1099b4819caead31ff570105c502177a5"}
     args:
       - serve
       - --database-engine=postgres
@@ -696,14 +776,17 @@ services:
       - '{{ if .Values.connections.permify.apiKey.key }}--authn-enabled=true{{ end }}'
       - '{{ if .Values.connections.permify.apiKey.key }}--authn-method=preshared{{ end }}'
       - '{{ if .Values.connections.permify.apiKey.key }}--authn-preshared-keys=$(API_KEY){{ end }}'
+      - '{{ if .Values.connections.permify.tls.enabled }}--grpc-tls-enabled=true{{ end }}'
+      - '{{ if .Values.connections.permify.tls.enabled }}--grpc-tls-cert-path=/etc/permify/tls/tls.crt{{ end }}'
+      - '{{ if .Values.connections.permify.tls.enabled }}--grpc-tls-key-path=/etc/permify/tls/tls.key{{ end }}'
     probes:
       startup: {type: grpc, port: 3478}
       liveness: {type: grpc, port: 3478}
       readiness: {type: grpc, port: 3478}
     monitoring: {enabled: false}
   # Documenso e-signature server (AGPL, image unmodified): Postgres (connections.postgres.documenso), S3,
-  # Valkey (BullMQ jobs), SMTP (connections.smtp) and SSO through Keycloak (connections.oidc issuer). Accounts
-  # are created on first SSO login; e-mail/password sign-in is disabled.
+  # Valkey (BullMQ jobs), SMTP (connections.smtp) and SSO through Keycloak (connections.oidc issuer).
+  # Sign-up and e-mail/password sign-in are disabled.
   documenso:
     port: 3000
     replicas: 2
@@ -713,7 +796,7 @@ services:
     exposed: true
     uses: [documensoServer]
     calls: [signatures]
-    image: {registry: docker.io, repository: documenso/documenso, tag: v2.23.1}
+    image: {registry: docker.io, repository: documenso/documenso, tag: v2.23.1, digest: "sha256:0a3221a7075fd88f029bfb132c1bf863f70cc8b2c2302535b983b6b47eca52c2"}
     env:
       HOSTNAME: 0.0.0.0
       NEXT_PRIVATE_UPLOAD_BUCKET: documenso
@@ -725,18 +808,18 @@ services:
       NEXT_PRIVATE_OIDC_SKIP_VERIFY: "true"
       NEXT_PUBLIC_DISABLE_EMAIL_PASSWORD_SIGNUP: "true"
       NEXT_PUBLIC_DISABLE_EMAIL_PASSWORD_SIGNIN: "true"
-      # Set to "true" once the accounts that manage signatures exist.
-      NEXT_PUBLIC_DISABLE_OIDC_SIGNUP: "false"
+      # Any Keycloak account could sign up: set to "false" only while the managers of signatures first log in.
+      NEXT_PUBLIC_DISABLE_OIDC_SIGNUP: "true"
       NEXT_PRIVATE_REDIS_PREFIX: documenso
       DOCUMENSO_DISABLE_TELEMETRY: "true"
+      # Prisma and npm caches (read-only root filesystem).
+      HOME: /tmp
     probes:
       startup: {path: /api/health, periodSeconds: 5, timeoutSeconds: 5, failureThreshold: 60}
       liveness: {path: /api/health, timeoutSeconds: 5}
       readiness: {path: /api/health, timeoutSeconds: 5}
     monitoring: {enabled: false}
     podSecurityContext: {runAsUser: 1001, runAsGroup: 1001}
-    # The entrypoint runs the Prisma migrations through npx, which writes to the image.
-    securityContext: {readOnlyRootFilesystem: false}
     resources:
       requests: {cpu: 250m, memory: 512Mi}
       limits: {memory: 1Gi}

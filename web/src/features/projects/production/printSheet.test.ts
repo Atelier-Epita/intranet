@@ -30,7 +30,6 @@ describe('label sheet', () => {
     const frame = document.querySelector('iframe') as HTMLIFrameElement;
     let printed = 0;
     if (frame.contentWindow) frame.contentWindow.print = () => printed++;
-    frame.dispatchEvent(new Event('load'));
     await done;
     expect(printed).toBe(1);
     frame.remove();

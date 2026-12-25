@@ -37,7 +37,7 @@ export function VariantPicker({
   const current = product.variants.find((v) => v.sku === value);
   const axes = product.variant_axes;
   return (
-    <div className="grid @md:grid-cols-2 gap-3">
+    <div className="grid gap-3 @md:grid-cols-2">
       {axes.map((axis, i) => {
         const others = axes
           .filter((a) => a !== axis)

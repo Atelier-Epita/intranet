@@ -38,7 +38,7 @@ export function ProductSupply({ v, set, errors }: ProductSectionProps) {
   const field = bindFields(v, set, errors);
   return (
     <Section title={t('sales.products.sourcing')}>
-      <div className="grid @md:grid-cols-2 gap-4">
+      <div className="grid gap-4 @md:grid-cols-2">
         {can(P.supplierRead) && (
           <PartyPicker
             party="suppliers"

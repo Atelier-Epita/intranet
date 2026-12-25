@@ -15,6 +15,7 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/events/internal/event"
 	"github.com/Atelier-Epita/intranet/services/events/internal/ics"
+	"github.com/Atelier-Epita/intranet/services/events/internal/store"
 )
 
 // Cache policies.
@@ -101,11 +102,12 @@ func (h *Handler) tokenICS(c *gin.Context) {
 	h.writeFeed(c, a, event.Filter{}, h.Feed.Name+" (personnel)", privateCache)
 }
 
-// actAs returns ctx carrying a signed user principal for uid.
+// actAs returns ctx acting for uid, the owner of a calendar feed. Its token is delegated: authz only
+// answers the lookups that hide events, and no other service accepts it.
 func (h *Handler) actAs(ctx context.Context, uid string) (context.Context, error) {
 	anon := principal.FromContext(ctx)
 	p := principal.Principal{ID: uid, Kind: principal.KindUser, IP: anon.IP, RequestID: anon.RequestID}
-	tok, err := h.Signer.Sign(p)
+	tok, err := h.Signer.Sign(principal.Delegated(store.Service, uid, anon.RequestID))
 	if err != nil {
 		return ctx, problem.Internal(err)
 	}

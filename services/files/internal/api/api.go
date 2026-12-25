@@ -18,6 +18,7 @@ type Files interface {
 	Upload(ctx context.Context, in file.Upload) (file.File, error)
 	Get(ctx context.Context, id string) (file.File, error)
 	List(ctx context.Context, owner string, parents []string, after string, limit int) ([]file.File, error)
+	Uploads(ctx context.Context, userID, after string, limit int) ([]file.File, error)
 	URL(ctx context.Context, id, variant string) (file.Link, error)
 	Content(ctx context.Context, id string) (file.Variant, io.ReadCloser, error)
 	Delete(ctx context.Context, id string) error
@@ -36,6 +37,7 @@ func (h *Handler) Register(r gin.IRouter) {
 	g := r.Group("/v1/files", principal.RequireAuth())
 	g.POST("", h.upload)
 	g.GET("", h.list)
+	g.GET("/me/uploads", principal.RequireUser(), h.myUploads)
 	g.GET("/:id", h.get)
 	g.GET("/:id/url", h.url)
 	g.DELETE("/:id", h.delete)

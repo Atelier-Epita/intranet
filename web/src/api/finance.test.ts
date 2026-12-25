@@ -51,7 +51,7 @@ describe('finance API', () => {
       [() => fin.createInvoice(invoice), `POST ${F}/invoices`, invoice],
       [() => fin.updateInvoice('I1', invoice), `PATCH ${F}/invoices/I1`, invoice],
       [() => fin.deleteInvoice('I1'), `DELETE ${F}/invoices/I1`],
-      [() => fin.issueInvoice('I1'), `POST ${F}/invoices/I1/issue`],
+      [() => fin.issueInvoice('I1', 2), `POST ${F}/invoices/I1/issue`, { version: 2 }],
       [() => fin.archiveInvoice('I1'), `POST ${F}/invoices/I1/archive`],
       [
         () => fin.createCreditNote('I1', { reason: 'erreur' }),
@@ -113,11 +113,11 @@ describe('finance API', () => {
       [() => ops.requestPurchase(purchase), `POST ${F}/purchases`, purchase],
       [() => ops.updatePurchase('PU1', purchase), `PATCH ${F}/purchases/PU1`, purchase],
       [
-        () => ops.movePurchase('PU1', 'approve', 'ok'),
+        () => ops.movePurchase('PU1', 'approve', { version: 1, comment: 'ok' }),
         `POST ${F}/purchases/PU1/approve`,
-        { comment: 'ok' },
+        { version: 1, comment: 'ok' },
       ],
-      [() => ops.movePurchase('PU1', 'order', 'ok'), `POST ${F}/purchases/PU1/order`],
+      [() => ops.movePurchase('PU1', 'order'), `POST ${F}/purchases/PU1/order`],
       [() => ops.receivePurchase('PU1'), `POST ${F}/purchases/PU1/receive`],
       [
         () => ops.receivePurchase('PU1', received),
@@ -136,9 +136,9 @@ describe('finance API', () => {
       [() => ops.deleteExpense('E1'), `DELETE ${F}/expenses/E1`],
       [() => ops.moveExpense('E1', 'submit'), `POST ${F}/expenses/E1/submit`],
       [
-        () => ops.moveExpense('E1', 'refuse', 'non'),
+        () => ops.moveExpense('E1', 'refuse', { version: 1, comment: 'non' }),
         `POST ${F}/expenses/E1/refuse`,
-        { comment: 'non' },
+        { version: 1, comment: 'non' },
       ],
       [() => ops.listBudgets({ year: 2026 }), `GET ${F}/budgets`, undefined, { year: '2026' }],
       [() => ops.createBudget(budget), `POST ${F}/budgets`, budget],

@@ -96,6 +96,9 @@ func (s *Service) Overview(ctx context.Context, p project.Project) (Overview, er
 	if err != nil {
 		return Overview{}, err
 	}
+	if st.unread() {
+		st.Order = Order{ID: p.OrderID}
+	}
 	out := Overview{SyncedRevision: st.SyncedRevision, Outdated: p.OrderID != "" && st.Outdated(), Locked: st.Locked(),
 		Lines: []LineView{}, Workload: []Load{}}
 	if p.OrderID != "" {

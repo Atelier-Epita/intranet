@@ -12,23 +12,36 @@ import (
 
 	"github.com/Atelier-Epita/intranet/pkg/audit"
 	"github.com/Atelier-Epita/intranet/pkg/ids"
+	"github.com/Atelier-Epita/intranet/pkg/mongox/mongotest"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 )
 
 func open(t *testing.T) *Store {
 	t.Helper()
+	return connect(t, server(t))
+}
+
+// server returns the options to reach immudb, started with a signing key when files holds one, or the one of IMMUDB_TEST_ADDRESS.
+func server(t *testing.T, files ...testcontainers.ContainerFile) Options {
+	t.Helper()
 	if testing.Short() {
 		t.Skip("integration test")
 	}
 	ctx := context.Background()
-	o := Options{Address: "localhost", Port: 3322, User: "immudb", Password: "immudb", Database: "defaultdb", StateDir: t.TempDir()}
-	if addr := os.Getenv("IMMUDB_TEST_ADDRESS"); addr != "" {
+	_, db := mongotest.Start(t)
+	o := Options{Address: "localhost", Port: 3322, User: "immudb", Password: "immudb", Database: "defaultdb",
+		DB: db, IPRetention: 24 * time.Hour}
+	if addr := os.Getenv("IMMUDB_TEST_ADDRESS"); addr != "" && len(files) == 0 {
 		o.Address, o.Password = addr, os.Getenv("IMMUDB_TEST_PASSWORD")
 		o.Port, _ = strconv.Atoi(os.Getenv("IMMUDB_TEST_PORT"))
 	} else {
+		var cmd []string
+		for _, f := range files {
+			cmd = append(cmd, "--signingKey="+f.ContainerFilePath)
+		}
 		c, err := testcontainers.GenericContainer(ctx, testcontainers.GenericContainerRequest{
 			ContainerRequest: testcontainers.ContainerRequest{
-				Image: "codenotary/immudb:1.11.2", ExposedPorts: []string{"3322/tcp"},
+				Image: "codenotary/immudb:1.11.2", ExposedPorts: []string{"3322/tcp"}, Files: files, Cmd: cmd,
 				WaitingFor: wait.ForListeningPort("3322/tcp").WithStartupTimeout(time.Minute),
 			},
 			Started: true,
@@ -41,6 +54,13 @@ func open(t *testing.T) *Store {
 		port, _ := c.MappedPort(ctx, "3322/tcp")
 		o.Address, o.Port = host, int(port.Num())
 	}
+	return o
+}
+
+// connect opens a store once immudb accepts sessions.
+func connect(t *testing.T, o Options) *Store {
+	t.Helper()
+	ctx := context.Background()
 	var s *Store
 	var err error
 	for range 20 { // immudb accepts connections slightly before sessions

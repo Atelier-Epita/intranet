@@ -42,7 +42,8 @@ type Service struct {
 	Store *store.Store
 	Blobs Blobs
 	Authz Checker
-	// Delegate is asked when the derived permission is denied.
+	// Delegate is asked when the derived permission is denied, or alone for the types of ownerDecides and
+	// ownerDeletes.
 	Delegate   *delegate.Client
 	Limits     media.Limits
 	MaxBytes   int64
@@ -67,10 +68,14 @@ type Upload struct {
 
 // authorize checks the permission derived from the owner on its own site. When it is denied (403, not on
 // authz errors) the delegate of the owner service decides, with the real parents of the owner; its denial
-// keeps the original problem, so that an unknown owner looks like a refused one.
-func (s *Service) authorize(ctx context.Context, a Access, write bool) error {
-	perm, err := Permission(a.Owner, write)
-	if err == nil {
+// keeps the original problem, so that an unknown owner looks like a refused one. For the types of
+// ownerDecides the permission alone never grants access. f is the file read or written, nil to list.
+func (s *Service) authorize(ctx context.Context, a Access, action string, f *delegate.File) error {
+	perm, err := Permission(a.Owner, action != delegate.ActionRead)
+	switch {
+	case ownerDecides[a.ownerType()]:
+		err = problem.Forbidden("permission denied")
+	case err == nil:
 		var site []arn.ARN
 		if a.Owner.Site != arn.Wildcard {
 			site = append(site, arn.Site(a.Owner.Site))
@@ -80,11 +85,25 @@ func (s *Service) authorize(ctx context.Context, a Access, write bool) error {
 	if err == nil || problem.From(err).Status != http.StatusForbidden || !principal.FromContext(ctx).Authenticated() {
 		return err
 	}
-	derr := s.Delegate.Authorize(ctx, a.Owner.Service, a.Owner.String(), a.Strings(), write)
+	derr := s.Delegate.Authorize(ctx, a.Owner.Service, a.Owner.String(), a.Strings(), action, f)
 	if derr != nil && problem.From(derr).Status == http.StatusForbidden {
 		return err
 	}
 	return derr
+}
+
+func described(f File) delegate.File {
+	return delegate.File{ID: f.ID, Purpose: f.Purpose, UploadedBy: f.UploadedBy}
+}
+
+// authorizeDelete checks the deletion of f: the service of the owner alone decides for the types of ownerDeletes,
+// other deletions are writes.
+func (s *Service) authorizeDelete(ctx context.Context, a Access, f File) error {
+	df := described(f)
+	if !ownerDeletes[a.ownerType()] {
+		return s.authorize(ctx, a, delegate.ActionWrite, &df)
+	}
+	return s.Delegate.AuthorizeDelete(ctx, a.Owner.Service, a.Owner.String(), a.Strings(), df)
 }
 
 // Upload validates, converts and stores a file attached to its owner.
@@ -96,7 +115,7 @@ func (s *Service) Upload(ctx context.Context, in Upload) (File, error) {
 	if in.Purpose != "" && !purposeRe.MatchString(in.Purpose) {
 		return File{}, invalid("purpose", "invalid")
 	}
-	if err := s.authorize(ctx, a, true); err != nil {
+	if err := s.authorize(ctx, a, delegate.ActionWrite, &delegate.File{Purpose: in.Purpose}); err != nil {
 		return File{}, err
 	}
 	switch {

@@ -51,6 +51,6 @@ images: ## Build Docker images locally (not pushed)
 	docker build -q -t atelier/web:dev web
 
 security: ## Release-time security scans (heavy)
-	@for m in $(GO_MODULES); do [ -f $$m/go.mod ] || continue; (cd $$m && go run golang.org/x/vuln/cmd/govulncheck@latest ./... && go run github.com/securego/gosec/v2/cmd/gosec@latest -quiet ./...) || exit 1; done
+	@for m in $(GO_MODULES); do [ -f $$m/go.mod ] || continue; (cd $$m && go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./... && go run github.com/securego/gosec/v2/cmd/gosec@v2.31.0 -quiet ./...) || exit 1; done
 	@command -v trivy >/dev/null && trivy fs --scanners vuln,secret,misconfig . || echo "trivy not installed, skipped"
 	@command -v semgrep >/dev/null && semgrep scan --config auto --error . || echo "semgrep not installed, skipped"

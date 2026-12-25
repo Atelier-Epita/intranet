@@ -83,6 +83,9 @@ func (c Config) validate() error {
 			errs = append(errs, fmt.Errorf("BANK_PROVIDERS: unknown provider %q", p))
 		}
 	}
+	if c.IsProduction() && slices.Contains(c.Providers, mock.Name) {
+		errs = append(errs, errors.New("BANK_PROVIDERS: the mock provider (default) is refused in production"))
+	}
 	if slices.Contains(c.Providers, enablebanking.Name) && (c.EnableBankingAppID == "" || c.EnableBankingKey == "") {
 		errs = append(errs, errors.New("ENABLEBANKING_APP_ID and ENABLEBANKING_PRIVATE_KEY are required with the enablebanking provider"))
 	}

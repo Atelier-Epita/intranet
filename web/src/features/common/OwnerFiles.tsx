@@ -72,7 +72,7 @@ export function OwnerFiles(props: OwnerFilesProps) {
         />
       )}
       {upload.isPending && (
-        <p role="status" className="text-sm text-tertiary">
+        <p role="status" className="text-tertiary text-sm">
           {t('photos.uploading')}
         </p>
       )}

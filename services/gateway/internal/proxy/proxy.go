@@ -3,6 +3,7 @@ package proxy
 
 import (
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"log/slog"
@@ -40,6 +41,7 @@ func New(routes []config.Route, timeout time.Duration, log *slog.Logger) *Proxy 
 		MaxIdleConns:          256,
 		MaxIdleConnsPerHost:   64,
 		IdleConnTimeout:       90 * time.Second,
+		TLSClientConfig:       upstreamTLS(),
 	}
 	p := &Proxy{log: log}
 	for _, r := range routes {
@@ -55,6 +57,14 @@ func New(routes []config.Route, timeout time.Duration, log *slog.Logger) *Proxy 
 		}})
 	}
 	return p
+}
+
+// upstreamTLS returns the authorities trusted by the calls between services (see tlsx.TrustCA).
+func upstreamTLS() *tls.Config {
+	if tr, ok := http.DefaultTransport.(*http.Transport); ok {
+		return tr.TLSClientConfig.Clone()
+	}
+	return nil
 }
 
 // rewrite strips browser credentials and sets forwarding headers from the verified client IP.
@@ -102,7 +112,7 @@ func (p *Proxy) fail(w http.ResponseWriter, r *http.Request, err error) {
 		errors.As(err, &ne) && ne.Timeout():
 		status, code = http.StatusGatewayTimeout, "upstream_timeout"
 	}
-	p.log.WarnContext(r.Context(), "upstream error", "path", r.URL.Path, "err", err)
+	p.log.WarnContext(r.Context(), "upstream error", "path", httpx.SafePath(r.URL.Path), "err", err)
 	// The error happens outside of Gin's error flow.
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(status)

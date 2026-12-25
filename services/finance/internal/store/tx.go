@@ -104,6 +104,12 @@ func (s *Store) NextSeq(ctx context.Context, key string) (int64, error) {
 	return out.Seq, nil
 }
 
+// AnyClosedYear reports whether a fiscal year was closed on any site (see package ledger).
+func (s *Store) AnyClosedYear(ctx context.Context) (bool, error) {
+	n, err := s.Counters.CountDocuments(ctx, bson.D{{Key: "closed_at", Value: bson.D{{Key: "$ne", Value: nil}}}}, options.Count().SetLimit(1))
+	return n > 0, err
+}
+
 // Live loads a document that is not deleted, or returns notFound. Store errors are returned as
 // they are: use it within transactions, which retry on them.
 func Live[T any](ctx context.Context, c *mongo.Collection, id string, notFound error) (T, error) {

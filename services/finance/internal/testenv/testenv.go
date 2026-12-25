@@ -43,6 +43,7 @@ type Env struct {
 	testkit.Outbox
 	Store      *store.Store
 	Keys       *cryptox.Keyring
+	KEK        *cryptox.AESKEK
 	Customers  *party.Service
 	Suppliers  *party.Service
 	Settings   *settings.Service
@@ -81,13 +82,16 @@ func New(t testing.TB) *Env {
 	}
 	clock := testkit.NewClock(time.Date(2026, 10, 7, 10, 0, 0, 0, time.UTC))
 	keys := cryptox.NewKeyring(db, kek)
-	e := &Env{Outbox: testkit.Outbox{DB: db}, Store: st, Keys: keys, Clock: clock, Files: &Files{},
+	e := &Env{Outbox: testkit.Outbox{DB: db}, Store: st, Keys: keys, KEK: kek, Clock: clock, Files: &Files{},
 		Org: &Org{Org: clients.Organization{AssociationName: "Atelier", LegalName: "Atelier EPITA", SIRET: "12345678900012",
 			Address: "14-16 rue Voltaire 94270 Le Kremlin-Bicêtre", ContactEmail: "tresorerie@example.org"}},
 		Settings:   &settings.Service{Store: st, Clock: clock.Now},
 		Customers:  &party.Service{Store: st, Keys: keys, Role: party.RoleCustomer, Clock: clock.Now},
 		Suppliers:  &party.Service{Store: st, Keys: keys, Role: party.RoleSupplier, Clock: clock.Now},
 		Categories: &category.Service{Store: st, Clock: clock.Now},
+	}
+	for _, p := range []*party.Service{e.Customers, e.Suppliers} {
+		p.Settings, p.Retention = e.Settings, 10
 	}
 	e.Signatures = signingtest.New(t)
 	sign := &esign.Service{Client: signing.New(e.Signatures.URL, "finance", signingtest.Signer(t)), Redirect: "https://intranet.example.org/signed"}
@@ -110,7 +114,7 @@ func New(t testing.TB) *Env {
 	e.Invoices.Platform = e.EInvoicing
 	e.Expenses = &expense.Service{Store: st, Settings: e.Settings, TZ: tz, Clock: clock.Now}
 	e.Budgets = &budget.Service{Store: st, Settings: e.Settings, Clock: clock.Now}
-	e.Payments = &payment.Service{Store: st, Settings: e.Settings, Categories: e.Categories, Clock: clock.Now, Settlers: map[string]payment.Settler{
+	e.Payments = &payment.Service{Store: st, Settings: e.Settings, Categories: e.Categories, Keys: keys, KEK: kek, Clock: clock.Now, Settlers: map[string]payment.Settler{
 		payment.KindInvoice: payment.Invoices{Invoices: e.Invoices}, payment.KindPurchase: e.Purchases, payment.KindExpense: e.Expenses}}
 	if err := e.Categories.Seed(context.Background()); err != nil {
 		t.Fatal(err)

@@ -20,7 +20,7 @@ export default function PublicEventDialog({
   return (
     <AppModal title={event.title} onClose={onClose}>
       <div className="space-y-4">
-        <p className="rounded-lg bg-blue-wash p-3 text-blue-ink text-sm">
+        <p className="bg-blue-wash text-blue-ink rounded-lg p-3 text-sm">
           {formatDateTime(event.starts_at, i18n.language)} –{' '}
           {formatDateTime(event.ends_at, i18n.language)}
           {event.all_day && <> · {t('events.allDay')}</>}
@@ -28,7 +28,7 @@ export default function PublicEventDialog({
         <p className="font-medium">{[siteName, event.location].filter(Boolean).join(' · ')}</p>
         {event.description && <p className="whitespace-pre-wrap">{event.description}</p>}
         {event.external_guests_allowed && (
-          <p className="font-medium text-sm text-teal-ink">{t('events.externalGuests')}</p>
+          <p className="text-teal-ink text-sm font-medium">{t('events.externalGuests')}</p>
         )}
         <Link
           to="/events/$eventId"

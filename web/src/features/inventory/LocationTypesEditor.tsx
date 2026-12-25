@@ -20,7 +20,7 @@ export function LocationTypesEditor({ site }: { site: string }) {
   const types = useLocationTypes(site);
   return (
     <section aria-labelledby="location-types" className="flex flex-col gap-3">
-      <h3 id="location-types" className="font-semibold text-md text-primary">
+      <h3 id="location-types" className="text-md text-primary font-semibold">
         {t('inventory.locationTypes.title')}
       </h3>
       <QueryState query={types}>
@@ -59,7 +59,7 @@ function TypeRow({ type }: { type: LocationType }) {
     onError: (err) => toast.error(problem(err)),
   });
   return (
-    <li className="rounded-xl bg-secondary p-3 ring-1 ring-secondary">
+    <li className="bg-secondary ring-secondary rounded-xl p-3 ring-1">
       <form
         className="flex flex-wrap items-end gap-3"
         aria-label={type.key}
@@ -68,7 +68,7 @@ function TypeRow({ type }: { type: LocationType }) {
           if (name.trim()) save.mutate();
         }}
       >
-        <code className="w-full font-semibold text-primary text-sm sm:w-auto sm:self-center">
+        <code className="text-primary w-full text-sm font-semibold sm:w-auto sm:self-center">
           {type.key}
         </code>
         <TextInput

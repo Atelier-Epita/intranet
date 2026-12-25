@@ -3,7 +3,7 @@ description: Set up Go with a shared cache
 runs:
   using: composite
   steps:
-    - uses: actions/cache@v6
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: |
           /opt/hostedtoolcache/go
@@ -11,7 +11,7 @@ runs:
           ~/.cache/go-build
         key: gocache-${{ runner.os }}-${{ hashFiles('go.work', 'go.work.sum', '**/go.sum') }}
         restore-keys: gocache-${{ runner.os }}-
-    - uses: actions/setup-go@v7
+    - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
       with:
         go-version-file: go.work
         cache: false

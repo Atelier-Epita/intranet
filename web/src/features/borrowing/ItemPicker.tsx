@@ -78,7 +78,7 @@ export function ItemPicker({ items, onChange, site, onPhoto, disabled }: ItemPic
     <div className="flex min-w-0 flex-col gap-4" data-ui>
       <QrScanner onCode={onCode} onPhoto={onPhoto} disabled={disabled} />
       {notice && (
-        <p role="status" aria-live="polite" className="font-medium text-brand-secondary text-sm">
+        <p role="status" aria-live="polite" className="text-brand-secondary text-sm font-medium">
           {notice}
         </p>
       )}
@@ -90,9 +90,9 @@ export function ItemPicker({ items, onChange, site, onPhoto, disabled }: ItemPic
         placeholder={t('borrowing.items.searchPlaceholder')}
         count={results.isSuccess && browse ? found.length : undefined}
       />
-      {q === '' && <p className="text-sm text-tertiary">{t('borrowing.items.recent')}</p>}
+      {q === '' && <p className="text-tertiary text-sm">{t('borrowing.items.recent')}</p>}
       {browse && results.isFetching && (
-        <p role="status" className="text-sm text-tertiary">
+        <p role="status" className="text-tertiary text-sm">
           {t('common.loading')}
         </p>
       )}
@@ -100,11 +100,11 @@ export function ItemPicker({ items, onChange, site, onPhoto, disabled }: ItemPic
         <ProblemAlert error={results.error} onRetry={() => results.refetch()} />
       )}
       {browse && results.isSuccess && found.length === 0 && (
-        <p className="text-sm text-tertiary">{t('ui.picker.noResults')}</p>
+        <p className="text-tertiary text-sm">{t('ui.picker.noResults')}</p>
       )}
       {found.length > 0 && (
         <ul
-          className="divide-y divide-secondary overflow-hidden rounded-xl ring-1 ring-secondary"
+          className="divide-secondary ring-secondary divide-y overflow-hidden rounded-xl ring-1"
           aria-label={t('borrowing.items.results')}
         >
           {found.map((item) => (
@@ -125,13 +125,13 @@ export function ItemPicker({ items, onChange, site, onPhoto, disabled }: ItemPic
       )}
       {browse && <Pagination {...pager.props(results.data?.next_cursor)} />}
       <section aria-labelledby="picked-items" className="flex flex-col gap-2">
-        <h3 id="picked-items" className="font-semibold text-primary text-sm">
+        <h3 id="picked-items" className="text-primary text-sm font-semibold">
           {t('borrowing.items.selected', { count: items.length })}
         </h3>
         {items.length === 0 ? (
-          <p className="text-sm text-tertiary">{t('borrowing.items.none')}</p>
+          <p className="text-tertiary text-sm">{t('borrowing.items.none')}</p>
         ) : (
-          <ul className="divide-y divide-secondary overflow-hidden rounded-xl bg-secondary ring-1 ring-secondary">
+          <ul className="divide-secondary bg-secondary ring-secondary divide-y overflow-hidden rounded-xl ring-1">
             {items.map((item) => (
               <li key={item.id} className={ROW}>
                 <ItemName item={item} />
@@ -155,7 +155,7 @@ export function ItemPicker({ items, onChange, site, onPhoto, disabled }: ItemPic
 function ItemName({ item }: { item: Pick<PickedItem, 'name' | 'short_code'> }) {
   return (
     <span className="min-w-0 flex-1">
-      <span className="block truncate font-medium text-primary text-sm">{item.name}</span>
+      <span className="text-primary block truncate text-sm font-medium">{item.name}</span>
       {item.short_code && <code className="text-tertiary text-xs">{item.short_code}</code>}
     </span>
   );

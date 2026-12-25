@@ -65,17 +65,17 @@ export function EventList<T extends PlanningEntry>(props: EventListProps<T>) {
       data-ui
     >
       {[...groupByDay(events, days)].map(([day, items]) => (
-        <li key={day} className="min-w-0 border-brand-500 border-t-4 pt-3">
-          <Heading className="mb-2 flex flex-wrap items-baseline gap-2 font-semibold text-md text-primary capitalize">
+        <li key={day} className="border-brand-500 min-w-0 border-t-4 pt-3">
+          <Heading className="text-md text-primary mb-2 flex flex-wrap items-baseline gap-2 font-semibold capitalize">
             {formatDay(day, locale)}
             {day === today && (
-              <span className="rounded-full bg-brand-solid px-2 font-medium text-black text-xs normal-case">
+              <span className="bg-brand-solid rounded-full px-2 text-xs font-medium text-black normal-case">
                 {t('events.today')}
               </span>
             )}
           </Heading>
           {items.length === 0 ? (
-            <p className="text-sm text-tertiary">{t('events.noEventDay')}</p>
+            <p className="text-tertiary text-sm">{t('events.noEventDay')}</p>
           ) : (
             <ul className="flex flex-col gap-3">
               {items.map((e) => {
@@ -86,7 +86,7 @@ export function EventList<T extends PlanningEntry>(props: EventListProps<T>) {
                     key={e.id}
                     className={cx(
                       'relative min-w-0 border-l-2 pl-3 text-sm',
-                      e.busy ? 'border-secondary border-dashed text-tertiary' : 'border-brand-500',
+                      e.busy ? 'border-secondary text-tertiary border-dashed' : 'border-brand-500',
                     )}
                   >
                     <p className="text-tertiary">
@@ -100,12 +100,12 @@ export function EventList<T extends PlanningEntry>(props: EventListProps<T>) {
                     <p
                       className={cx(
                         'break-words',
-                        e.busy ? 'italic' : 'font-semibold text-md text-primary',
+                        e.busy ? 'italic' : 'text-md text-primary font-semibold',
                       )}
                     >
                       {e.busy ? t('events.busy') : (renderTitle?.(e) ?? e.title)}
                     </p>
-                    {place && <p className="break-words text-tertiary">{place}</p>}
+                    {place && <p className="text-tertiary break-words">{place}</p>}
                     {!e.busy && e.external_guests_allowed && (
                       <p className="mt-1">
                         <StatusBadge tone="success" dot={false}>

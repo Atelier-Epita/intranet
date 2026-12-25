@@ -100,13 +100,13 @@ function PresetRow({ preset, onEdit }: { preset: ProjectPreset; onEdit: () => vo
     if (ok) remove.mutate();
   }
   return (
-    <li className="flex items-start gap-3 rounded-lg p-3 ring-1 ring-secondary ring-inset">
+    <li className="ring-secondary flex items-start gap-3 rounded-lg p-3 ring-1 ring-inset">
       <button
         type="button"
         onClick={onEdit}
-        className="flex min-w-0 flex-1 cursor-pointer flex-col gap-0.5 rounded text-left text-sm outline-focus-ring focus-visible:outline-2"
+        className="outline-focus-ring flex min-w-0 flex-1 cursor-pointer flex-col gap-0.5 rounded text-left text-sm focus-visible:outline-2"
       >
-        <span className="flex flex-wrap items-center gap-2 font-semibold text-primary">
+        <span className="text-primary flex flex-wrap items-center gap-2 font-semibold">
           {preset.name}
           {preset.is_default && (
             <StatusBadge dot={false}>{t('projects.presets.usual')}</StatusBadge>

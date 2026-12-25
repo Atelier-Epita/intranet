@@ -40,7 +40,7 @@ export function DocumentsGate({ children }: { children: ReactNode }) {
         <SignDocument key={doc.id} doc={doc} onFailure={onFailure} />
         {failed && (
           <div className="flex flex-wrap items-center gap-3">
-            <p className="text-sm text-tertiary">{t('documents.gate.unavailable')}</p>
+            <p className="text-tertiary text-sm">{t('documents.gate.unavailable')}</p>
             <Button size="sm" color="secondary" onPress={() => setSkipped(true)}>
               {t('documents.gate.skip')}
             </Button>

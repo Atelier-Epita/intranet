@@ -183,6 +183,37 @@ func TestOrderEvents(t *testing.T) {
 	s.must(s.Production.OrderChanged(s.ctx, production.OrderEvent{}))
 }
 
+// TestRefusedSyncStoresNothing: a project naming an order its caller may not read learns nothing of it.
+func TestRefusedSyncStoresNothing(t *testing.T) {
+	s := newSale(t, 1)
+	event := production.OrderEvent{OrderID: s.order, Number: "C-1", Status: "closed", Revision: 3, At: s.Clock.Now()}
+	s.Sales.Err = problem.Forbidden("no").WithCode("order_forbidden")
+	_, err := s.Production.Sync(s.ctx, s.p)
+	s.refused(err, "order_forbidden")
+	if n, err := s.Store.Production.CountDocuments(s.ctx, bson.D{}); err != nil || n != 0 {
+		t.Fatalf("%d states stored %v", n, err)
+	}
+	// States stored by older versions keep following the order, without showing it.
+	_, err = s.Store.Production.InsertOne(s.ctx, production.State{ID: s.p.ID, SiteID: "paris", OrderID: s.order, Order: production.Order{ID: s.order}, Lines: []production.Line{}})
+	s.must(err)
+	s.must(s.Production.OrderChanged(s.ctx, event))
+	if o := s.overview(); o.Order.Status != "" || o.Order.Number != "" || o.Order.Revision != 0 || o.Locked {
+		t.Fatalf("order shown %+v", o.Order)
+	}
+}
+
+// TestFirstSyncKeepsEvents: an event received while the first plan is read is not lost.
+func TestFirstSyncKeepsEvents(t *testing.T) {
+	s := newSale(t, 1)
+	s.Sales.During = func() {
+		s.must(s.Production.OrderChanged(s.ctx, production.OrderEvent{OrderID: s.order, Status: "cancelled", Revision: 1, At: s.Clock.Now()}))
+	}
+	s.sync()
+	if o := s.overview(); !o.Locked {
+		t.Fatal("event lost")
+	}
+}
+
 func TestCodeCollision(t *testing.T) {
 	s := newSale(t, 2)
 	codes := []string{production.NewCode(), production.NewCode()}

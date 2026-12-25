@@ -39,7 +39,7 @@ export function NotificationBell() {
           <Bell01 className="size-5" aria-hidden="true" />
           <span className="sr-only">{t('notifications.label')}</span>
           {unread > 0 && (
-            <span className="absolute top-0.5 right-0.5 min-w-[1.125rem] rounded-full bg-brand-500 px-1 font-bold text-[0.6875rem] text-black leading-[1.125rem]">
+            <span className="bg-brand-500 absolute top-0.5 right-0.5 min-w-[1.125rem] rounded-full px-1 text-[0.6875rem] leading-[1.125rem] font-bold text-black">
               <span aria-hidden="true">{unread > 99 ? '99+' : unread}</span>
               <span className="sr-only">{t('notifications.unread', { count: unread })}</span>
             </span>
@@ -49,12 +49,12 @@ export function NotificationBell() {
     >
       {(close) => (
         <div className="flex flex-col">
-          <div className="flex items-center justify-between gap-2 border-secondary border-b px-4 py-3">
-            <h2 className="font-semibold text-md text-primary">{t('notifications.label')}</h2>
+          <div className="border-secondary flex items-center justify-between gap-2 border-b px-4 py-3">
+            <h2 className="text-md text-primary font-semibold">{t('notifications.label')}</h2>
             {unread > 0 && (
               <button
                 type="button"
-                className="cursor-pointer rounded-md px-2 py-1 font-semibold text-brand-secondary text-sm hover:bg-primary_hover disabled:opacity-50"
+                className="text-brand-secondary hover:bg-primary_hover cursor-pointer rounded-md px-2 py-1 text-sm font-semibold disabled:opacity-50"
                 disabled={markAllRead.isPending}
                 onClick={() => markAllRead.mutate()}
               >
@@ -77,7 +77,7 @@ export function NotificationBell() {
               </div>
             )}
             {recent.isSuccess && items.length === 0 && (
-              <p className="py-6 text-center text-sm text-tertiary">{t('notifications.empty')}</p>
+              <p className="text-tertiary py-6 text-center text-sm">{t('notifications.empty')}</p>
             )}
             {items.length > 0 && (
               <ul className="max-h-[22rem] overflow-y-auto">
@@ -95,7 +95,7 @@ export function NotificationBell() {
           <Link
             to="/app/notifications"
             onClick={close}
-            className="border-secondary border-t px-4 py-3 text-center font-semibold text-brand-secondary text-sm hover:bg-primary_hover"
+            className="border-secondary text-brand-secondary hover:bg-primary_hover border-t px-4 py-3 text-center text-sm font-semibold"
           >
             {t('notifications.seeAll')}
           </Link>

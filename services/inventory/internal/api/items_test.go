@@ -227,6 +227,25 @@ func TestProjectScope(t *testing.T) {
 	}
 }
 
+// TestDetachNeedsTheSite: leaving a project gives the item to the site, one by one or in bulk.
+func TestDetachNeedsTheSite(t *testing.T) {
+	e := newAPI(t)
+	id := e.id(itemsURL, map[string]any{"kind": "tool", "name": "Scie", "site_id": "paris", "project_id": "p1"})
+	e.grant(PermRead)
+	e.authz.Grant(testenv.User, PermUpdate, onProject("p1"))
+	e.authz.Grant(other, PermUpdate, onSite("paris"))
+	bulk := map[string]any{"ids": []string{id}, "action": "update", "patch": map[string]any{"project_id": ""}}
+	e.expect(http.StatusForbidden, http.MethodPatch, itemsURL+"/"+id, map[string]any{"project_id": ""})
+	if rs := e.bulk(bulk); rs[0].Error != "forbidden" {
+		t.Fatalf("bulk %+v", rs)
+	}
+	e.user = other
+	if rs := e.bulk(bulk); !rs[0].OK {
+		t.Fatalf("bulk on the site %+v", rs)
+	}
+	e.expect(http.StatusOK, http.MethodPatch, itemsURL+"/"+id, map[string]any{"project_id": ""})
+}
+
 func TestReservationsAPI(t *testing.T) {
 	e := newAPI(t)
 	id := e.id("/v1/inventory/items", map[string]any{"kind": "consumable", "name": "Sweat blanc", "site_id": "paris", "unit": "piece",

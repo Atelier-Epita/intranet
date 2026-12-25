@@ -40,7 +40,7 @@ export function ItemNotes({ item, canEdit, onChanged }: Props) {
       }
     >
       {draft === undefined ? (
-        item.notes && <p className="whitespace-pre-line break-words text-sm">{item.notes}</p>
+        item.notes && <p className="text-sm break-words whitespace-pre-line">{item.notes}</p>
       ) : (
         <>
           <TextAreaField

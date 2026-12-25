@@ -8,7 +8,7 @@ import type { CatalogPermission, Grant } from '../../api/authzTypes';
 import type { Site } from '../../api/types';
 import { useErrorMessage } from '../../components/form/errors';
 import { StatusBadge } from '../../components/StatusBadge';
-import { parseGrantResource, permissionParts } from '../../lib/arn';
+import { covers, parseGrantResource, permissionParts } from '../../lib/arn';
 import { AddGrantModal } from './AddGrantModal';
 import { useRangeSelect } from './useRangeSelect';
 
@@ -21,6 +21,8 @@ export interface GrantsEditorProps {
   /** Server field errors keyed `grants.<index>[.field]`. */
   errors?: Record<string, string>;
   readOnly?: boolean;
+  /** Lets wildcards be granted. */
+  wildcards?: boolean;
 }
 
 /**
@@ -35,11 +37,11 @@ export function GrantsEditor({
   sites,
   errors = {},
   readOnly,
+  wildcards,
 }: GrantsEditorProps) {
   const { t } = useTranslation();
   const message = useErrorMessage();
   const [adding, setAdding] = useState(false);
-  const flags = new Map(permissions.map((p) => [p.name, p]));
   const key = (g: Grant) => `${g.permission}|${g.resource}`;
   const serviceOf = (g: Grant) => permissionParts(g.permission).service;
   const services = [...new Set(value.map(serviceOf))].sort();
@@ -47,7 +49,9 @@ export function GrantsEditor({
     services.flatMap((s) => value.filter((g) => serviceOf(g) === s).map(key)),
   );
   const serviceLabel = (service: string) =>
-    t(`grants.services.${service}` as 'grants.services.members', { defaultValue: service });
+    service === '*'
+      ? t('grants.all')
+      : t(`grants.services.${service}` as 'grants.services.members', { defaultValue: service });
   const siteName = (id?: string) => sites.find((s) => s.id === id)?.name ?? id;
 
   function scopeText(resource: string) {
@@ -59,25 +63,25 @@ export function GrantsEditor({
 
   return (
     <div className="flex flex-col gap-4" data-ui>
-      {value.length === 0 && <p className="text-sm text-tertiary">{t('grants.empty')}</p>}
+      {value.length === 0 && <p className="text-tertiary text-sm">{t('grants.empty')}</p>}
       <div className="flex flex-col gap-4" {...rangeProps}>
         {services.map((service) => (
           <section
             key={service}
             aria-label={serviceLabel(service)}
-            className="rounded-xl ring-1 ring-secondary"
+            className="ring-secondary rounded-xl ring-1"
           >
-            <h4 className="border-secondary border-b px-4 py-2 font-semibold text-primary text-sm">
+            <h4 className="border-secondary text-primary border-b px-4 py-2 text-sm font-semibold">
               {serviceLabel(service)}
             </h4>
-            <ul className="divide-y divide-secondary">
+            <ul className="divide-secondary divide-y">
               {value.map((grant, index) => {
                 if (serviceOf(grant) !== service) return null;
                 const error =
                   errors[`grants.${index}`] ??
                   errors[`grants.${index}.resource`] ??
                   errors[`grants.${index}.permission`];
-                const flag = flags.get(grant.permission);
+                const given = permissions.filter((p) => covers(grant.permission, p.name));
                 return (
                   <li
                     key={key(grant)}
@@ -91,14 +95,14 @@ export function GrantsEditor({
                       />
                     )}
                     <div className="min-w-0 flex-1">
-                      <code className="break-all text-primary text-sm">{grant.permission}</code>
+                      <code className="text-primary text-sm break-all">{grant.permission}</code>
                       <p className="text-tertiary text-xs">{scopeText(grant.resource)}</p>
                       {error && <p className="text-error-primary text-xs">{message(error)}</p>}
                     </div>
-                    {flag?.elevated && (
+                    {given.some((p) => p.elevated) && (
                       <StatusBadge tone="warning">{t('grants.elevated')}</StatusBadge>
                     )}
-                    {flag?.sensitive && (
+                    {given.some((p) => p.sensitive) && (
                       <StatusBadge tone="error">{t('grants.sensitive')}</StatusBadge>
                     )}
                     {!readOnly && (
@@ -141,6 +145,7 @@ export function GrantsEditor({
         <AddGrantModal
           permissions={permissions}
           sites={sites}
+          wildcards={wildcards}
           onClose={() => setAdding(false)}
           onAdd={(grants) => {
             const fresh = grants.filter((n) => !value.some((g) => key(g) === key(n)));

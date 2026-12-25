@@ -6,6 +6,7 @@ import (
 	"crypto/x509"
 	"encoding/base64"
 	"encoding/pem"
+	"strings"
 	"testing"
 	"time"
 )
@@ -54,6 +55,22 @@ func TestLoadErrors(t *testing.T) {
 		t.Setenv("BANK_PROVIDERS", "enablebanking")
 		if _, err := Load(); err == nil {
 			t.Fatal("missing key accepted")
+		}
+	})
+	t.Run("mock provider in production", func(t *testing.T) {
+		base(t)
+		t.Setenv("APP_ENV", "production")
+		const refused = "mock provider"
+		if _, err := Load(); err == nil || !strings.Contains(err.Error(), refused) {
+			t.Fatalf("default provider: %v", err)
+		}
+		t.Setenv("BANK_PROVIDERS", "wise,mock")
+		if _, err := Load(); err == nil || !strings.Contains(err.Error(), refused) {
+			t.Fatalf("mock next to a real provider: %v", err)
+		}
+		t.Setenv("BANK_PROVIDERS", "wise")
+		if _, err := Load(); err != nil && strings.Contains(err.Error(), refused) {
+			t.Fatalf("wise only: %v", err)
 		}
 	})
 	t.Run("missing secrets", func(t *testing.T) {

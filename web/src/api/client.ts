@@ -52,6 +52,15 @@ export function setUnauthorizedHandler(handler: ((path: string) => void) | undef
   onUnauthorized = handler;
 }
 
+type ServerHeaders = () => Record<string, string> | undefined;
+
+let serverHeaders: ServerHeaders | undefined;
+
+/** Registers the headers added to the calls of the SSR server; never used in the browser. */
+export function setServerHeaders(headers: ServerHeaders | undefined): void {
+  serverHeaders = headers;
+}
+
 async function toProblem(res: Response): Promise<Problem> {
   const fallback: Problem = {
     type: 'about:blank',
@@ -75,7 +84,7 @@ function encodeBody(body: unknown, headers: Record<string, string>): BodyInit | 
 }
 
 async function send(path: string, options: RequestOptions, accept: string): Promise<Response> {
-  const headers: Record<string, string> = { Accept: accept };
+  const headers: Record<string, string> = { ...serverHeaders?.(), Accept: accept };
   const body = encodeBody(options.body, headers);
   if (isAdminMode()) headers['X-Atl-Admin-Mode'] = '1';
 

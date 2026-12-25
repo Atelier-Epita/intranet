@@ -25,7 +25,7 @@ export function EventItemsPicker({ value, onChange, site }: EventItemsPickerProp
 
   return (
     <fieldset className="flex min-w-0 flex-col gap-3">
-      <legend className="mb-2 font-medium text-secondary text-sm">
+      <legend className="text-secondary mb-2 text-sm font-medium">
         {t('eventsApp.fields.items')}
       </legend>
       {readable && (
@@ -49,7 +49,7 @@ export function EventItemsPicker({ value, onChange, site }: EventItemsPickerProp
         />
       )}
       {value.length === 0 ? (
-        <p className="text-sm text-tertiary">{t('eventsApp.items.none')}</p>
+        <p className="text-tertiary text-sm">{t('eventsApp.items.none')}</p>
       ) : (
         <RemovableBadges
           label={t('eventsApp.items.selected')}

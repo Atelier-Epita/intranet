@@ -85,6 +85,11 @@ describe('AccountingPage', () => {
     const api = mockApi({
       ...financeBase,
       'GET /v1/finance/journal': page([journalEntry]),
+      'GET /v1/finance/journal/closing': {
+        fiscal_year: 2026,
+        end_date: '2026-12-31',
+        closable: false,
+      },
       'GET /v1/finance/exports/fec': () => new Response('FEC'),
     });
     renderWithRouter(<AccountingPage />, {
@@ -106,8 +111,41 @@ describe('AccountingPage', () => {
     expect(api.find('GET /v1/finance/exports/fec')[0]?.query.get('site')).toBe('paris');
   });
 
+  it('closes an ended fiscal year after a warning', async () => {
+    const user = userEvent.setup();
+    let closed_at: string | undefined;
+    const closing = () => ({
+      fiscal_year: 2025,
+      end_date: '2025-12-31',
+      closable: !closed_at,
+      closed_at,
+    });
+    const api = mockApi({
+      ...financeBase,
+      'GET /v1/finance/journal': page([journalEntry]),
+      'GET /v1/finance/journal/closing': closing,
+      'POST /v1/finance/journal/closing': () => {
+        closed_at = '2026-10-02T10:00:00Z';
+        return closing();
+      },
+    });
+    renderWithRouter(<AccountingPage />, {
+      permissions: [Permissions.exportRun, Permissions.journalClose],
+    });
+    await user.click(await screen.findByRole('button', { name: /Clôturer l'exercice/ }));
+    const dialog = await screen.findByRole('dialog', { name: /Clôturer l'exercice/ });
+    expect(within(dialog).getByText(/La clôture est définitive/)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: /Clôturer l'exercice/ }));
+    expect(await screen.findByText(/Exercice clos le/)).toBeInTheDocument();
+    expect(api.find('POST /v1/finance/journal/closing')[0]?.query.get('site')).toBe('paris');
+  });
+
   it('reports a step-up requirement', async () => {
-    mockApi({ ...financeBase, 'GET /v1/finance/journal': () => problem(403, 'step_up_required') });
+    mockApi({
+      ...financeBase,
+      'GET /v1/finance/journal': () => problem(403, 'step_up_required'),
+      'GET /v1/finance/journal/closing': () => problem(403, 'step_up_required'),
+    });
     renderWithRouter(<AccountingPage />, { permissions: [Permissions.exportRun] });
     expect(await screen.findByRole('button', { name: 'Valider mon identité' })).toBeInTheDocument();
   });

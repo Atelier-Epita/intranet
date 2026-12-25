@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 
@@ -17,10 +18,20 @@ import (
 
 const mimePDF = "application/pdf"
 
+// changesQuotes reports whether a route changes what quotes show, their bank details included: these ask for a
+// step-up, the lists and previews do not.
+func changesQuotes(c *gin.Context) bool {
+	return c.Request.Method != http.MethodGet && !strings.HasSuffix(c.FullPath(), "/preview")
+}
+
 func (h *Handler) registerTemplates(g *gin.RouterGroup) {
 	g.Use(func(c *gin.Context) {
 		ctx := c.Request.Context()
-		if err := h.authz(ctx).Check(ctx, access.TemplateManage, access.Collection(access.TypeTemplate, arn.Wildcard)); err != nil {
+		err := h.authz(ctx).Check(ctx, access.TemplateManage, access.Collection(access.TypeTemplate, arn.Wildcard))
+		if err != nil && problem.From(err).Code == "step_up_required" && !changesQuotes(c) {
+			err = nil // the caller holds the permission
+		}
+		if err != nil {
 			httpx.Fail(c, err)
 			c.Abort()
 		}

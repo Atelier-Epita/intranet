@@ -18,6 +18,10 @@ func TestLoad(t *testing.T) {
 		c.Google.Enabled() || c.Keycloak.Enabled() || c.Keycloak.GoogleIDP != "google" || c.MongoDatabase != "members" {
 		t.Fatalf("defaults: %+v", c)
 	}
+	if u := c.OwnData; u.Audit != "http://localhost:8083" || u.Devices != "http://localhost:8094" ||
+		u.Inventory != "http://localhost:8085" || u.Sales != "http://localhost:8095" {
+		t.Fatalf("services of the export: %+v", u)
+	}
 	t.Setenv("HTTP_ADDR", ":9000")
 	if c, _ := Load(); c.HTTPAddr != ":9000" {
 		t.Fatal("HTTP_ADDR override")

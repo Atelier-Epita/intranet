@@ -82,3 +82,9 @@ def test_runner_errors(monkeypatch, behaviour):
 @pytest.mark.skipif(shutil.which("tesseract") is None, reason="tesseract not installed")
 def test_real_tesseract_languages():
     assert ocr.Tesseract().languages()
+
+
+def test_parse_tsv_bounds_lines():
+    words = "".join(f"5\t1\t1\t1\t1\t{i}\t0\t0\t5\t5\t90\tAAAAAAAAA\n" for i in range(10_000))
+    (line,) = ocr.parse_tsv(TSV.splitlines(keepends=True)[0] + words)
+    assert len(line.text) == ocr.MAX_LINE_CHARS

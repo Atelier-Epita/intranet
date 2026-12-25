@@ -75,7 +75,7 @@ See [security](./security.md).
 - A global role may be mapped to a Keycloak role.
 - API keys for users and projects, multiple per owner, scoped, IP restricted, logged like a user.
 - Login history stored.
-- Seeded roles: Bureau, Trésorier, Coordinateur, Lab Manager, Membre, Invité.
+- Seeded roles: Super-administrateur (every permission), Bureau, Trésorier, Coordinateur, Lab Manager, Membre, Invité.
 
 ## Project management
 

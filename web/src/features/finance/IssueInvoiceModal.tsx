@@ -33,7 +33,7 @@ export function IssueInvoiceModal({
     retry: false,
   });
   const issue = useMutation({
-    mutationFn: () => retry(() => issueInvoice(invoice.id)),
+    mutationFn: () => retry(() => issueInvoice(invoice.id, invoice.version)),
     onSuccess: (issued) => {
       toast.success(t('finance.invoices.issued'));
       onClose();
@@ -94,7 +94,7 @@ function Report({ report }: { report: InvoiceChecks }) {
         <Callout tone="success">{t('finance.eInvoicing.complete')}</Callout>
       )}
       {report.regime && (
-        <p className="text-sm text-tertiary">
+        <p className="text-tertiary text-sm">
           {t(`finance.eInvoicing.regimes.${report.regime}`)}{' '}
           {report.platform && t('finance.eInvoicing.willSend')}
         </p>

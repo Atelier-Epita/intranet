@@ -42,7 +42,7 @@ export function HomePage({ now, events }: HomePageProps) {
 
   return (
     <div className={`${PUBLIC_WRAP} home flex flex-col gap-4 py-4`} data-ui>
-      {onPoles && <h1 className="font-bold text-2xl text-ink lg:hidden">{t('site.nav.poles')}</h1>}
+      {onPoles && <h1 className="text-ink text-2xl font-bold lg:hidden">{t('site.nav.poles')}</h1>}
 
       <div className="home-intro flex flex-col gap-4 lg:grid lg:grid-cols-[0.75fr_1.25fr] lg:items-center lg:gap-8">
         <section
@@ -56,7 +56,7 @@ export function HomePage({ now, events }: HomePageProps) {
             </h1>
             <HeroGear />
             <p className={`${LEAD} max-lg:order-2 max-lg:mt-3`}>{t('site.lead')}</p>
-            <p className="home-invite mt-2 max-w-[52ch] text-ink-muted text-sm max-lg:hidden">
+            <p className="home-invite text-ink-muted mt-2 max-w-[52ch] text-sm max-lg:hidden">
               {t('site.recruitmentLead')}
             </p>
           </div>

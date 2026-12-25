@@ -1,14 +1,17 @@
-import { act, fireEvent, screen, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { isAdminMode } from '../api/adminMode';
 import type { Me } from '../api/types';
 import { PrefsProvider } from '../components/PrefsProvider';
+import { Toaster } from '../components/toast';
 import { createCan, Permissions } from '../lib/permissions';
 import { jsonResponse, renderWithI18n } from '../test/render';
 import { routerMock } from '../test/routerMock';
 import { SearchBar } from './SearchBar';
 import { SideNav } from './SideNav';
+import { browser } from './signOut';
 import { UserMenu } from './UserMenu';
 
 vi.mock('@tanstack/react-router', async () =>
@@ -106,11 +109,24 @@ describe('SideNav', () => {
 });
 
 describe('UserMenu', () => {
+  /** Answers by path; the rest is 404. */
+  function api(routes: Record<string, () => Response | Promise<Response>>) {
+    fetchMock.mockImplementation(async (input) => {
+      const answer = routes[new URL(String(input)).pathname];
+      return answer ? answer() : jsonResponse({ title: 'x', status: 404 }, { status: 404 });
+    });
+  }
+
+  beforeEach(() => routerMock.navigate.mockClear());
+
   function renderMenu(user: Me = me) {
     return renderWithI18n(
-      <PrefsProvider initialTheme="light">
-        <UserMenu me={user} />
-      </PrefsProvider>,
+      <QueryClientProvider client={new QueryClient()}>
+        <PrefsProvider initialTheme="light">
+          <UserMenu me={user} />
+          <Toaster />
+        </PrefsProvider>
+      </QueryClientProvider>,
     );
   }
 
@@ -137,12 +153,50 @@ describe('UserMenu', () => {
   });
 
   it('hides admin mode when not allowed and logs out', async () => {
-    fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
-    renderMenu({ ...me, can_admin_mode: false, avatar_url: '/a.webp' });
+    sessionStorage.setItem('atl-borrowing-draft', '{}');
+    api({ '/v1/auth/logout': () => new Response(null, { status: 204 }) });
+    renderMenu({ ...me, can_admin_mode: false });
     await userEvent.click(screen.getByRole('button', { name: /Menu utilisateur/ }));
     expect(screen.queryByRole('switch')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Se déconnecter' }));
-    expect(String(fetchMock.mock.calls[0]?.[0])).toContain('/v1/auth/logout');
-    expect(routerMock.navigate).toHaveBeenCalledWith({ to: '/' });
+    await waitFor(() => expect(routerMock.navigate).toHaveBeenCalledWith({ to: '/' }));
+    expect(sessionStorage.getItem('atl-borrowing-draft')).toBeNull();
+  });
+
+  it('follows the logout page of the identity provider', async () => {
+    const assign = vi.spyOn(browser, 'assign').mockImplementation(() => {});
+    api({ '/v1/auth/logout': () => jsonResponse({ end_session_url: 'https://idp.test/out?a=1' }) });
+    renderMenu();
+    await userEvent.click(screen.getByRole('button', { name: /Menu utilisateur/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Se déconnecter' }));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith('https://idp.test/out?a=1'));
+    expect(routerMock.navigate).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['the network fails', () => Promise.reject(new TypeError('offline'))],
+    ['the server fails', () => jsonResponse({ title: 'Down', status: 503 }, { status: 503 })],
+  ])('says so and stays signed in when %s', async (_, answer) => {
+    sessionStorage.setItem('atl-borrowing-draft', '{}');
+    api({ '/v1/auth/logout': answer });
+    renderMenu();
+    await userEvent.click(screen.getByRole('button', { name: /Menu utilisateur/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Se déconnecter' }));
+    expect(await screen.findByText('La déconnexion a échoué')).toBeInTheDocument();
+    expect(routerMock.navigate).not.toHaveBeenCalled();
+    expect(sessionStorage.getItem('atl-borrowing-draft')).toBe('{}');
+  });
+
+  it('shows the intranet photo, never the picture of the login provider', async () => {
+    api({
+      '/v1/members/me': () => jsonResponse({ id: 'kc-1', avatar_key: 'f1' }),
+      '/v1/files/f1/url': () => jsonResponse({ url: 'https://s3.test/f1' }),
+    });
+    const { container } = renderMenu({ ...me, avatar_url: 'https://lh3.googleusercontent.com/a' });
+    await waitFor(() =>
+      expect(container.querySelector('img')).toHaveAttribute('src', 'https://s3.test/f1'),
+    );
+    expect(container.innerHTML).not.toContain('googleusercontent');
+    expect(container.querySelector('img')).toHaveAttribute('referrerpolicy', 'no-referrer');
   });
 });

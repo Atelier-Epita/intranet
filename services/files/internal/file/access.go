@@ -91,6 +91,20 @@ func Permission(owner arn.ARN, write bool) (string, error) {
 	return name, nil
 }
 
+// ownerDecides lists the owner types whose rule is stricter than the permission derived from the ARN: private
+// events need their full view, production items their own permissions, borrowing sheets and the documents of finance
+// depend on their state.
+var ownerDecides = map[string]bool{"events.event": true, "projects.item": true, "borrowing.sheet": true,
+	"finance.invoice": true, "finance.quote": true}
+
+// ownerDeletes lists the owner types whose service decides each deletion, knowing the file. The delegates of the
+// others only know reads and writes.
+var ownerDeletes = map[string]bool{"borrowing.sheet": true, "borrowing.signature": true,
+	"finance.invoice": true, "finance.quote": true, "finance.purchase": true, "finance.expense": true}
+
+// ownerType returns "<service>.<type>" of the owner.
+func (a Access) ownerType() string { return a.Owner.Service + "." + a.Owner.Leaf().Type }
+
 // Strings returns the parents as strings.
 func (a Access) Strings() []string {
 	out := make([]string, len(a.Parents))

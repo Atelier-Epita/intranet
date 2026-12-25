@@ -30,7 +30,7 @@ function useColumns(lang: string): Column<DashboardRow>[] {
         <Link
           to="/app/sales/orders"
           search={{ panel: 'order', id: r.order_id }}
-          className="font-medium text-brand-secondary hover:underline"
+          className="text-brand-secondary font-medium hover:underline"
         >
           {r.number}
         </Link>
@@ -46,7 +46,7 @@ function useColumns(lang: string): Column<DashboardRow>[] {
       header: t('sales.dashboard.delivery'),
       hideBelow: 'sm',
       cell: (r) => (
-        <span className={r.late ? 'font-medium text-error-primary' : undefined}>
+        <span className={r.late ? 'text-error-primary font-medium' : undefined}>
           {r.delivery_date ? formatDate(r.delivery_date, lang) : '—'}
           {r.late && ` · ${t('sales.dashboard.lateFlag')}`}
         </span>
@@ -107,7 +107,7 @@ function Summary({ d, lang }: { d: Dashboard; lang: string }) {
     ['rework', `${d.failed_units} / ${d.units} (${formatRate(d.rework_bp, lang)})`],
   ] as const;
   return (
-    <div className="mb-6 grid @3xl:grid-cols-3 @md:grid-cols-2 gap-3">
+    <div className="mb-6 grid gap-3 @md:grid-cols-2 @3xl:grid-cols-3">
       {tiles.map(([key, value, tone]) => (
         <StatCard key={key} label={t(`sales.dashboard.${key}`)} value={value} tone={tone} />
       ))}

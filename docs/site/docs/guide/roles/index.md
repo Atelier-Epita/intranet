@@ -36,6 +36,24 @@ Onglet **Titulaires** du rôle, ou **Administration** → **Attributions** (`aut
 - **Attribuer le rôle** : cherchez les membres, cochez-les, puis **Attribuer à N membres**.
 - Pour retirer : cochez les titulaires, puis **Retirer à N titulaires**.
 
+### Ce que vous pouvez donner
+
+Vous ne pouvez créer, modifier, supprimer, attribuer ou retirer un rôle que si vous avez **toutes** ses permissions, sur
+une portée au moins aussi large. Le Bureau ne peut donc pas donner le rôle Trésorier. La même règle vaut pour les clés
+d'API d'un projet.
+
+Le rôle **Super-administrateur** a toutes les permissions : lui seul peut gérer tous les rôles. Donnez-le à une ou deux
+personnes. Le premier est nommé dans Keycloak, avec le rôle `intranet-superadmin`.
+
+### Donner toutes les permissions
+
+Dans **Ajouter une permission**, **Toutes les permissions** (`*`) couvre tout l'intranet et **Tout : (module)**
+(`finance.*`) couvre un module, sur toute l'organisation ou un site. Les permissions ajoutées par les prochaines versions
+sont incluses. Il faut donc avoir soi-même une telle permission pour la donner : en pratique, être
+super-administrateur.
+
+### Rôles Keycloak
+
 Avec un **Rôle Keycloak associé**, les personnes qui ont ce rôle dans Keycloak reçoivent automatiquement celui de
 l'intranet. Ces attributions, marquées « Via Keycloak », se retirent dans Keycloak.
 

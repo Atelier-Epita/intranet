@@ -117,6 +117,11 @@ type Common struct {
 	MetricsAddr  string
 	LogLevel     string
 	OTLPEndpoint string
+	// InternalCAFile is a PEM bundle trusted by the HTTPS calls, next to the system authorities.
+	InternalCAFile string
+	// AllowInsecureInternal accepts clear or unauthenticated internal connections in production, for
+	// clusters whose network encrypts them.
+	AllowInsecureInternal bool
 }
 
 // LoadCommon reads the settings shared by every service, listening on :8080 and :9090 by default.
@@ -133,6 +138,9 @@ func LoadCommonAt(l *Loader, service, httpAddr, metricsAddr string) Common {
 		MetricsAddr:  l.String("METRICS_ADDR", metricsAddr),
 		LogLevel:     l.String("LOG_LEVEL", "info"),
 		OTLPEndpoint: l.String("OTEL_EXPORTER_OTLP_ENDPOINT", ""),
+
+		InternalCAFile:        l.String("INTERNAL_CA_FILE", ""),
+		AllowInsecureInternal: l.Bool("ALLOW_INSECURE_INTERNAL", false),
 	}
 	switch c.Env {
 	case EnvDevelopment, EnvTest, EnvProduction:
@@ -148,21 +156,32 @@ func (c Common) IsProduction() bool { return c.Env == EnvProduction }
 // Backend holds the settings shared by the services with a database, Kafka and authz.
 type Backend struct {
 	Common
-	KafkaBrokers  []string
-	PrincipalKey  string
-	AuthzURL      string
-	MongoURI      string
-	MongoDatabase string
+	Kafka Kafka
+	// PrincipalKey is the public key of the gateway, PrincipalServiceKeys those of the services ("name=key").
+	PrincipalKey         string
+	PrincipalServiceKeys []string
+	// PrincipalSigningKey is the private key of the service, "" when it signs nothing.
+	PrincipalSigningKey string
+	AuthzURL            string
+	MongoURI            string
+	MongoDatabase       string
 }
 
 // LoadBackend reads Backend; the database is named after the service unless MONGO_DATABASE is set.
 func LoadBackend(l *Loader, service, httpAddr, metricsAddr string) Backend {
 	return Backend{
-		Common:        LoadCommonAt(l, service, httpAddr, metricsAddr),
-		KafkaBrokers:  l.List("KAFKA_BROKERS", []string{"localhost:19092"}),
-		PrincipalKey:  l.Require("PRINCIPAL_PUBLIC_KEY"),
-		AuthzURL:      l.String("AUTHZ_URL", "http://localhost:8081"),
-		MongoURI:      l.String("MONGO_URI", "mongodb://localhost:27017/?directConnection=true"),
-		MongoDatabase: l.String("MONGO_DATABASE", service),
+		Common:               LoadCommonAt(l, service, httpAddr, metricsAddr),
+		Kafka:                LoadKafka(l),
+		PrincipalKey:         l.Require("PRINCIPAL_PUBLIC_KEY"),
+		PrincipalServiceKeys: l.List("PRINCIPAL_SERVICE_KEYS", nil),
+		PrincipalSigningKey:  l.String("PRINCIPAL_SIGNING_KEY", ""),
+		AuthzURL:             l.String("AUTHZ_URL", "http://localhost:8081"),
+		MongoURI:             l.String("MONGO_URI", "mongodb://localhost:27017/?directConnection=true"),
+		MongoDatabase:        l.String("MONGO_DATABASE", service),
 	}
+}
+
+// Validate refuses the settings that are unsafe in production.
+func (b Backend) Validate() error {
+	return errors.Join(b.ValidateServiceKeys(b.PrincipalServiceKeys), b.ValidateKafka(b.Kafka))
 }

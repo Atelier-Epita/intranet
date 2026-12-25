@@ -90,7 +90,7 @@ function IdPhoto({ personId }: { personId: string }) {
     <div className="flex flex-col gap-2">
       {url ? (
         <img
-          className="max-h-64 w-full max-w-sm rounded-xl object-contain ring-1 ring-secondary"
+          className="ring-secondary max-h-64 w-full max-w-sm rounded-xl object-contain ring-1"
           src={url}
           alt={t('borrowing.person.photoAlt')}
           onLoad={revoke}
@@ -140,7 +140,7 @@ function IdentityEdit(props: { person: Person; identity: Identity; onSaved: () =
   });
 
   return (
-    <div className="flex flex-col gap-3 border-secondary border-t pt-3">
+    <div className="border-secondary flex flex-col gap-3 border-t pt-3">
       <Button
         size="sm"
         color="secondary"
@@ -156,7 +156,7 @@ function IdentityEdit(props: { person: Person; identity: Identity; onSaved: () =
         onCapture={(f) => photo.mutate(f)}
       />
       {photo.isSuccess && (
-        <p role="status" className="text-sm text-success-primary">
+        <p role="status" className="text-success-primary text-sm">
           {t('borrowing.identity.photoReplaced')}
         </p>
       )}

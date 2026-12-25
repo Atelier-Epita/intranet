@@ -40,7 +40,7 @@ export function MembersTab({ guildId }: { guildId: string }) {
           items.length === 0 ? (
             <EmptyState compact icon={Users01} title={t('discord.members.empty')} />
           ) : (
-            <ul className="flex flex-col divide-y divide-secondary rounded-xl ring-1 ring-secondary">
+            <ul className="divide-secondary ring-secondary flex flex-col divide-y rounded-xl ring-1">
               {items.map((m) => (
                 <MemberRow key={m.user_id} member={m} byId={byId} />
               ))}
@@ -61,16 +61,11 @@ function MemberRow({ member, byId }: { member: DiscordMember; byId: Map<string, 
     .sort((a, b) => b.position - a.position);
   return (
     <li className="flex items-start gap-3 px-4 py-3">
-      <Avatar
-        size="sm"
-        src={member.avatar_url || undefined}
-        alt={name}
-        initials={initials(name)}
-        className="shrink-0"
-      />
+      {/* Initials only: a picture would tell Discord who is looked at, and by whom. */}
+      <Avatar size="sm" initials={initials(name)} className="shrink-0" />
       <div className="min-w-0 flex-1">
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="truncate font-medium text-primary text-sm">{name}</span>
+          <span className="text-primary truncate text-sm font-medium">{name}</span>
           {member.bot && (
             <StatusBadge tone="blue" dot={false}>
               {t('discord.members.bot')}
@@ -78,7 +73,7 @@ function MemberRow({ member, byId }: { member: DiscordMember; byId: Map<string, 
           )}
           {member.linked && <StatusBadge tone="success">{t('discord.members.linked')}</StatusBadge>}
         </p>
-        <p className="truncate text-tertiary text-xs">@{member.username}</p>
+        <p className="text-tertiary truncate text-xs">@{member.username}</p>
         {roles.length > 0 && (
           <div className="mt-1.5 flex flex-wrap gap-1.5">
             {roles.map((r) => (

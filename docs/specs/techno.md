@@ -68,6 +68,7 @@ Only lightweight self-hosted models (old hardware, no GPU).
 
 - lefthook (git hooks)
 - golangci-lint, Biome, ruff, `tools/commit-msg.sh` (commit messages)
-- Security scanners on release only: gosec, govulncheck, trivy, semgrep, OWASP ZAP
+- Security scanners every week and before each release, which they block: govulncheck, trivy, semgrep, gitleaks
+  (gosec and osv-scanner only report); OWASP ZAP by hand
 - oasdiff (API backward compatibility)
 - testcontainers-go (integration tests)

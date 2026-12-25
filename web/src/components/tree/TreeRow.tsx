@@ -47,7 +47,7 @@ function DragHandle({ label, isDisabled }: { label: string; isDisabled: boolean 
       aria-label={isDisabled ? undefined : label}
       isDisabled={isDisabled}
       className={cx(
-        'relative inline-flex h-8 w-6 shrink-0 cursor-grab items-center justify-center rounded-md text-fg-quaternary outline-focus-ring hover:bg-secondary focus-visible:outline-2 max-sm:hidden',
+        'text-fg-quaternary outline-focus-ring hover:bg-secondary relative inline-flex h-8 w-6 shrink-0 cursor-grab items-center justify-center rounded-md focus-visible:outline-2 max-sm:hidden',
         isDisabled && 'invisible',
       )}
     >
@@ -81,7 +81,7 @@ export function TreeRow(props: TreeRowProps) {
       className={cx(
         (props.isClickable || hasChildren) && 'cursor-pointer',
         isMoved ? 'bg-brand-primary' : 'hover:bg-primary_hover',
-        isDropTarget && 'bg-brand-primary ring-2 ring-brand ring-inset',
+        isDropTarget && 'bg-brand-primary ring-brand ring-2 ring-inset',
       )}
     >
       {props.movable && (
@@ -92,7 +92,7 @@ export function TreeRow(props: TreeRowProps) {
           slot="chevron"
           // React Aria adds the name of the row.
           aria-label={t(isExpanded ? 'ui.tree.collapse' : 'ui.tree.expand')}
-          className="touch-target relative inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-fg-quaternary hover:bg-secondary"
+          className="touch-target text-fg-quaternary hover:bg-secondary relative inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md"
         >
           <ChevronRight
             className={cx('size-4 transition-transform', isExpanded && 'rotate-90')}
@@ -128,7 +128,7 @@ export function BranchRow({
   const { t } = useTranslation();
   const problem = useProblemMessage();
   return (
-    <Indented level={level} className="text-sm text-tertiary">
+    <Indented level={level} className="text-tertiary text-sm">
       {movable && <DragHandle label="" isDisabled />}
       <span className="size-8 shrink-0" aria-hidden="true" />
       {kind === 'pending' && t('common.loading')}

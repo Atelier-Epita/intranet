@@ -503,6 +503,10 @@
     "fecDownload": "Télécharger le FEC {{year}}",
     "entry": "Écriture",
     "fecDone": "Export FEC téléchargé.",
+    "close": "Clôturer l'exercice {{year}}",
+    "closedOn": "Exercice clos le {{date}}",
+    "closed": "Exercice clôturé.",
+    "closeWarning": "La clôture est définitive : plus aucune écriture ne pourra être enregistrée dans cet exercice pour ce site. Les corrections se font par une écriture dans l'exercice en cours.",
     "fecExport": "Exporter le FEC",
     "lines": "Lignes (débit / crédit)"
   },

@@ -7,7 +7,6 @@ import (
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
-	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
 	"github.com/Atelier-Epita/intranet/pkg/eventstore"
 	"github.com/Atelier-Epita/intranet/pkg/mongox"
@@ -17,13 +16,10 @@ import (
 	"github.com/Atelier-Epita/intranet/services/members/internal/training"
 )
 
-// perSource bounds the documents read from one source.
-const perSource = 1000
-
 // source maps the documents of a member in c to entries.
 func source[T any](c *mongo.Collection, entries func(T) []Entry) Source {
 	return func(ctx context.Context, id string) ([]Entry, error) {
-		docs, err := mongox.Find[T](ctx, c, bson.D{{Key: "member_id", Value: id}}, options.Find().SetLimit(perSource))
+		docs, err := mongox.Find[T](ctx, c, bson.D{{Key: "member_id", Value: id}})
 		var out []Entry
 		for _, d := range docs {
 			out = append(out, entries(d)...)
@@ -89,7 +85,7 @@ func onlyPreferences(fields []string) bool {
 
 func memberEvents(ctx context.Context, st *store.Store, id string) ([]Entry, error) {
 	evs, err := mongox.Find[eventstore.Event](ctx, st.DB.Collection(eventstore.Collection),
-		bson.D{{Key: "aggregate_id", Value: id}, {Key: "aggregate_type", Value: "member"}}, options.Find().SetLimit(perSource))
+		bson.D{{Key: "aggregate_id", Value: id}, {Key: "aggregate_type", Value: "member"}})
 	out := make([]Entry, 0, len(evs))
 	for _, e := range evs {
 		var l lifecycle

@@ -142,9 +142,11 @@ func TestHandleEvent(t *testing.T) {
 		t.Fatal("cache dropped by unrelated event")
 	}
 	recs := map[string]cloudevent.Event{
-		"authz.apikey.revoked": event(t, "authz.apikey.revoked", "", map[string]string{"key_id": "01KEY"}),
-		"authz.apikey.rotated": event(t, "authz.apikey.rotated", "", map[string]string{"id": "01KEY"}),
-		"authz.apikey.deleted": event(t, "authz.apikey.deleted", "01KEY", map[string]string{}),
+		"authz.apikey.revoked":   event(t, "authz.apikey.revoked", "", map[string]string{"key_id": "01KEY"}),
+		"authz.apikey.rotated":   event(t, "authz.apikey.rotated", "", map[string]string{"id": "01KEY"}),
+		"authz.apikey.suspended": event(t, "authz.apikey.suspended", "01KEY", map[string]string{"key_id": "01KEY"}),
+		"authz.apikey.resumed":   event(t, "authz.apikey.resumed", "01KEY", map[string]string{"key_id": "01KEY"}),
+		"authz.apikey.deleted":   event(t, "authz.apikey.deleted", "01KEY", map[string]string{}),
 	}
 	for typ, rec := range recs {
 		if err := a.HandleEvent(ctx, rec); err != nil {

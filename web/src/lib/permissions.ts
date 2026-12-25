@@ -80,6 +80,7 @@ export const Permissions = {
   accountRead: 'finance.account.read',
   accountManage: 'finance.account.manage',
   exportRun: 'finance.export.run',
+  journalClose: 'finance.journal.close',
   templateManage: 'finance.template.manage',
   salesProductRead: 'sales.product.read',
   salesProductCreate: 'sales.product.create',

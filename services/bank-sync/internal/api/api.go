@@ -19,6 +19,7 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/authzclient"
 	"github.com/Atelier-Epita/intranet/pkg/docstore"
 	"github.com/Atelier-Epita/intranet/pkg/httpx"
+	"github.com/Atelier-Epita/intranet/pkg/ids"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/bank-sync/internal/bank"
@@ -93,15 +94,16 @@ func (h *Handler) audited(ctx context.Context, err error, rec audit.Record) erro
 	return nil
 }
 
-// listRecord is the audit record of a list read, with its filters as references.
+// listRecord is the audit record of a list read, with its filters as references. Anything else than
+// a site and IDs is left out: the audit log is immutable and holds no free text.
 func (h *Handler) listRecord(ctx context.Context, action, site string, refs map[string]string) audit.Record {
 	resource := ""
-	if site != "" {
+	if arn.ValidSlug(site) {
 		resource = arn.Site(site).String()
 	}
 	rec := h.Bank.Store.Record(ctx, action, resource)
 	for k, v := range refs {
-		if v != "" {
+		if ids.Valid(v) {
 			rec = rec.WithRef(k, v)
 		}
 	}

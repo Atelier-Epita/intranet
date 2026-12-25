@@ -2,6 +2,7 @@ package api_test
 
 import (
 	"bytes"
+	"log/slog"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
@@ -13,6 +14,7 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/members/internal/api"
+	"github.com/Atelier-Epita/intranet/services/members/internal/owndata"
 	"github.com/Atelier-Epita/intranet/services/members/internal/testenv"
 )
 
@@ -29,9 +31,18 @@ type harness struct {
 func newHarness(t *testing.T) *harness {
 	t.Helper()
 	h := &harness{t: t, env: testenv.New(t), authz: testkit.NewAuthz()}
+	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/projects" {
+			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
+		_, _ = w.Write([]byte(`{"items":[{"id":"p1","name":"Vélos"}],"next_cursor":""}`))
+	}))
+	t.Cleanup(other.Close)
 	h.API = testkit.NewAPI(t, func(r gin.IRouter) {
 		(&api.Handler{Members: h.env.Members, Membership: h.env.Membership, Trainings: h.env.Trainings, Documents: h.env.Documents,
-			History: h.env.History, Authz: h.authz}).Register(r)
+			History: h.env.History, Authz: h.authz,
+			OwnData: owndata.New(owndata.URLs{Projects: other.URL}, slog.New(slog.DiscardHandler))}).Register(r)
 	})
 	h.User = func(user string) principal.Principal {
 		if user == "svc" || user == "signatures" {

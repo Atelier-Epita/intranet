@@ -65,11 +65,11 @@ export function RoleMappingsTab({ guild }: { guild: Guild }) {
   const canUpdate = can(Permissions.discordGuildUpdate);
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-sm text-tertiary">{t('discord.mappings.lead')}</p>
+      <p className="text-tertiary text-sm">{t('discord.mappings.lead')}</p>
       {intranet.data.items.length === 0 ? (
         <EmptyState compact icon={ShieldTick} title={t('discord.mappings.noRoles')} />
       ) : (
-        <ul className="flex flex-col divide-y divide-secondary rounded-xl ring-1 ring-secondary">
+        <ul className="divide-secondary ring-secondary flex flex-col divide-y rounded-xl ring-1">
           {intranet.data.items.map((role) => (
             <MappingRow
               key={role.id}
@@ -113,10 +113,10 @@ function MappingRow({
   return (
     <li className="flex flex-wrap items-center gap-3 px-4 py-3">
       <div className="min-w-0 flex-1 basis-48">
-        <p className="truncate font-medium text-primary text-sm">{name}</p>
+        <p className="text-primary truncate text-sm font-medium">{name}</p>
         <div className="mt-1 flex flex-wrap gap-1.5">
           {targets.length === 0 ? (
-            <span className="text-sm text-tertiary">{t('discord.mappings.none')}</span>
+            <span className="text-tertiary text-sm">{t('discord.mappings.none')}</span>
           ) : (
             targets.map((r) => <RoleBadge key={r.id} role={r} />)
           )}

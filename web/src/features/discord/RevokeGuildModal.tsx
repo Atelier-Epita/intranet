@@ -57,7 +57,7 @@ function RevokeForm({ id, onCancel }: { id: string; onCancel: () => void }) {
   });
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-sm text-tertiary">{t('discord.revokeConfirm')}</p>
+      <p className="text-tertiary text-sm">{t('discord.revokeConfirm')}</p>
       <CheckboxField
         label={t('discord.leave')}
         hint={t('discord.leaveHint')}
@@ -66,7 +66,7 @@ function RevokeForm({ id, onCancel }: { id: string; onCancel: () => void }) {
       />
       <Notice role="note">{t('discord.sensitive')}</Notice>
       {revoke.isError && <ProblemAlert error={revoke.error} />}
-      <div className="flex @md:flex-row flex-col-reverse @md:justify-end gap-3">
+      <div className="flex flex-col-reverse gap-3 @md:flex-row @md:justify-end">
         <Button color="secondary" size="md" onPress={onCancel} isDisabled={revoke.isPending}>
           {t('ui.form.cancel')}
         </Button>

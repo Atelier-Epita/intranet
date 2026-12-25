@@ -56,7 +56,9 @@ func TestProduceConsume(t *testing.T) {
 		time.Sleep(50 * time.Millisecond)
 	}
 	cancel()
-	<-done
+	if err := <-done; err != nil && !errors.Is(err, context.Canceled) {
+		t.Fatal(err)
+	}
 	if ok.Load() != 2 {
 		t.Fatalf("processed %d", ok.Load())
 	}

@@ -1,0 +1,14 @@
+# Used by the "leaks" job of workflows/sec.yml.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Public values of the development stack (docker-compose.yml, dev/) and of the tests"
+regexTarget = "secret"
+regexes = [
+  '''^(GK)?(0123456789(abcdef)?)+(01234567|0123456789)?$''',
+  '''^ZGV2LW9ubHk[A-Za-z0-9+/]*=*$''', # base64 of "dev-only..."
+  '''^dGVzdC1vbmx5[A-Za-z0-9+/]*=*$''', # base64 of "test-only..."
+  '''^8f1c3c8a6b3f4e0e9a7d2b5c4e6f8a1b3d5c7e9f0a2b4c6d8e0f1a3b5c7d9e1f$''', # Garage RPC
+  '''^Ed25519PrivateKey$''',
+]

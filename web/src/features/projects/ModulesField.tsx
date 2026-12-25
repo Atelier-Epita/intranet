@@ -39,7 +39,7 @@ export function ModulesField({ value, onChange, available, hint }: ModulesFieldP
       <DropIndicator
         target={target}
         className={({ isDropTarget }) =>
-          cx('-my-px h-0.5 rounded-full', isDropTarget && 'bg-current text-primary')
+          cx('-my-px h-0.5 rounded-full', isDropTarget && 'text-primary bg-current')
         }
       />
     ),
@@ -47,27 +47,27 @@ export function ModulesField({ value, onChange, available, hint }: ModulesFieldP
   const others = available.filter((m) => !value.includes(m));
   return (
     <div className="relative flex flex-col gap-2">
-      <p id={labelId} className="font-medium text-secondary text-sm">
+      <p id={labelId} className="text-secondary text-sm font-medium">
         {t('projects.modules.title')}
       </p>
       <GridList
         aria-labelledby={labelId}
         dragAndDropHooks={dragAndDropHooks}
         renderEmptyState={() => (
-          <p className="p-3 text-sm text-tertiary">{t('projects.modules.none')}</p>
+          <p className="text-tertiary p-3 text-sm">{t('projects.modules.none')}</p>
         )}
-        className="flex flex-col gap-0.5 rounded-xl p-1.5 outline-focus-ring ring-1 ring-secondary"
+        className="outline-focus-ring ring-secondary flex flex-col gap-0.5 rounded-xl p-1.5 ring-1"
       >
         {value.map((m, i) => (
           <GridListItem
             key={m}
             id={m}
             textValue={name(m)}
-            className="flex min-h-11 items-center gap-2 rounded-lg px-1.5 text-primary text-sm dragging:opacity-50 outline-focus-ring hover:bg-secondary focus-visible:outline-2"
+            className="text-primary dragging:opacity-50 outline-focus-ring hover:bg-secondary flex min-h-11 items-center gap-2 rounded-lg px-1.5 text-sm focus-visible:outline-2"
           >
             <AriaButton
               slot="drag"
-              className="touch-target relative flex size-8 cursor-grab items-center justify-center rounded-md text-fg-quaternary outline-focus-ring focus-visible:outline-2"
+              className="touch-target text-fg-quaternary outline-focus-ring relative flex size-8 cursor-grab items-center justify-center rounded-md focus-visible:outline-2"
             >
               <DotsGrid className="size-4" aria-hidden="true" />
             </AriaButton>
@@ -115,7 +115,7 @@ export function ModulesField({ value, onChange, available, hint }: ModulesFieldP
           ))}
         </fieldset>
       )}
-      <p className="text-sm text-tertiary">{hint ?? t('projects.modules.hint')}</p>
+      <p className="text-tertiary text-sm">{hint ?? t('projects.modules.hint')}</p>
     </div>
   );
 }

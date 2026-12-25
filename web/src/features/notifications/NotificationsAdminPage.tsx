@@ -47,7 +47,7 @@ function Broadcasts() {
       cell: (b) => (
         <span className="flex max-w-xl flex-col">
           <span>{b.title}</span>
-          <span className="line-clamp-2 whitespace-pre-line text-tertiary text-xs">{b.body}</span>
+          <span className="text-tertiary line-clamp-2 text-xs whitespace-pre-line">{b.body}</span>
         </span>
       ),
     },
@@ -62,10 +62,10 @@ function Broadcasts() {
     <section aria-labelledby="broadcasts-title" className="flex flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1 basis-64">
-          <h2 id="broadcasts-title" className="font-semibold text-lg text-primary">
+          <h2 id="broadcasts-title" className="text-primary text-lg font-semibold">
             {t('notifications.broadcasts.title')}
           </h2>
-          <p className="mt-1 text-sm text-tertiary">{t('notifications.broadcasts.lead')}</p>
+          <p className="text-tertiary mt-1 text-sm">{t('notifications.broadcasts.lead')}</p>
         </div>
         <Button size="sm" iconLeading={Send01} onPress={() => compose.open()}>
           {t('notifications.broadcasts.new')}

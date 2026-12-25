@@ -61,7 +61,7 @@ func (e *Env) Person(t testing.TB) person.Person {
 
 // MemberInput is a sheet borrowed by Member.
 func (e *Env) MemberInput(items ...string) sheet.Input {
-	return sheet.Input{SiteID: Site, Borrower: sheet.BorrowerInput{Kind: sheet.KindMember, MemberID: Member, DisplayName: "Ada Lovelace"},
+	return sheet.Input{SiteID: Site, Borrower: sheet.BorrowerInput{Kind: sheet.KindMember, MemberID: Member},
 		ItemIDs: items, DueAt: e.Clock.Now().Add(72 * time.Hour), Purpose: "atelier"}
 }
 

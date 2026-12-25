@@ -7,7 +7,7 @@ import (
 )
 
 func TestRun(t *testing.T) {
-	servicetest.Run(t, run, "finance-archive", "finance-quotes")
+	servicetest.Run(t, run, "finance-archive", "finance-einvoicing", "finance-quotes", "finance-rewrap")
 }
 
 func TestRunRejectsBadSettings(t *testing.T) {

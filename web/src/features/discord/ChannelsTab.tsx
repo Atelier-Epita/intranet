@@ -62,11 +62,11 @@ export function ChannelsTab({ guildId }: { guildId: string }) {
           <div className="flex flex-col gap-5">
             {groupChannels(channels).map((group) => (
               <section key={group.category?.id ?? 'none'} className="flex flex-col gap-1">
-                <h3 className="font-semibold text-quaternary text-xs uppercase tracking-wide">
+                <h3 className="text-quaternary text-xs font-semibold tracking-wide uppercase">
                   {group.category?.name ?? t('discord.channels.uncategorised')}
                 </h3>
                 {group.channels.length === 0 ? (
-                  <p className="text-sm text-tertiary">{t('discord.channels.emptyCategory')}</p>
+                  <p className="text-tertiary text-sm">{t('discord.channels.emptyCategory')}</p>
                 ) : (
                   <ul className="flex flex-col">
                     {group.channels.map((c) => (
@@ -87,8 +87,8 @@ function ChannelRow({ channel }: { channel: Channel }) {
   const { t } = useTranslation();
   const Icon = ICONS[channel.type === 'category' ? 'other' : channel.type];
   return (
-    <li className="flex min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-secondary text-sm">
-      <Icon className="size-4 shrink-0 text-fg-quaternary" aria-hidden="true" />
+    <li className="text-secondary flex min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-sm">
+      <Icon className="text-fg-quaternary size-4 shrink-0" aria-hidden="true" />
       <span className="truncate">{channel.name}</span>
       <span className="sr-only">({t(`discord.channels.types.${channel.type}`)})</span>
     </li>

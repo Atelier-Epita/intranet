@@ -23,14 +23,14 @@ export function FinanceWidget() {
       isEmpty={(s) => !s.unpaid && !s.approvals}
     >
       {(s) => (
-        <dl className="grid @md:grid-cols-2 gap-4">
+        <dl className="grid gap-4 @md:grid-cols-2">
           {s.unpaid && (
             <div>
-              <dt className="text-sm text-tertiary">{t('dashboard.finance.unpaid')}</dt>
-              <dd className="mt-1 font-semibold text-display-xs text-primary tabular-nums">
+              <dt className="text-tertiary text-sm">{t('dashboard.finance.unpaid')}</dt>
+              <dd className="text-display-xs text-primary mt-1 font-semibold tabular-nums">
                 {formatMoney(s.unpaid.total_cents, i18n.language)}
               </dd>
-              <dd className="text-sm text-tertiary">
+              <dd className="text-tertiary text-sm">
                 {t('dashboard.finance.unpaidDetail', {
                   count: s.unpaid.count,
                   overdue: s.unpaid.overdue_count,
@@ -40,8 +40,8 @@ export function FinanceWidget() {
           )}
           {s.approvals && (
             <div>
-              <dt className="text-sm text-tertiary">{t('dashboard.finance.approvals')}</dt>
-              <dd className="mt-1 font-semibold text-display-xs text-primary tabular-nums">
+              <dt className="text-tertiary text-sm">{t('dashboard.finance.approvals')}</dt>
+              <dd className="text-display-xs text-primary mt-1 font-semibold tabular-nums">
                 {(s.approvals.purchases ?? 0) + (s.approvals.expenses ?? 0)}
               </dd>
             </div>

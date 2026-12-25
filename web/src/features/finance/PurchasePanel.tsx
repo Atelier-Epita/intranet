@@ -88,8 +88,9 @@ function PurchaseDetails({ purchase }: { purchase: Purchase }) {
       {rights.decide && decision.isOpen && (
         <DecisionModal
           title={t('finance.purchases.decision')}
-          decide={async (action, comment) => {
-            void store(await movePurchase(purchase.id, action, comment));
+          version={purchase.version}
+          decide={async (action, decision) => {
+            void store(await movePurchase(purchase.id, action, decision));
           }}
           onClose={decision.close}
         />

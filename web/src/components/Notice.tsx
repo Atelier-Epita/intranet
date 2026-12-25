@@ -32,7 +32,7 @@ export function Notice({ tone = 'info', role, children, className }: NoticeProps
   return (
     <div
       role={role}
-      className={cx('flex gap-3 rounded-xl p-3 text-sm ring-1 ring-secondary', box, className)}
+      className={cx('ring-secondary flex gap-3 rounded-xl p-3 text-sm ring-1', box, className)}
       data-ui
     >
       <Icon className={cx('mt-0.5 size-5 shrink-0', fg)} aria-hidden="true" />

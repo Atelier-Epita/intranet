@@ -16,6 +16,7 @@ import { FilterSelect } from '../common/FilterSelect';
 import { SiteField } from '../common/SiteField';
 import { useSites } from '../members/queries';
 import { FecExportModal } from './FecExportModal';
+import { JournalClosing } from './JournalClosing';
 import { currentYear, financeKeys } from './queries';
 import { Money } from './ui';
 
@@ -60,7 +61,7 @@ export function AccountingPage() {
       cell: (e) => (
         <span className="block max-w-56 whitespace-normal">
           {e.label}
-          {e.piece_ref && <span className="block text-tertiary text-xs">{e.piece_ref}</span>}
+          {e.piece_ref && <span className="text-tertiary block text-xs">{e.piece_ref}</span>}
         </span>
       ),
     },
@@ -82,7 +83,7 @@ export function AccountingPage() {
                 {l.debit_cents ? <Money cents={l.debit_cents} /> : ''}
               </span>
               <span
-                className="text-right text-tertiary tabular-nums"
+                className="text-tertiary text-right tabular-nums"
                 title={t('finance.accounting.credit')}
               >
                 {l.credit_cents ? <Money cents={l.credit_cents} /> : ''}
@@ -124,6 +125,7 @@ export function AccountingPage() {
           }))}
         />
       </FilterBar>
+      {site && validYear && <JournalClosing site={site} year={validYear} />}
       <DataTable
         label={t('finance.sections.accounting')}
         columns={columns}

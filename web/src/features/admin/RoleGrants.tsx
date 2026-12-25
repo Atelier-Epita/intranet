@@ -36,7 +36,7 @@ export function RoleGrants({ role }: { role: Role }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-sm text-tertiary">{t('roles.grantsHint')}</p>
+      <p className="text-tertiary text-sm">{t('roles.grantsHint')}</p>
       <QueryState query={catalogue}>
         {(perms) => (
           <GrantsEditor
@@ -46,6 +46,7 @@ export function RoleGrants({ role }: { role: Role }) {
             sites={sites.data ?? []}
             errors={errors}
             readOnly={!editable}
+            wildcards
           />
         )}
       </QueryState>
@@ -53,7 +54,7 @@ export function RoleGrants({ role }: { role: Role }) {
         <ProblemAlert error={mutation.error} />
       )}
       {editable && (
-        <div className="sticky bottom-0 -mx-4 flex flex-wrap justify-end gap-3 border-secondary border-t bg-primary px-4 py-3 sm:-mx-6 sm:px-6">
+        <div className="border-secondary bg-primary sticky bottom-0 -mx-4 flex flex-wrap justify-end gap-3 border-t px-4 py-3 sm:-mx-6 sm:px-6">
           {dirty && (
             <Button color="secondary" onPress={() => setGrants(role.grants ?? [])}>
               {t('roles.resetGrants')}

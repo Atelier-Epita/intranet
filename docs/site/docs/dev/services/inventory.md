@@ -31,9 +31,21 @@ Checked on the item with its site and project. Lists are filtered by the same pe
 | Maintenance plans, complete a task | `inventory.maintenance.manage` |
 | Report an issue | `inventory.issue.report` |
 | Handle an issue, change its status | `inventory.issue.handle`; the reporter edits their own issue |
+| Own actions and reported issues (`/v1/inventory/me/activity`, `/me/issues`) | Signed-in user, never an API key. No cost, reason nor reference |
 
 A change that gives an item, or the cost of a stock movement, to another project needs the same permission on the
-new project. Bulk actions take up to 500 items and check each one.
+new project. Taking an item out of its project needs it on the site. Bulk actions take up to 500 items and check each
+one.
+
+Reading an item does not show everything. These fields are left out of every answer and export, writes included,
+without the permission on the item:
+
+| Fields | Permission |
+|---|---|
+| `purchase`, `unit_cost`, `cost` of the lines of a project cost (its total stays) | `inventory.item.read_cost` or `inventory.item.update` |
+| `reservations`; `reference` and `reason` of the stock movements | `inventory.stock.adjust` or `inventory.stock.reserve` |
+
+`quantity` and `reserved` are always shown.
 
 ## Model
 

@@ -37,7 +37,7 @@ func TestLookup(t *testing.T) {
 	if s, _ := a.Lookup(ctx, user, "nope.nope.nope"); s.All || len(s.Sites) > 0 {
 		t.Fatal("unknown permission")
 	}
-	if s, _ := a.Lookup(ctx, principal.Principal{ID: "svc", Kind: principal.KindService}, "inventory.item.update"); !s.All {
+	if s, _ := a.Lookup(ctx, principal.Principal{ID: "search", Kind: principal.KindService}, "inventory.item.read"); !s.All {
 		t.Fatal("service")
 	}
 	if s, _ := a.Lookup(ctx, principal.Principal{Kind: principal.KindAnonymous}, "inventory.item.update"); s.All || len(s.Sites) > 0 {
@@ -102,8 +102,9 @@ func TestEffective(t *testing.T) {
 	if !slices.Equal(names, []string{"events.event.create"}) || admin {
 		t.Fatalf("key ∩ owner: %v %v", names, admin)
 	}
-	if names, _, _ := a.Effective(ctx, principal.Principal{ID: "svc", Kind: principal.KindService}); len(names) < 50 {
-		t.Fatal("service holds everything")
+	svc := principal.Principal{ID: "notifications", Kind: principal.KindService}
+	if names, _, _ := a.Effective(ctx, svc); !slices.Equal(names, []string{"members.member.read", "members.training.validate"}) {
+		t.Fatalf("service: %v", names)
 	}
 	d.err = errors.New("down")
 	if _, _, err := a.Effective(ctx, principal.Principal{ID: "u1", Kind: principal.KindUser}); err == nil {

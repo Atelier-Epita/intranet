@@ -60,11 +60,11 @@ export function SideSubmenu({ row, module, title, tabs, autoFocus, onClose }: Si
       triggerRef={row}
       placement="right top"
       offset={0}
-      className="side-submenu entering:fade-in entering:slide-in-from-left-2 z-40 min-w-56 entering:animate-in overflow-y-auto rounded-r-xl bg-primary shadow-xl ring-1 ring-secondary duration-150 ease-out motion-reduce:animate-none"
+      className="side-submenu entering:fade-in entering:slide-in-from-left-2 entering:animate-in bg-primary ring-secondary z-40 min-w-56 overflow-y-auto rounded-r-xl shadow-xl ring-1 duration-150 ease-out motion-reduce:animate-none"
       data-module={module}
     >
       <nav ref={nav} aria-label={title} onKeyDown={onArrow} data-ui>
-        <p className="flex items-center gap-2.5 px-4 py-3 font-bold text-md text-primary">
+        <p className="text-md text-primary flex items-center gap-2.5 px-4 py-3 font-bold">
           <Icon className="size-5 shrink-0" aria-hidden="true" />
           {title}
         </p>
@@ -74,7 +74,7 @@ export function SideSubmenu({ row, module, title, tabs, autoFocus, onClose }: Si
               key={to}
               className={
                 i > 0 && group !== tabs[i - 1]?.group
-                  ? 'mt-0.5 border-secondary border-t pt-0.5'
+                  ? 'border-secondary mt-0.5 border-t pt-0.5'
                   : undefined
               }
             >
@@ -83,7 +83,7 @@ export function SideSubmenu({ row, module, title, tabs, autoFocus, onClose }: Si
                 activeOptions={{ exact, includeSearch: false }}
                 activeProps={{ 'aria-current': 'page' }}
                 onClick={onClose}
-                className="flex min-h-11 items-center gap-3 whitespace-nowrap border-transparent border-l-4 py-1.5 pr-6 pl-3 font-semibold text-secondary text-sm outline-offset-[-2px] transition-colors hover:bg-primary_hover hover:text-primary aria-[current=page]:border-brand-500 aria-[current=page]:bg-primary_hover aria-[current=page]:text-primary"
+                className="text-secondary hover:bg-primary_hover hover:text-primary aria-[current=page]:border-brand-500 aria-[current=page]:bg-primary_hover aria-[current=page]:text-primary flex min-h-11 items-center gap-3 border-l-4 border-transparent py-1.5 pr-6 pl-3 text-sm font-semibold whitespace-nowrap outline-offset-[-2px] transition-colors"
               >
                 <span className="side-submenu-icon flex size-8 shrink-0 items-center justify-center rounded-lg transition-colors">
                   <TabIcon className="size-4.5" aria-hidden="true" />

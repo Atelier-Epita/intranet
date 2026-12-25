@@ -118,7 +118,7 @@ func (s *Service) ChangeStatus(ctx context.Context, id, status string) (View, er
 // EnsureSelf returns the member of the given user, creating a minimal profile at first login.
 func (s *Service) EnsureSelf(ctx context.Context, id string) (Member, error) {
 	m, err := s.Load(ctx, id)
-	if !errors.Is(err, errNotFound) {
+	if !errors.Is(err, ErrNotFound) {
 		return m, err
 	}
 	u, err := s.Directory.GetUser(ctx, id)
@@ -132,7 +132,7 @@ func (s *Service) EnsureSelf(ctx context.Context, id string) (Member, error) {
 // users without a Keycloak account: login events may be replayed after the account was deleted.
 func (s *Service) EnsureFromLogin(ctx context.Context, id string) error {
 	_, err := s.Load(ctx, id)
-	if !errors.Is(err, errNotFound) {
+	if !errors.Is(err, ErrNotFound) {
 		return err
 	}
 	u, err := s.Directory.GetUser(ctx, id)
@@ -166,7 +166,7 @@ func (s *Service) Sync(ctx context.Context, id string) (View, error) {
 		return View{}, providerDown(err)
 	}
 	_, err = s.Load(ctx, id)
-	if errors.Is(err, errNotFound) {
+	if errors.Is(err, ErrNotFound) {
 		m, err := s.createFromDirectory(ctx, id, u, "sync")
 		if err != nil {
 			return View{}, err

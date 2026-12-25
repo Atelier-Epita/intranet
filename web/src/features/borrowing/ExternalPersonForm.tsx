@@ -118,13 +118,13 @@ export function ExternalPersonForm({ onCreated }: { onCreated: (p: Person) => vo
       )}
       {preview && (
         <img
-          className="max-h-56 w-full max-w-sm rounded-xl object-contain ring-1 ring-secondary"
+          className="ring-secondary max-h-56 w-full max-w-sm rounded-xl object-contain ring-1"
           src={preview}
           alt={t('borrowing.person.photoAlt')}
         />
       )}
       {extract.isPending && (
-        <p role="status" className="text-sm text-tertiary">
+        <p role="status" className="text-tertiary text-sm">
           {t('borrowing.person.reading')}
         </p>
       )}
@@ -141,7 +141,7 @@ export function ExternalPersonForm({ onCreated }: { onCreated: (p: Person) => vo
           )}
         </Notice>
       )}
-      <div className="grid @md:grid-cols-2 gap-4">
+      <div className="grid gap-4 @md:grid-cols-2">
         {(['first_name', 'last_name'] as const).map((key) => (
           <TextInput
             key={key}

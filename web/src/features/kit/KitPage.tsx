@@ -32,7 +32,7 @@ const SWATCHES = [
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-4">
-      <h2 className="font-semibold text-ink text-lg">{title}</h2>
+      <h2 className="text-ink text-lg font-semibold">{title}</h2>
       {children}
     </section>
   );
@@ -42,10 +42,10 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 export function KitPage() {
   const { theme, setTheme, lang, setLang } = usePrefs();
   return (
-    <div className="paper min-h-dvh text-ink">
+    <div className="paper text-ink min-h-dvh">
       <main className="mx-auto flex max-w-5xl flex-col gap-10 px-4 py-10">
         <header className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="font-semibold text-2xl">UI kit</h1>
+          <h1 className="text-2xl font-semibold">UI kit</h1>
           <div className="flex gap-2">
             <Button
               color="secondary"
@@ -68,7 +68,7 @@ export function KitPage() {
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-6">
             {SWATCHES.map(([name, cls]) => (
               <li key={name} className="flex flex-col gap-1 text-sm">
-                <span className={`h-12 rounded-lg ring-1 ring-paper-line ${cls}`} />
+                <span className={`ring-paper-line h-12 rounded-lg ring-1 ${cls}`} />
                 {name}
               </li>
             ))}

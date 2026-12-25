@@ -94,13 +94,13 @@ export function OrderLines({ lines, errors, onChange, canAttach, initial }: Line
   return (
     <section className="flex flex-col gap-3" aria-label={t('sales.orders.lines')}>
       <div className="flex items-center justify-between gap-2">
-        <h3 className="font-semibold text-md text-primary">{t('sales.orders.lines')}</h3>
+        <h3 className="text-md text-primary font-semibold">{t('sales.orders.lines')}</h3>
         <Button size="sm" color="secondary" iconLeading={Plus} onPress={addLine}>
           {t('sales.orders.addLine')}
         </Button>
       </div>
       {lines.length === 0 && (
-        <p className={errors.lines ? 'text-error-primary text-sm' : 'text-sm text-tertiary'}>
+        <p className={errors.lines ? 'text-error-primary text-sm' : 'text-tertiary text-sm'}>
           {t('sales.orders.noLines')}
         </p>
       )}
@@ -144,7 +144,7 @@ export function OrderLines({ lines, errors, onChange, canAttach, initial }: Line
         {shown && <OrderLineCard key={shown.key} line={shown} editing={editing} />}
       </LinesLayout>
       {lines.length > 1 && (
-        <p className="text-right font-semibold text-primary text-sm tabular-nums">
+        <p className="text-primary text-right text-sm font-semibold tabular-nums">
           {t('sales.lines.total', { amount: formatMoney(total, lang) })}
         </p>
       )}

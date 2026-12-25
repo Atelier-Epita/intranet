@@ -46,7 +46,7 @@ export function Stepper<K extends string>({
       className="outline-hidden"
       data-ui
     >
-      <p className="mb-1 @md:hidden font-medium text-sm text-tertiary">
+      <p className="text-tertiary mb-1 text-sm font-medium @md:hidden">
         {t('borrowing.create.stepOf', { n: index + 1, total: steps.length })} ·{' '}
         <span className="text-primary">{labelOf(current)}</span>
       </p>
@@ -62,7 +62,7 @@ export function Stepper<K extends string>({
                 <button
                   type="button"
                   onClick={() => onSelect(step)}
-                  className="touch-target relative block w-full cursor-pointer rounded-sm py-1.5 text-left outline-focus-ring hover:text-primary focus-visible:outline-2"
+                  className="touch-target outline-focus-ring hover:text-primary relative block w-full cursor-pointer rounded-sm py-1.5 text-left focus-visible:outline-2"
                 >
                   {content}
                 </button>
@@ -93,12 +93,12 @@ function StepMark({ n, label, done, active }: StepMarkProps) {
       />
       <span
         className={cx(
-          '@max-md:sr-only flex min-w-0 items-center gap-1.5 text-sm',
-          active ? 'font-semibold text-primary' : 'text-tertiary',
+          'flex min-w-0 items-center gap-1.5 text-sm @max-md:sr-only',
+          active ? 'text-primary font-semibold' : 'text-tertiary',
         )}
       >
         {done ? (
-          <Check className="size-4 shrink-0 text-fg-brand-primary" aria-hidden="true" />
+          <Check className="text-fg-brand-primary size-4 shrink-0" aria-hidden="true" />
         ) : (
           <span className="shrink-0">{n}.</span>
         )}

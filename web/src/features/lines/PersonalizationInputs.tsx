@@ -43,7 +43,7 @@ export function PersonalizationInputs(props: PersonalizationInputsProps) {
   if (entries.length === 0) return null;
   return (
     <div className="flex flex-col gap-3">
-      <p className="font-medium text-secondary text-sm">{t('sales.options.personalization')}</p>
+      <p className="text-secondary text-sm font-medium">{t('sales.options.personalization')}</p>
       {entries.map((entry) => {
         const set = (patch: Partial<PersonalizationValue>) =>
           onChange(withValue(values, { ...entry, ...patch }));
@@ -111,7 +111,7 @@ function FilesField({
   return (
     // biome-ignore lint/a11y/useSemanticElements: a fieldset cannot be a flex column everywhere.
     <div role="group" aria-labelledby={labelId} className="flex flex-col gap-1.5">
-      <p id={labelId} className="flex items-center gap-2 font-medium text-secondary text-sm">
+      <p id={labelId} className="text-secondary flex items-center gap-2 text-sm font-medium">
         <span>
           {entry.label}
           {entry.required && <span className="text-brand-tertiary"> *</span>}
@@ -125,9 +125,9 @@ function FilesField({
               {isImage(file) ? (
                 <FileThumb file={file} />
               ) : (
-                <File04 className="size-5 shrink-0 text-fg-quaternary" aria-hidden="true" />
+                <File04 className="text-fg-quaternary size-5 shrink-0" aria-hidden="true" />
               )}
-              <span className="min-w-0 flex-1 truncate text-primary text-sm">{file.name}</span>
+              <span className="text-primary min-w-0 flex-1 truncate text-sm">{file.name}</span>
               <ButtonUtility
                 color="tertiary"
                 size="xs"
@@ -167,7 +167,7 @@ function FilesField({
         </div>
       )}
       {add.isPending && (
-        <p role="status" className="text-sm text-tertiary">
+        <p role="status" className="text-tertiary text-sm">
           {t('sales.lines.uploading')}
         </p>
       )}
@@ -178,7 +178,7 @@ function FilesField({
         </p>
       )}
       {(entry.help || (!attach && attachHint)) && (
-        <p className="text-sm text-tertiary">
+        <p className="text-tertiary text-sm">
           {[entry.help, !attach && attachHint].filter(Boolean).join(' · ')}
         </p>
       )}

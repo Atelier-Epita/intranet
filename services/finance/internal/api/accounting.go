@@ -8,6 +8,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"go.mongodb.org/mongo-driver/v2/bson"
 
+	"github.com/Atelier-Epita/intranet/pkg/arn"
 	"github.com/Atelier-Epita/intranet/pkg/audit"
 	"github.com/Atelier-Epita/intranet/pkg/httpx"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
@@ -16,9 +17,9 @@ import (
 	"github.com/Atelier-Epita/intranet/services/finance/internal/store"
 )
 
-// exportQuery reads the site and fiscal year of an accounting export and checks that the caller
-// may run it (finance.export.run, sensitive). It returns the audit record of the access.
-func (h *Handler) exportQuery(c *gin.Context, action string) (site string, year int, rec audit.Record, ok bool) {
+// exportQuery reads the site and fiscal year of an accounting request and checks that the caller
+// holds perm on the journal of the site. It returns the audit record of the access.
+func (h *Handler) exportQuery(c *gin.Context, perm, action string) (site string, year int, rec audit.Record, ok bool) {
 	if site, ok = siteParam(c); !ok {
 		return site, 0, rec, false
 	}
@@ -28,7 +29,7 @@ func (h *Handler) exportQuery(c *gin.Context, action string) (site string, year 
 		return site, 0, rec, false
 	}
 	ctx := c.Request.Context()
-	if err := h.authz(ctx).Check(ctx, access.ExportRun, access.Collection(access.TypeJournal, site)); err != nil {
+	if err := h.authz(ctx).Check(ctx, perm, access.Collection(access.TypeJournal, site)); err != nil {
 		httpx.Fail(c, err)
 		return site, 0, rec, false
 	}
@@ -42,7 +43,7 @@ func (h *Handler) journal(c *gin.Context) {
 	if !ok {
 		return
 	}
-	site, year, rec, ok := h.exportQuery(c, "finance.journal.list")
+	site, year, rec, ok := h.exportQuery(c, access.ExportRun, "finance.journal.list")
 	if !ok {
 		return
 	}
@@ -52,9 +53,45 @@ func (h *Handler) journal(c *gin.Context) {
 	httpx.WritePage(c, items, h.audited(ctx, err, rec), limit, func(e ledger.Entry) string { return e.ID })
 }
 
+// closing tells whether a fiscal year of a site is closed, or can be.
+func (h *Handler) closing(c *gin.Context) {
+	site, year, rec, ok := h.exportQuery(c, access.ExportRun, "finance.journal.read_closing")
+	if !ok {
+		return
+	}
+	ctx := c.Request.Context()
+	cfg, err := h.Settings.Get(ctx)
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	out, err := ledger.ClosingOf(ctx, h.Store, site, year, cfg.FiscalYearStartMonth, h.Invoices.Today())
+	httpx.Write(c, http.StatusOK, out, h.audited(ctx, store.Problem(err, ""), rec))
+}
+
+// closeYear closes a fiscal year of a site for good (finance.journal.close, sensitive).
+func (h *Handler) closeYear(c *gin.Context) {
+	site, year, _, ok := h.exportQuery(c, access.JournalClose, "")
+	if !ok {
+		return
+	}
+	if !arn.ValidSlug(site) {
+		httpx.Fail(c, problem.Validation(map[string]string{"site": "invalid"}))
+		return
+	}
+	ctx := c.Request.Context()
+	cfg, err := h.Settings.Get(ctx)
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	out, err := ledger.Close(ctx, h.Store, site, year, cfg.FiscalYearStartMonth, h.Invoices.Clock.Now().In(h.Invoices.TZ))
+	httpx.Write(c, http.StatusOK, out, err)
+}
+
 // fec exports the FEC file of a site and fiscal year.
 func (h *Handler) fec(c *gin.Context) {
-	site, year, rec, ok := h.exportQuery(c, "finance.export.run")
+	site, year, rec, ok := h.exportQuery(c, access.ExportRun, "finance.export.run")
 	if !ok {
 		return
 	}
@@ -65,7 +102,7 @@ func (h *Handler) fec(c *gin.Context) {
 		return
 	}
 	var buf bytes.Buffer
-	n, err := ledger.ExportFEC(ctx, h.Store, site, year, &buf)
+	n, err := ledger.ExportFEC(ctx, h.Store, site, year, h.Invoices.TZ, &buf)
 	if err := h.audited(ctx, store.Problem(err, ""), rec); err != nil {
 		httpx.Fail(c, err)
 		return

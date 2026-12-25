@@ -54,6 +54,11 @@ func run(ctx context.Context) error {
 	if err := st.EnsureIndexes(ctx); err != nil {
 		return err
 	}
+	if n, err := st.DropEventContacts(ctx, ""); err != nil {
+		return err
+	} else if n > 0 {
+		app.Log.Info("contacts removed from the stored events", "count", n)
+	}
 
 	s3c := s3x.New(cfg.S3)
 	app.Server.AddCheck("s3", s3c.Ping(cfg.IdentityBucket))
@@ -68,6 +73,7 @@ func run(ctx context.Context) error {
 	sheets := &sheet.Service{
 		Store: st, Keys: keys, Persons: persons, Index: index, Log: app.Log,
 		Inventory: clients.NewInventory(cfg.InventoryURL), Files: svcclient.NewFiles(cfg.FilesURL, cfg.MaxPhotoBytes),
+		Members: clients.NewMembers(cfg.MembersURL), Signed: clients.NewSignedFiles(cfg.FilesURL, signer), SignedYears: cfg.SignedYears,
 		Vision: vision, Signatures: signing.New(cfg.SignaturesURL, "borrowing", signer), SignedRedirect: cfg.SignedRedirect,
 	}
 	(&api.Handler{
@@ -85,8 +91,12 @@ func run(ctx context.Context) error {
 	remind := func(ctx context.Context) (int, error) { return sheets.SendReminders(ctx, offsets) }
 	app.Every("borrowing-reminders", cfg.JobInterval, "reminders sent", remind)
 	app.Every("borrowing-erasures", cfg.JobInterval, "deferred erasures completed", sheets.ErasePending)
+	abandon := func(ctx context.Context) (int, error) { return sheets.CancelAbandoned(ctx, cfg.DraftRetention) }
+	app.Every("borrowing-abandoned", cfg.JobInterval, "abandoned sheets cancelled", abandon)
 	app.Every("borrowing-settle", cfg.JobInterval, "person retentions started", persons.SettleHeld)
 	app.Every("borrowing-archive", cfg.JobInterval, "persons archived", persons.ArchiveDue)
+	app.Every("borrowing-rewrap", cryptox.RewrapInterval, "data keys rewrapped", keys.Rewrap)
 	app.Every("borrowing-shred", cfg.JobInterval, "persons shredded", persons.ShredDue)
+	app.Every("borrowing-signed-copies", cfg.JobInterval, "expired signed copies deleted", sheets.PurgeSigned)
 	return app.Run(ctx)
 }

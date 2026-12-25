@@ -195,10 +195,10 @@ func TestPermissionsAndLogins(t *testing.T) {
 	if code, _ := c.do(member, http.MethodGet, "/v1/authz/me/assignments", nil); code != http.StatusOK {
 		t.Fatalf("my assignments: %d", code)
 	}
-	if code, out := c.do(admin, http.MethodGet, "/v1/authz/me/assignments", nil); code != http.StatusOK || len(items(out)) != 1 {
+	if code, out := c.do(admin, http.MethodGet, "/v1/authz/me/assignments", nil); code != http.StatusOK || len(items(out)) != 2 {
 		t.Fatalf("admin assignments: %d %v", code, out)
 	}
-	if code, out := c.do(admin, http.MethodGet, "/v1/authz/assignments?subject_kind=user&subject_id="+seed.DevAdminID, nil); code != http.StatusOK || len(items(out)) != 1 {
+	if code, out := c.do(admin, http.MethodGet, "/v1/authz/assignments?subject_kind=user&subject_id="+seed.DevAdminID, nil); code != http.StatusOK || len(items(out)) != 2 {
 		t.Fatalf("assignments: %d %v", code, out)
 	}
 	if code, _ := c.do(member, http.MethodGet, "/v1/authz/assignments", nil); code != http.StatusForbidden {

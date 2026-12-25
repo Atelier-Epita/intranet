@@ -25,6 +25,7 @@ type RoleAdmin interface {
 	AssignProjectRole(ctx context.Context, site, projectID, roleID string, userIDs []string) error
 	DeleteProjectRole(ctx context.Context, site, projectID, roleID string) error
 	Role(ctx context.Context, roleID string) (clients.Role, error)
+	RevokeProjectKeys(ctx context.Context, site, projectID string) error
 }
 
 // Service handles project commands, queries and synchronisation.
@@ -156,13 +157,20 @@ func (s *Service) ChangeStatus(ctx context.Context, p Project, to string) (Proje
 	return next, err
 }
 
-// Delete soft-deletes p; it is purged after the purge delay.
+// Delete soft-deletes p and revokes its API keys; it is purged after the purge delay.
 func (s *Service) Delete(ctx context.Context, p Project) error {
 	now := s.Clock.Now()
 	purge := now.Add(s.PurgeDelay)
 	p.DeletedAt, p.PurgeAt = &now, &purge
-	return s.save(ctx, &p, p.Version, "delete", eventstore.Change{Type: EventDeleted,
+	err := s.save(ctx, &p, p.Version, "delete", eventstore.Change{Type: EventDeleted,
 		Data: DeletedData{ProjectID: p.ID, SiteID: p.SiteID, PurgeAt: purge}})
+	if err != nil {
+		return err
+	}
+	if err := s.revokeKeys(ctx, p); err != nil { // left to RevokeKeysDue
+		s.Log.WarnContext(ctx, "project keys not revoked, retrying later", "project", p.ID, "err", err)
+	}
+	return nil
 }
 
 // save commits changes and the new state of p with an audit record; p.Version is updated.

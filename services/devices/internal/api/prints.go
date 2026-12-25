@@ -61,8 +61,8 @@ func (h *Handler) getPrint(c *gin.Context) {
 	}
 }
 
-// attribute requires devices.job.submit (project parent) and, to attribute the print to another
-// member than the caller, devices.device.update on the printer.
+// attribute requires devices.job.submit (project parent) and, to attribute the print to another member than
+// the caller or to change the attribution of somebody else, devices.device.update on the printer.
 func (h *Handler) attribute(c *gin.Context) {
 	var in printing.Attribution
 	if !httpx.BindJSON(c, &in) {
@@ -76,8 +76,11 @@ func (h *Handler) attribute(c *gin.Context) {
 	if !ok || !h.check(c, PermSubmit, model.JobARN(d.SiteID, p.ID), submitParents(d.SiteID, in.ProjectID)...) {
 		return
 	}
-	if in.UserID != "" && in.UserID != principal.FromContext(c.Request.Context()).UserID() && //nolint:forbidigo // devices.job.submit is checked above
-		!h.check(c, PermUpdate, d.ARN(), arn.Site(d.SiteID)) {
+	caller := principal.FromContext(c.Request.Context())
+	uid := caller.UserID() //nolint:forbidigo // devices.job.submit is checked above
+	mine := p.UserID != "" && p.UserID == uid || p.UserID == "" && (p.ProjectID == "" || p.AttributedBy == caller.ID)
+	changed := in.UserID != p.UserID || in.ProjectID != p.ProjectID
+	if (in.UserID != "" && in.UserID != uid || changed && !mine) && !h.check(c, PermUpdate, d.ARN(), arn.Site(d.SiteID)) {
 		return
 	}
 	p, err := h.Prints.Attribute(c.Request.Context(), d, p, in)

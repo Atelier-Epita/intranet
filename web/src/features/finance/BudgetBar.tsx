@@ -19,13 +19,13 @@ export function BudgetBar({ budget, compact }: { budget: Budget; compact?: boole
   const over = percent > 100;
   return (
     <div className="flex min-w-0 flex-col gap-1.5" data-ui>
-      <div className="h-2 w-full overflow-hidden rounded-full bg-quaternary" aria-hidden="true">
+      <div className="bg-quaternary h-2 w-full overflow-hidden rounded-full" aria-hidden="true">
         <span
           className={cx('block h-full rounded-full', over ? 'bg-error-solid' : 'bg-brand-solid')}
           style={{ width: `${Math.min(percent, 100)}%` }}
         />
       </div>
-      <p className="text-sm text-tertiary">
+      <p className="text-tertiary text-sm">
         {t('finance.budgets.consumption', {
           used: money(budget.consumption?.committed_cents),
           total: money(budget.amount_cents),

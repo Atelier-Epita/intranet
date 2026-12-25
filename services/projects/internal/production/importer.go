@@ -293,6 +293,11 @@ func (i *Importer) adopt(ctx context.Context, p project.Project) error {
 	if code := problem.From(err).Code; !known && code != "order_mismatch" && !isNotFound(err) {
 		return err
 	}
+	if !known { // the items imported are kept without their order
+		if before, err = s.ensureState(ctx, p); err != nil {
+			return err
+		}
+	}
 	err = s.transactNow(ctx, p.ID, func(ctx context.Context, c *change) (docstore.Effects, error) {
 		if err := c.loadAll(ctx); err != nil {
 			return docstore.Effects{}, err

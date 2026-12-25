@@ -85,9 +85,11 @@ func (k *Keys) RevokeAll(ctx context.Context, deviceID string) error {
 
 // Item is the subset of an inventory item devices uses.
 type Item struct {
-	ID   string `json:"id"`
-	Kind string `json:"kind"`
-	Unit string `json:"unit"`
+	ID        string `json:"id"`
+	Kind      string `json:"kind"`
+	Unit      string `json:"unit"`
+	SiteID    string `json:"site_id"`
+	ProjectID string `json:"project_id"`
 }
 
 // Movement is a stock movement sent to inventory.

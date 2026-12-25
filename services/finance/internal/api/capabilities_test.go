@@ -40,6 +40,7 @@ func expectCaps(t *testing.T, name string, got map[string]bool, want map[string]
 
 func TestInvoiceAndQuoteCapabilities(t *testing.T) {
 	x := newHarness(t)
+	x.authz.Grant(member, "finance.customer.read", authzclient.Scope{All: true})
 	cust := x.customer()
 	inv := x.do(http.MethodPost, "/v1/finance/invoices", member, map[string]any{"site_id": "paris", "project_id": project,
 		"customer_id": cust, "lines": lines()}, http.StatusCreated)
@@ -47,7 +48,7 @@ func TestInvoiceAndQuoteCapabilities(t *testing.T) {
 	base := "/v1/finance/invoices/" + inv["id"].(string)
 	expectCaps(t, "treasurer draft", caps(t, x.do(http.MethodGet, base, treasurer, nil, http.StatusOK)),
 		map[string]bool{"edit": true, "delete": true, "issue": true, "credit": false, "record_payment": false})
-	issued := x.do(http.MethodPost, base+"/issue", treasurer, nil, http.StatusOK)
+	issued := x.do(http.MethodPost, base+"/issue", treasurer, x.reviewed(base), http.StatusOK)
 	expectCaps(t, "issued", caps(t, issued), map[string]bool{"edit": false, "issue": false, "credit": true, "record_payment": true, "archive": false})
 	expectCaps(t, "member issued", caps(t, x.do(http.MethodGet, base, member, nil, http.StatusOK)),
 		map[string]bool{"credit": true, "record_payment": false})
@@ -83,7 +84,7 @@ func TestWorkflowCapabilities(t *testing.T) {
 	expectCaps(t, "requester", caps(t, p), map[string]bool{"edit": true, "approve": false, "cancel": true, "receive": false})
 	base := "/v1/finance/purchases/" + p["id"].(string)
 	expectCaps(t, "approver", caps(t, x.do(http.MethodGet, base, treasurer, nil, http.StatusOK)), map[string]bool{"approve": true, "refuse": true})
-	p = x.do(http.MethodPost, base+"/approve", treasurer, nil, http.StatusOK)
+	p = x.do(http.MethodPost, base+"/approve", treasurer, x.reviewed(base), http.StatusOK)
 	expectCaps(t, "approved", caps(t, p), map[string]bool{"approve": false, "order": true, "receive": true, "cancel": true})
 	p = x.do(http.MethodPost, base+"/receive", member, nil, http.StatusOK)
 	expectCaps(t, "received by requester", caps(t, p), map[string]bool{"receive": false, "cancel": false, "attach_invoice": false})
@@ -98,7 +99,7 @@ func TestWorkflowCapabilities(t *testing.T) {
 	x.do(http.MethodPost, ebase+"/submit", member, nil, http.StatusOK)
 	expectCaps(t, "approver claim", caps(t, x.do(http.MethodGet, ebase, treasurer, nil, http.StatusOK)),
 		map[string]bool{"edit": false, "approve": true, "refuse": true, "record_payment": false})
-	e = x.do(http.MethodPost, ebase+"/approve", treasurer, nil, http.StatusOK)
+	e = x.do(http.MethodPost, ebase+"/approve", treasurer, x.reviewed(ebase), http.StatusOK)
 	expectCaps(t, "approved claim", caps(t, e), map[string]bool{"approve": false, "record_payment": true})
 	own := x.do(http.MethodPost, "/v1/finance/expenses", treasurer, exp, http.StatusCreated)
 	x.do(http.MethodPost, "/v1/finance/expenses/"+own["id"].(string)+"/submit", treasurer, nil, http.StatusOK)

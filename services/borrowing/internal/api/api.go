@@ -7,7 +7,6 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/Atelier-Epita/intranet/pkg/arn"
-	"github.com/Atelier-Epita/intranet/pkg/attachment"
 	"github.com/Atelier-Epita/intranet/pkg/authzclient"
 	"github.com/Atelier-Epita/intranet/pkg/clock"
 	"github.com/Atelier-Epita/intranet/pkg/httpx"
@@ -16,7 +15,6 @@ import (
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/clients"
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/person"
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/sheet"
-	"github.com/Atelier-Epita/intranet/services/borrowing/internal/store"
 )
 
 // Permissions (see pkg/catalog).
@@ -52,7 +50,7 @@ type Handler struct {
 
 // Register mounts the routes under /v1/borrowing and the internal routes under /internal/v1.
 func (h *Handler) Register(r gin.IRouter) {
-	attachment.Register(r, store.Service, h.authorizeFiles)
+	r.POST("/internal/v1/attachments/authorize", principal.RequireAuth(), h.authorizeFiles)
 	g := r.Group("/v1/borrowing", principal.RequireAuth())
 	g.POST("/identity/extract", h.extract)
 

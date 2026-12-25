@@ -44,13 +44,22 @@ The realm's *SSO Session Idle* and *SSO Session Max* must be at least `SESSION_I
 `SESSION_ABSOLUTE_LIFETIME`. With Keycloak's defaults, users are signed out after 30 minutes without activity.
 :::
 
+## Client address
+
+The address used by the rate limits, the audit and the API key allow-lists is the last one of `X-Forwarded-For` that is
+not in `TRUSTED_PROXIES`, and only when the connection comes from one of these networks. The web server renders pages for
+visitors: it forwards the header it received followed by the address of its peer. A visitor may add addresses to the
+header, never choose the retained one. `X-Real-IP` is ignored.
+
+When the list is empty in production, a warning is logged: every visitor then has the address of the proxy.
+
 ## Events and audit
 
 | Topic | Content |
 |---|---|
 | out `gateway.session.v1` | `created`, `failed`, `ended`: user ID, IP, user agent, method, reason; also step-ups |
 | out `audit.records.v1` | `gateway.session.create`, `login`, `end`, `bearer`; `gateway.apikey.authenticate`, `request`; `gateway.oauth.authenticate` |
-| in `authz.apikey.v1` | Drops the cached key |
+| in `authz.apikey.v1` | Drops the cached key when it is rotated, revoked, suspended or resumed |
 
 They go through a memory buffer, dropped with a log line when it is full.
 
@@ -59,12 +68,13 @@ They go through a memory buffer, dropped with a log line when it is full.
 | Variable | Default | Description |
 |---|---|---|
 | `PRINCIPAL_SIGNING_KEY` | required | Signs principal tokens |
-| `VALKEY_ADDR`, `VALKEY_PASSWORD` | `localhost:6379`, empty | Sessions, limits, caches |
+| `VALKEY_ADDR`, `VALKEY_PASSWORD` | `localhost:6379`, empty | Sessions, limits, caches; the password is required in production |
+| `VALKEY_TLS`, `VALKEY_CA_FILE` | `false`, empty | TLS of Valkey |
 | `GATEWAY_ROUTES` | every service on localhost | `prefix=url,…` |
 | `UPSTREAM_TIMEOUT` | `30s` | Wait for the headers of a service |
 | `WEB_ORIGINS` | `http://localhost:3000` | Allowed browser origins |
 | `WEB_URL` | first origin | Where the browser returns after login |
-| `TRUSTED_PROXIES` | none | Networks allowed to set `X-Forwarded-For` |
+| `TRUSTED_PROXIES` | none | Networks allowed to set `X-Forwarded-For`: the edge proxy, the web server and mcp |
 | `MAX_BODY_BYTES` | `10485760` | Largest request body |
 | `AUTH_DEV_LOGIN` | `false` | Development login; refused in production |
 | `AUTH_DEV_USERNAME`, `AUTH_DEV_PASSWORD` | `admin`, `admin` | Its credentials |

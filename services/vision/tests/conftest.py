@@ -17,8 +17,8 @@ DEV_SEED = base64.b64decode("ZGV2LW9ubHktZWQyNTUxOS1zZWVkLTMyLWJ5dGVzISE=")
 PRIVATE_KEY = Ed25519PrivateKey.from_private_bytes(DEV_SEED)
 
 
-def token(key: Ed25519PrivateKey = PRIVATE_KEY, **overrides) -> str:
-    """Signs a principal token like the gateway does."""
+def token(key: Ed25519PrivateKey = PRIVATE_KEY, kid: str | None = None, **overrides) -> str:
+    """Signs a principal token like the gateway does, or the service named by kid."""
     now = int(time.time())
     claims = {
         "sub": "01JTESTUSER",
@@ -30,7 +30,7 @@ def token(key: Ed25519PrivateKey = PRIVATE_KEY, **overrides) -> str:
     }
     claims.update(overrides)
     claims = {k: v for k, v in claims.items() if v is not None}
-    return jwt.encode(claims, key, algorithm="EdDSA")
+    return jwt.encode(claims, key, algorithm="EdDSA", headers={"kid": kid} if kid else None)
 
 
 def auth_headers(**overrides) -> dict[str, str]:

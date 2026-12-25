@@ -58,19 +58,21 @@ type Config struct {
 	config.Common
 	ValkeyAddr      string
 	ValkeyPassword  string
-	KafkaBrokers    []string
+	ValkeyTLS       config.TLS
+	Kafka           config.Kafka
 	SigningKey      string
 	AuthzURL        string
 	Routes          []Route
 	UpstreamTimeout time.Duration
 	WebOrigins      []string
 	WebURL          string
-	TrustedProxies  []string
-	MaxBodyBytes    int64
-	DevLogin        bool
-	DevUsername     string
-	DevPassword     string
-	OIDC            OIDC
+	// TrustedProxies are the CIDRs whose X-Forwarded-For is believed: the edge proxy and the web server.
+	TrustedProxies []string
+	MaxBodyBytes   int64
+	DevLogin       bool
+	DevUsername    string
+	DevPassword    string
+	OIDC           OIDC
 	// OAuthAudiences are the access token audiences accepted as bearer tokens (e.g. the MCP server URL).
 	OAuthAudiences []string
 	// StepUpACR is the session ACR set by a successful second factor step-up.
@@ -95,7 +97,8 @@ func Load() (Config, error) {
 	c := Config{Common: config.LoadCommon(&l, "gateway")}
 	c.ValkeyAddr = l.String("VALKEY_ADDR", "localhost:6379")
 	c.ValkeyPassword = l.String("VALKEY_PASSWORD", "")
-	c.KafkaBrokers = l.List("KAFKA_BROKERS", []string{"localhost:19092"})
+	c.ValkeyTLS = config.LoadTLS(&l, "VALKEY")
+	c.Kafka = config.LoadKafka(&l)
 	c.SigningKey = l.Require("PRINCIPAL_SIGNING_KEY")
 	c.AuthzURL = l.String("AUTHZ_URL", "http://localhost:8081")
 	rawRoutes := l.String("GATEWAY_ROUTES", DefaultRoutes)
@@ -152,6 +155,8 @@ func (c Config) validate() error {
 		if !c.OIDC.Enabled() || c.OIDC.ClientSecret == "" {
 			errs = append(errs, errors.New("OIDC_ISSUER_URL and OIDC_CLIENT_SECRET are required in production"))
 		}
+		errs = append(errs, c.ValidateKafka(c.Kafka),
+			c.RequireSecure(c.ValkeyPassword != "", "production needs VALKEY_PASSWORD"))
 	}
 	if len(c.OAuthAudiences) > 0 && !c.OIDC.Enabled() {
 		errs = append(errs, errors.New("OAUTH_AUDIENCES needs OIDC_ISSUER_URL"))

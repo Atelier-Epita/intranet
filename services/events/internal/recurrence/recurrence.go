@@ -18,8 +18,11 @@ import (
 // ErrInvalid is returned for unsupported or malformed rules.
 var ErrInvalid = errors.New("recurrence: invalid rule")
 
-// MaxExpansion bounds the occurrences scanned to compute the end of a finite series.
+// MaxExpansion bounds the occurrences scanned by one call; the write limits keep series far below it.
 const MaxExpansion = 10000
+
+// maxRuleLength bounds the text of a rule.
+const maxRuleLength = 512
 
 const dateFormat = "20060102"
 
@@ -47,7 +50,7 @@ func (s Series) Recurring() bool { return s.RRule != "" }
 // UNTIL in UTC (timed events) or as a date (all-day events).
 func Normalize(rule string, allDay bool, loc *time.Location) (string, error) {
 	rule = strings.ToUpper(strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(rule), "RRULE:")))
-	if rule == "" || strings.ContainsAny(rule, "\r\n") || strings.Contains(rule, "DTSTART") {
+	if rule == "" || len(rule) > maxRuleLength || strings.ContainsAny(rule, "\r\n") || strings.Contains(rule, "DTSTART") {
 		return "", fmt.Errorf("%w: expected a single RRULE value", ErrInvalid)
 	}
 	opt, err := rrule.StrToROptionInLocation(rule, loc)
@@ -77,14 +80,16 @@ func check(opt *rrule.ROption, allDay bool) error {
 	switch {
 	case opt.Freq > rrule.DAILY:
 		return fmt.Errorf("%w: frequency must be DAILY, WEEKLY, MONTHLY or YEARLY", ErrInvalid)
-	case opt.Count < 0 || opt.Interval < 0 || opt.Interval > 1000:
-		return fmt.Errorf("%w: COUNT and INTERVAL must be positive", ErrInvalid)
+	case opt.Count < 0 || opt.Count > MaxExpansion || opt.Interval < 0 || opt.Interval > 1000:
+		return fmt.Errorf("%w: COUNT or INTERVAL out of range", ErrInvalid)
 	case opt.Count > 0 && !opt.Until.IsZero():
 		return fmt.Errorf("%w: COUNT and UNTIL are exclusive", ErrInvalid)
 	case len(opt.Byeaster) > 0:
 		return fmt.Errorf("%w: BYEASTER is not supported", ErrInvalid)
 	case allDay && (len(opt.Byhour) > 0 || len(opt.Byminute) > 0 || len(opt.Bysecond) > 0):
 		return fmt.Errorf("%w: all-day events cannot use BYHOUR, BYMINUTE or BYSECOND", ErrInvalid)
+	case len(opt.Byhour) > 1 || len(opt.Byminute) > 1 || len(opt.Bysecond) > 1:
+		return fmt.Errorf("%w: an event occurs once a day at most", ErrInvalid)
 	}
 	if _, err := rrule.NewRRule(*opt); err != nil {
 		return fmt.Errorf("%w: %w", ErrInvalid, err)
@@ -101,26 +106,12 @@ func dateOnlyUntil(rule string) bool {
 	return false
 }
 
-// rule builds the iterator anchored on the series start.
-func (s Series) rule() (*rrule.RRule, error) {
-	opt, err := rrule.StrToROptionInLocation(s.RRule, s.Location)
-	if err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrInvalid, err)
-	}
-	opt.Dtstart = s.Start.In(s.Location)
-	r, err := rrule.NewRRule(*opt)
-	if err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrInvalid, err)
-	}
-	return r, nil
-}
-
 // Validate checks the rule and that the series start is its first occurrence.
 func (s Series) Validate() error {
 	if !s.Recurring() {
 		return nil
 	}
-	r, err := s.rule()
+	r, err := s.rule(time.Time{}, s.Start.Add(time.Second))
 	if err != nil {
 		return err
 	}
@@ -164,40 +155,36 @@ func (s Series) excluded() map[string]bool {
 	return out
 }
 
-// each calls fn for every non-excluded occurrence in order until fn returns false.
-// It returns false when more than limit occurrences were scanned.
-func (s Series) each(limit int, fn func(Occurrence) bool) (bool, error) {
+// each calls fn for the non-excluded occurrences starting before to, in order, until fn returns false. It may
+// skip those that end before from (see rule), and returns false after scanning MaxExpansion occurrences.
+func (s Series) each(from, to time.Time, fn func(Occurrence) bool) (bool, error) {
 	if !s.Recurring() {
 		fn(Occurrence{Start: s.Start, End: s.End})
 		return true, nil
 	}
-	r, err := s.rule()
+	r, err := s.rule(from, to)
 	if err != nil {
 		return false, err
 	}
 	ex := s.excluded()
 	next := r.Iterator()
-	for n := 0; ; n++ {
+	for range MaxExpansion {
 		t, ok := next()
 		if !ok {
 			return true, nil
 		}
-		if limit > 0 && n >= limit {
-			return false, nil
-		}
-		if ex[s.exKey(t)] {
-			continue
-		}
-		if !fn(Occurrence{Start: t, End: s.endOf(t)}) {
+		if !ex[s.exKey(t)] && !fn(Occurrence{Start: t, End: s.endOf(t)}) {
 			return true, nil
 		}
 	}
+	_, more := next()
+	return !more, nil
 }
 
-// Between returns the occurrences overlapping [from, to), sorted by start, at most limit (0: no limit).
+// Between returns the occurrences overlapping [from, to), sorted by start, at most limit (0: MaxExpansion).
 func (s Series) Between(from, to time.Time, limit int) ([]Occurrence, error) {
 	var out []Occurrence
-	_, err := s.each(0, func(o Occurrence) bool {
+	_, err := s.each(from, to, func(o Occurrence) bool {
 		if !o.Start.Before(to) {
 			return false
 		}
@@ -219,7 +206,7 @@ func (s Series) LastEnd() (time.Time, bool, error) {
 		return time.Time{}, false, nil
 	}
 	last := s.End
-	finite, err := s.each(MaxExpansion, func(o Occurrence) bool {
+	finite, err := s.each(time.Time{}, time.Time{}, func(o Occurrence) bool {
 		last = o.End
 		return true
 	})

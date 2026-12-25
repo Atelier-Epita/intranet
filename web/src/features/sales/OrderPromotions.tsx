@@ -50,7 +50,7 @@ export function OrderPromotions({ promotions, lines, errors, onChange }: Promoti
 
   return (
     <section className="flex flex-col gap-3" aria-label={t('sales.orders.promotions')}>
-      <h3 className="font-semibold text-md text-primary">{t('sales.orders.promotions')}</h3>
+      <h3 className="text-md text-primary font-semibold">{t('sales.orders.promotions')}</h3>
       {errors.promotions && (
         <p className="text-error-primary text-sm">{message(errors.promotions)}</p>
       )}
@@ -64,10 +64,10 @@ export function OrderPromotions({ promotions, lines, errors, onChange }: Promoti
           return (
             <li
               key={p.promotion_id || p.code}
-              className="rounded-lg bg-primary p-3 ring-1 ring-secondary"
+              className="bg-primary ring-secondary rounded-lg p-3 ring-1"
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="font-medium text-sm">{p.name || p.code}</span>
+                <span className="text-sm font-medium">{p.name || p.code}</span>
                 <Button
                   size="sm"
                   color="tertiary-destructive"
@@ -83,7 +83,7 @@ export function OrderPromotions({ promotions, lines, errors, onChange }: Promoti
               )}
               {(scope === 'line' || p.lines.length > 0) && (
                 <fieldset className="mt-2 flex flex-col gap-1.5">
-                  <legend className="mb-1 text-sm text-tertiary">
+                  <legend className="text-tertiary mb-1 text-sm">
                     {t('sales.orders.promotionLines')}
                   </legend>
                   {places.map(({ line: l, number, path }) => (
@@ -101,7 +101,7 @@ export function OrderPromotions({ promotions, lines, errors, onChange }: Promoti
           );
         })}
       </ul>
-      <div className="grid @md:grid-cols-[1fr_auto] items-end gap-3">
+      <div className="grid items-end gap-3 @md:grid-cols-[1fr_auto]">
         {canList && (
           <SelectField
             label={t('sales.orders.addPromotion')}

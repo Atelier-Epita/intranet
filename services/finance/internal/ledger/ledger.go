@@ -3,7 +3,8 @@
 //
 // Entries are written in the transaction of the business operation that produces them, with
 // an entry number from a gap-free sequence per site and fiscal year. Entries are never updated
-// nor deleted: corrections are new entries (credit notes, reversals).
+// nor deleted: corrections are new entries (credit notes, reversals). A closed fiscal year takes no
+// more entries.
 package ledger
 
 import (
@@ -36,19 +37,33 @@ type Source struct {
 
 // Entry is a journal entry.
 type Entry struct {
-	ID           string    `bson:"_id" json:"id"`
-	SiteID       string    `bson:"site_id" json:"site_id"`
-	FiscalYear   int       `bson:"fiscal_year" json:"fiscal_year"`
-	Journal      string    `bson:"journal" json:"journal"`
-	JournalLabel string    `bson:"journal_label" json:"journal_label"`
-	Number       int64     `bson:"number" json:"number"`
-	Date         string    `bson:"date" json:"date"`
-	PieceRef     string    `bson:"piece_ref" json:"piece_ref"`
-	PieceDate    string    `bson:"piece_date" json:"piece_date"`
-	Label        string    `bson:"label" json:"label"`
-	Source       Source    `bson:"source" json:"source"`
-	Lines        []Line    `bson:"lines" json:"lines"`
-	CreatedAt    time.Time `bson:"created_at" json:"created_at"`
+	ID           string `bson:"_id" json:"id"`
+	SiteID       string `bson:"site_id" json:"site_id"`
+	FiscalYear   int    `bson:"fiscal_year" json:"fiscal_year"`
+	Journal      string `bson:"journal" json:"journal"`
+	JournalLabel string `bson:"journal_label" json:"journal_label"`
+	Number       int64  `bson:"number" json:"number"`
+	Date         string `bson:"date" json:"date"`
+	PieceRef     string `bson:"piece_ref" json:"piece_ref"`
+	PieceDate    string `bson:"piece_date" json:"piece_date"`
+	Label        string `bson:"label" json:"label"`
+	Source       Source `bson:"source" json:"source"`
+	Lines        []Line `bson:"lines" json:"lines"`
+	// CreatedAt is when the entry was posted, thus validated. Older entries have none: see ValidatedAt.
+	CreatedAt time.Time `bson:"created_at" json:"created_at"`
+}
+
+// ValidatedAt returns when e was posted, read from its ID for the entries stored without the date; zero when
+// unknown.
+func (e Entry) ValidatedAt() time.Time {
+	if !e.CreatedAt.IsZero() || !ids.Valid(e.ID) {
+		return e.CreatedAt
+	}
+	var ms int64
+	for _, c := range e.ID[:10] { // the time part of a ULID
+		ms = ms<<5 | int64(strings.IndexRune("0123456789ABCDEFGHJKMNPQRSTVWXYZ", c))
+	}
+	return time.UnixMilli(ms)
 }
 
 // Totals returns the debit and credit sums.
@@ -89,10 +104,15 @@ func FiscalYearBounds(year, startMonth int) (time.Time, time.Time) {
 // CounterKey is the gap-free entry number sequence of a site and fiscal year.
 func CounterKey(site string, year int) string { return "journal-" + site + "-" + strconv.Itoa(year) }
 
-// OpenYear returns the fiscal year of date and makes its entry number sequence ready for Post.
+// OpenYear returns the fiscal year of date and makes its entry number sequence ready for Post. A
+// closed year is refused.
 func OpenYear(ctx context.Context, st *store.Store, site string, date time.Time, startMonth int) (int, error) {
 	year := FiscalYear(date, startMonth)
-	return year, store.Problem(st.EnsureCounter(ctx, CounterKey(site, year)), "")
+	err := checkOpen(ctx, st, site, year)
+	if err == nil {
+		err = st.EnsureCounter(ctx, CounterKey(site, year))
+	}
+	return year, store.Problem(err, "")
 }
 
 var accountLabels = []struct{ prefix, label string }{
@@ -123,11 +143,15 @@ func Post(ctx context.Context, st *store.Store, e Entry) error {
 		d, c := e.Totals()
 		return fmt.Errorf("ledger: unbalanced entry %s (debit %d, credit %d)", e.PieceRef, d, c)
 	}
+	if err := checkOpen(ctx, st, e.SiteID, e.FiscalYear); err != nil {
+		return err
+	}
 	n, err := st.NextSeq(ctx, CounterKey(e.SiteID, e.FiscalYear))
 	if err != nil {
 		return err
 	}
-	e.ID, e.Number = ids.New(), n
+	e.CreatedAt = time.Now().UTC()
+	e.ID, e.Number = ids.NewAt(e.CreatedAt), n
 	for i := range e.Lines {
 		e.Lines[i].AccountLabel = AccountLabel(e.Lines[i].Account)
 	}

@@ -218,7 +218,7 @@ export function ProjectsPage() {
 function ScopeToggle({ value, onChange }: { value: Scope; onChange: (scope: Scope) => void }) {
   const { t } = useTranslation();
   return (
-    <fieldset className="flex rounded-lg p-0.5 ring-1 ring-primary ring-inset">
+    <fieldset className="ring-primary flex rounded-lg p-0.5 ring-1 ring-inset">
       <legend className="sr-only">{t('projects.scope.label')}</legend>
       {SCOPES.map((s) => (
         <button
@@ -227,7 +227,7 @@ function ScopeToggle({ value, onChange }: { value: Scope; onChange: (scope: Scop
           aria-pressed={value === s}
           onClick={() => onChange(s)}
           className={cx(
-            'touch-target relative min-h-9 cursor-pointer rounded-md px-3 font-semibold text-sm outline-focus-ring focus-visible:outline-2',
+            'touch-target outline-focus-ring relative min-h-9 cursor-pointer rounded-md px-3 text-sm font-semibold focus-visible:outline-2',
             value === s
               ? 'bg-brand-solid text-black shadow-xs'
               : 'text-quaternary hover:text-secondary',

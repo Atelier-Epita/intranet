@@ -27,10 +27,10 @@ function Values({ values }: { values: readonly Personalization[] }) {
         const shown = all ? pictures : pictures.slice(0, FEW);
         return (
           <div key={v.key} className="flex flex-col gap-1.5">
-            <dt className="text-sm text-tertiary">{v.label}</dt>
+            <dt className="text-tertiary text-sm">{v.label}</dt>
             {v.text && (
               <dd className="flex items-start justify-between gap-2">
-                <span className="min-w-0 whitespace-pre-line break-words font-medium text-md text-primary">
+                <span className="text-md text-primary min-w-0 font-medium break-words whitespace-pre-line">
                   {v.text}
                 </span>
                 <span className="shrink-0">
@@ -44,7 +44,7 @@ function Values({ values }: { values: readonly Personalization[] }) {
                   {shown.map((f) => (
                     <li key={f.id} className="min-w-0">
                       <FileImage fileId={f.id} alt={f.name} />
-                      <span className="block truncate text-tertiary text-xs">{f.name}</span>
+                      <span className="text-tertiary block truncate text-xs">{f.name}</span>
                     </li>
                   ))}
                 </ul>
@@ -84,9 +84,9 @@ export function ToApply({ item }: { item: ProductionItem }) {
     <PanelSection title={t('projects.production.toApply')}>
       <ul className="flex flex-col gap-3">
         {parts.map(({ part, values }) => (
-          <li key={part.id} className="flex flex-col gap-2 rounded-lg border border-secondary p-3">
+          <li key={part.id} className="border-secondary flex flex-col gap-2 rounded-lg border p-3">
             {part.id !== item.id && (
-              <p className="font-semibold text-primary text-sm">{itemTitle(part)}</p>
+              <p className="text-primary text-sm font-semibold">{itemTitle(part)}</p>
             )}
             <Values values={values} />
           </li>

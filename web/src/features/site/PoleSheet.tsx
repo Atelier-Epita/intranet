@@ -27,11 +27,11 @@ export function PoleSheet({ pole, onSelect, paused, onTogglePause }: PoleSheetPr
         <div className="sheet-text">
           <h2
             tabIndex={-1}
-            className="font-bold text-2xl text-ink leading-none tracking-[-0.035em]"
+            className="text-ink text-2xl leading-none font-bold tracking-[-0.035em]"
           >
             {name}
           </h2>
-          <p className="mt-2 text-pretty text-ink-muted text-sm">{t(`site.poles.${pole}`)}</p>
+          <p className="text-ink-muted mt-2 text-sm text-pretty">{t(`site.poles.${pole}`)}</p>
         </div>
         <PoleActions pole={pole} />
         <div className="sheet-bar">

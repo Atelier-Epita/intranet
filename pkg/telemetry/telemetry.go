@@ -13,7 +13,7 @@ import (
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	"go.opentelemetry.io/otel/sdk/resource"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
-	semconv "go.opentelemetry.io/otel/semconv/v1.43.0"
+	semconv "go.opentelemetry.io/otel/semconv/v1.45.0"
 
 	"github.com/Atelier-Epita/intranet/pkg/config"
 )
@@ -21,7 +21,8 @@ import (
 // Setup installs global tracer and meter providers and returns a shutdown func.
 // Traces are exported over OTLP only when an endpoint is configured.
 func Setup(ctx context.Context, cfg config.Common) (func(context.Context) error, error) {
-	res, err := resource.Merge(resource.Default(), resource.NewWithAttributes(semconv.SchemaURL,
+	// Schemaless: a schema URL differing from the SDK one would fail the merge, and the startup, at each upgrade.
+	res, err := resource.Merge(resource.Default(), resource.NewSchemaless(
 		semconv.ServiceName(cfg.Service), semconv.DeploymentEnvironmentNameKey.String(cfg.Env)))
 	if err != nil {
 		return nil, fmt.Errorf("telemetry: resource: %w", err)

@@ -54,7 +54,7 @@ func TestPrintOfDocuments(t *testing.T) {
 		if kind == "quotes" {
 			x.do(http.MethodPost, base+"/"+id+"/status", treasurer, map[string]any{"status": "sent"}, http.StatusOK)
 		} else {
-			x.do(http.MethodPost, base+"/"+id+"/issue", treasurer, nil, http.StatusOK)
+			x.do(http.MethodPost, base+"/"+id+"/issue", treasurer, x.reviewed(base+"/"+id), http.StatusOK)
 			x.Expect(x.Call(http.MethodGet, base+"/"+id+"/facturx.xml", treasurer, nil), http.StatusOK, nil)
 		}
 		x.Expect(x.Call(http.MethodGet, base+"/"+id+"/pdf", treasurer, nil), http.StatusOK, nil)

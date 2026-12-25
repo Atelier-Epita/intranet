@@ -109,7 +109,7 @@ export function IssueReportModal({ item, onClose }: { item: Item; onClose: () =>
         }
       />
       {modal.isSubmitting && photos.length > 0 && (
-        <p role="status" className="text-sm text-tertiary">
+        <p role="status" className="text-tertiary text-sm">
           {t('photos.uploading')}
         </p>
       )}
@@ -125,14 +125,14 @@ function PendingPhoto(props: { photo: File; alt: string; onRemove: () => void })
     <li className="relative">
       {url && (
         <img
-          className="block aspect-square w-full rounded-lg object-cover ring-1 ring-secondary"
+          className="ring-secondary block aspect-square w-full rounded-lg object-cover ring-1"
           src={url}
           alt={props.alt}
         />
       )}
       <button
         type="button"
-        className="touch-target absolute top-1.5 right-1.5 inline-flex size-8 cursor-pointer items-center justify-center rounded-full bg-primary/90 text-fg-secondary shadow-sm ring-1 ring-secondary hover:text-fg-error-primary"
+        className="touch-target bg-primary/90 text-fg-secondary ring-secondary hover:text-fg-error-primary absolute top-1.5 right-1.5 inline-flex size-8 cursor-pointer items-center justify-center rounded-full shadow-sm ring-1"
         aria-label={label}
         title={label}
         onClick={props.onRemove}

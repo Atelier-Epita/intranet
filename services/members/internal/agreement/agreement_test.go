@@ -135,7 +135,7 @@ func TestResigning(t *testing.T) {
 	if vs, err := d.Documents.Versions(d.ctx, doc.ID, "", 10); err != nil || len(vs) != 3 {
 		t.Fatalf("versions %+v %v", vs, err)
 	}
-	if sgs, err := d.Documents.Export(d.ctx, jean, 10); err != nil || len(sgs) != 2 {
+	if sgs, err := d.Documents.Export(d.ctx, jean, "", 10); err != nil || len(sgs) != 2 {
 		t.Fatalf("export %+v %v", sgs, err)
 	}
 	if n := len(d.Published(t, topic, agreement.EventPublished)); n != 3 {
@@ -298,7 +298,7 @@ func TestSignOutages(t *testing.T) {
 		"list":    func() error { _, err := d.Documents.List(d.ctx, false, "", 1); return err },
 		"create":  func() error { _, err := d.Documents.Create(d.ctx, agreement.Input{Title: "T"}); return err },
 		"me":      func() error { _, err := d.Documents.ForMember(d.ctx, jean, "", 1); return err },
-		"export":  func() error { _, err := d.Documents.Export(d.ctx, jean, 1); return err },
+		"export":  func() error { _, err := d.Documents.Export(d.ctx, jean, "", 1); return err },
 		"session": func() error { _, err := d.Documents.Session(d.ctx, jean, doc.ID); return err },
 		"forget":  func() error { return d.Documents.Forget(d.ctx, jean) },
 		"stats":   func() error { _, err := d.Documents.Progress(d.ctx, pub); return err },

@@ -64,11 +64,49 @@
     "title": "Privacy policy",
     "controllerTitle": "Data controller",
     "controllerBody": "Personal data is processed by the association {{name}}.",
-    "dataTitle": "Collected data",
-    "dataBody": "Public pages collect no personal data and use no advertising trackers. Only two preference cookies (language and theme) are set when you change them.",
-    "intranetTitle": "Intranet",
-    "intranetBody": "The intranet processes the data required to run the association (members, borrowings, treasury) on the basis of legitimate interest and legal obligations. Retention periods are kept to the strict minimum.",
+    "publicTitle": "Public pages",
+    "publicBody": "Public pages ask for no personal data and use neither audience measurement nor advertising trackers. As on any site, your IP address is processed to answer you and to limit abuse.",
+    "cookiesTitle": "Cookies",
+    "cookiesBody": "Only cookies the site needs to work are used, so no consent is asked.",
+    "cookies": {
+      "session": "“atl_session”: intranet session, set when you sign in, 12 hours at most. The session closes after 2 hours without activity.",
+      "login": "“atl_login”: protects the sign-in in progress, 10 minutes at most.",
+      "prefs": "“lang” and “theme”: chosen language and theme, one year."
+    },
+    "cookiesLocal": "The browser also keeps a few display settings and unfinished forms; the latter are erased when you log out.",
+    "purposesTitle": "Data processed in the intranet and legal bases",
+    "purposes": {
+      "members": "Member management (identity, contact details, memberships, mandates, trainings, signed documents): legitimate interest of the association in managing its members and activities.",
+      "borrowing": "Equipment loans, including to people outside the association (name, birth date, contact, photo of the identity document): legitimate interest in recovering the equipment lent.",
+      "finance": "Quotes, invoices, purchases, expense claims and accounting (customers, suppliers, reimbursed members, bank transactions): legal accounting obligations, and legitimate interest for following up orders.",
+      "security": "Security (logins, IP address, log of actions): legitimate interest in protecting the intranet and finding who did an action.",
+      "optional": "Optional services you turn on yourself (linked Discord account, AI assistant): your consent, withdrawn by removing the link or the access."
+    },
+    "recipientsTitle": "Recipients",
+    "recipientsBody": "Inside the association, data is only available to the people who have the permission to see it. Depending on the features used, data is also sent to:",
+    "recipients": {
+      "google": "Google: member sign-in, Google Workspace accounts of the association (name, association address, personal recovery e-mail address) and calendar of public events.",
+      "discord": "Discord: if you link your account, your Discord ID and your roles on the association's servers. Public events are announced there too. Discord profile pictures shown in the intranet are loaded from Discord, which then receives your IP address.",
+      "ign": "IGN (Géoplateforme): the postal address being typed in a form, to suggest addresses. The request leaves from your browser, with your IP address, without cookie or name.",
+      "documenso": "Documenso, electronic signature software installed by the association on its own servers: name, e-mail address and signature of the signers.",
+      "mail": "The e-mail service of the association: address and content of notification e-mails.",
+      "bank": "The association's banks and the account access service it uses: bank transactions.",
+      "assistant": "The AI assistant you connect yourself: the data you ask it to read, with your permissions.",
+      "host": "The hosting provider named in the legal notice."
+    },
+    "transfers": "Google and Discord are American companies: data may be processed outside the European Union.",
+    "retentionTitle": "Retention periods",
+    "retention": {
+      "member": "Member account: 15 days after departure, then erased; the Google Workspace account is suspended on departure. The membership history stays under a pseudonym.",
+      "idPhoto": "Photo of the identity document and contact of an outside borrower: one day after all the equipment is returned.",
+      "identity": "Name and birth date of that borrower: 5 years after all the equipment is returned.",
+      "loanSheet": "Signed loan sheet and its certificate, which name the borrower: 5 years after all the equipment is returned, even if the account is erased, as evidence of the loan.",
+      "finance": "Accounting documents: for the period required by law.",
+      "files": "Deleted files: 1 day. Deleted events and projects: 30 days.",
+      "logs": "Login history and IP addresses of the log of actions: one year. The log itself is kept, without name or e-mail address, even after the account is erased."
+    },
     "rightsTitle": "Your rights",
-    "rightsBody": "You have the right to access, rectify, erase and object. To exercise them, write to us at the address below. You may also lodge a complaint with the CNIL."
+    "rightsBody": "You have the right to access, rectify and erase your data, to restrict or object to its processing, and to data portability, and you may withdraw a consent at any time. Members can download their data from their profile. To exercise a right, write to us at the address below.",
+    "complaint": "You may also lodge a complaint with the CNIL (www.cnil.fr)."
   }
 }

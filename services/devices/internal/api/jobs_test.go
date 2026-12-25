@@ -86,6 +86,16 @@ func TestPrintRoutes(t *testing.T) {
 	if p.Stock == nil || p.Stock.Quantity != 2 || p.Stock.Status != model.StockDone {
 		t.Fatalf("attributed %+v", p)
 	}
+	// Clearing or taking over the attribution of somebody else needs devices.device.update.
+	x.authz.Grant(stranger, PermRead, all)
+	x.authz.Grant(stranger, PermSubmit, all)
+	for _, body := range []map[string]any{{}, {"user_id": stranger}, {"project_id": projectID}} {
+		x.Expect(x.Call(http.MethodPut, path, stranger, body), http.StatusForbidden, nil)
+	}
+	x.Expect(x.Call(http.MethodPut, path, member, map[string]any{"project_id": projectID}), http.StatusOK, nil)
+	x.Expect(x.Call(http.MethodPut, path, stranger, map[string]any{"user_id": stranger}), http.StatusForbidden, nil)
+	x.Expect(x.Call(http.MethodPut, path, member, map[string]any{}), http.StatusOK, nil)
+	x.Expect(x.Call(http.MethodPut, path, stranger, map[string]any{"user_id": stranger}), http.StatusOK, nil)
 	x.Expect(x.Call(http.MethodPut, path, manager, map[string]any{"user_id": member}), http.StatusOK, nil)
 	x.Expect(x.Call(http.MethodPost, "/v1/devices/prints/"+id+"/consume", member, nil), http.StatusConflict, nil)
 }

@@ -7,7 +7,7 @@ import (
 )
 
 func TestRun(t *testing.T) {
-	servicetest.Run(t, run, "bank-sync-consents", "bank-sync-run")
+	servicetest.Run(t, run, "bank-sync-consents", "bank-sync-rewrap", "bank-sync-run")
 }
 
 func TestRunRejectsBadSettings(t *testing.T) {

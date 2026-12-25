@@ -14,17 +14,17 @@ export function ResultLabel({
   return (
     <>
       <span
-        className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-secondary text-base"
+        className="bg-secondary flex size-8 shrink-0 items-center justify-center rounded-lg text-base"
         aria-hidden="true"
       >
         {typeIcon(item.type)}
       </span>
       <span className="grid min-w-0">
-        <span className="break-words font-semibold text-primary text-sm">
+        <span className="text-primary text-sm font-semibold break-words">
           {item.title || t('search.untitled')}
         </span>
         {(showType || item.subtitle) && (
-          <span className="break-words text-tertiary text-xs">
+          <span className="text-tertiary text-xs break-words">
             {showType && <span className="font-semibold">{t(typeLabelKey(item.type))}</span>}
             {showType && item.subtitle ? ' · ' : null}
             {item.subtitle}

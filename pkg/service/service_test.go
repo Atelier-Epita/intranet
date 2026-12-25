@@ -1,6 +1,7 @@
 package service
 
 import (
+	"bytes"
 	"context"
 	"crypto/ed25519"
 	"encoding/base64"
@@ -26,8 +27,8 @@ func testConfig(t *testing.T) config.Backend {
 	}
 	_, db := mongotest.Start(t)
 	return config.Backend{
-		Common:       config.Common{Service: "things", Env: config.EnvTest, HTTPAddr: "127.0.0.1:0", LogLevel: "error"},
-		KafkaBrokers: []string{"127.0.0.1:1"}, PrincipalKey: signer.PublicKey(),
+		Common: config.Common{Service: "things", Env: config.EnvTest, HTTPAddr: "127.0.0.1:0", LogLevel: "error"},
+		Kafka:  config.Kafka{Brokers: []string{"127.0.0.1:1"}}, PrincipalKey: signer.PublicKey(),
 		MongoURI: mongotest.URI(t), MongoDatabase: db.Name(),
 	}
 }
@@ -37,7 +38,7 @@ func TestApp(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 	cfg := testConfig(t)
-	cfg.KafkaBrokers = kafkatest.Start(t)
+	cfg.Kafka.Brokers = kafkatest.Start(t)
 	a, err := Start(ctx, cfg)
 	if err != nil {
 		t.Fatal(err)
@@ -90,6 +91,17 @@ func TestStartErrors(t *testing.T) {
 	for name, change := range map[string]func(*config.Backend){
 		"principal key": func(c *config.Backend) { c.PrincipalKey = "nope" },
 		"mongo":         func(c *config.Backend) { c.MongoURI = "nope" },
+		"service keys":  func(c *config.Backend) { c.PrincipalServiceKeys = []string{"things=" + c.PrincipalKey} },
+		"signing key": func(c *config.Backend) { // the one of another service
+			c.PrincipalServiceKeys = []string{"things=" + publicKey(t, 1)}
+			c.PrincipalSigningKey = privateKey(2)
+		},
+		"production without service keys": func(c *config.Backend) { c.Env, c.AllowInsecureInternal = config.EnvProduction, true },
+		"production with clear Kafka": func(c *config.Backend) {
+			c.Env, c.PrincipalServiceKeys = config.EnvProduction, []string{"things=" + publicKey(t, 1)}
+		},
+		"internal CA": func(c *config.Backend) { c.InternalCAFile = "/nope" },
+		"Kafka CA":    func(c *config.Backend) { c.Kafka.TLS = config.TLS{Enabled: true, CAFile: "/nope"} },
 	} {
 		cfg := testConfig(t)
 		change(&cfg)
@@ -97,4 +109,31 @@ func TestStartErrors(t *testing.T) {
 			t.Errorf("invalid %s accepted", name)
 		}
 	}
+}
+
+// TestStartProduction: production starts with one key per service, and the declared opt-out.
+func TestStartProduction(t *testing.T) {
+	cfg := testConfig(t)
+	cfg.Env, cfg.AllowInsecureInternal = config.EnvProduction, true
+	cfg.PrincipalServiceKeys = []string{"things=" + publicKey(t, 1), "others=" + publicKey(t, 2)}
+	cfg.PrincipalSigningKey = privateKey(1)
+	a, err := Start(context.Background(), cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.Close()
+}
+
+// privateKey returns a signing key made of the byte b.
+func privateKey(b byte) string {
+	return base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{b}, ed25519.SeedSize))
+}
+
+func publicKey(t *testing.T, b byte) string {
+	t.Helper()
+	s, err := principal.NewSigner(privateKey(b))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s.PublicKey()
 }

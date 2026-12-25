@@ -8,7 +8,18 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/url"
 )
+
+// withoutURL drops the *url.Error layers of err: the URLs called hold e-mail addresses, and these
+// errors are logged.
+func withoutURL(err error) error {
+	var ue *url.Error
+	for errors.As(err, &ue) {
+		err = ue.Err
+	}
+	return err
+}
 
 // ErrNotFound is returned when an account does not exist.
 var ErrNotFound = errors.New("provision: account not found")

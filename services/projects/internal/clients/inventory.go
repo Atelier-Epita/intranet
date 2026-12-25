@@ -14,7 +14,8 @@ type CostLine struct {
 	Name     string  `json:"name,omitempty"`
 	Unit     string  `json:"unit"`
 	Quantity float64 `json:"quantity"`
-	Cost     float64 `json:"cost"`
+	// Cost is absent when the caller may not see the unit cost.
+	Cost *float64 `json:"cost,omitempty"`
 }
 
 // Costs is the inventory consumption of a project (amounts in euros).

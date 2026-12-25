@@ -56,7 +56,7 @@ export function PlanModal({ itemId, onClose }: { itemId: string; onClose: () => 
         error={errors.title}
         onChange={set('title')}
       />
-      <div className="grid @md:grid-cols-2 gap-4">
+      <div className="grid gap-4 @md:grid-cols-2">
         {(['every_days', 'every_uses'] as const).map((key) => (
           <TextInput
             key={key}
@@ -71,7 +71,7 @@ export function PlanModal({ itemId, onClose }: { itemId: string; onClose: () => 
       </div>
       <p
         className={
-          errors.every_days === 'period' ? 'text-error-primary text-sm' : 'text-sm text-tertiary'
+          errors.every_days === 'period' ? 'text-error-primary text-sm' : 'text-tertiary text-sm'
         }
       >
         {t('inventory.maintenance.periodHint')}

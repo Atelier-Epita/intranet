@@ -26,11 +26,11 @@ export function BottomSheet({
       isOpen={isOpen}
       onOpenChange={onOpenChange}
       isDismissable
-      className="entering:fade-in exiting:fade-out fixed inset-0 z-50 flex entering:animate-in exiting:animate-out items-end bg-black/40 lg:hidden"
+      className="entering:fade-in exiting:fade-out entering:animate-in exiting:animate-out fixed inset-0 z-50 flex items-end bg-black/40 lg:hidden"
     >
       <Modal
         ref={swipe}
-        className="entering:slide-in-from-bottom exiting:slide-out-to-bottom max-h-[90dvh] w-full entering:animate-in exiting:animate-out overflow-y-auto rounded-t-2xl bg-primary"
+        className="entering:slide-in-from-bottom exiting:slide-out-to-bottom entering:animate-in exiting:animate-out bg-primary max-h-[90dvh] w-full overflow-y-auto rounded-t-2xl"
       >
         <Dialog
           aria-label={title}
@@ -38,12 +38,12 @@ export function BottomSheet({
         >
           <SwipeHandle />
           <div data-swipe-handle className="mb-2 flex items-center justify-between gap-3" data-ui>
-            <Heading slot="title" className="font-bold text-lg text-primary">
+            <Heading slot="title" className="text-primary text-lg font-bold">
               {title}
             </Heading>
             <Button
               slot="close"
-              className="-mr-2 inline-flex size-11 cursor-pointer items-center justify-center text-primary hover:bg-primary_hover"
+              className="text-primary hover:bg-primary_hover -mr-2 inline-flex size-11 cursor-pointer items-center justify-center"
             >
               <XClose className="size-5" aria-hidden="true" />
               <span className="sr-only">{closeLabel ?? t('ui.modal.close')}</span>

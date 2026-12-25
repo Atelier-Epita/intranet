@@ -33,7 +33,7 @@ export function BankBackfillModal({
       title={t('finance.bank.backfillTitle', { name: connection.name })}
       submitLabel={t('finance.bank.backfill')}
     >
-      <p className="text-sm text-tertiary">{t('finance.bank.backfillHelp')}</p>
+      <p className="text-tertiary text-sm">{t('finance.bank.backfillHelp')}</p>
       <DateField
         label={t('finance.bank.backfillFrom')}
         isRequired

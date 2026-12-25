@@ -58,6 +58,10 @@ func (st State) Outdated() bool {
 	return st.SyncedAt == nil || st.Order.Revision > st.SyncedRevision
 }
 
+// unread reports whether no plan of the order was stored yet: whoever asked may not have been allowed
+// to read it, so what its events brought is not shown.
+func (st State) unread() bool { return st.SyncedAt == nil && len(st.Lines) == 0 }
+
 func noProduction() error {
 	return problem.Conflict("no_production", "the project has no production yet, sync it with its order first")
 }
@@ -68,11 +72,17 @@ func orderLocked() error {
 
 // state reads the state of p; a project never synced has an empty one.
 func (s *Service) state(ctx context.Context, p project.Project) (State, error) {
+	st, _, err := s.findState(ctx, p)
+	return st, err
+}
+
+// findState is state, and whether it is stored.
+func (s *Service) findState(ctx context.Context, p project.Project) (State, bool, error) {
 	st, found, err := mongox.Get[State](ctx, s.Store.Production, mongox.ByID(p.ID))
 	if err == nil && !found {
 		st = State{ID: p.ID, SiteID: p.SiteID, OrderID: p.OrderID, Order: Order{ID: p.OrderID}, Lines: []Line{}}
 	}
-	return st, store.Unavailable(err)
+	return st, found, store.Unavailable(err)
 }
 
 // ensureState creates the state of p when it is missing, so that the order events received while its

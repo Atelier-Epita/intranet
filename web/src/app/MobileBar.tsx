@@ -52,7 +52,7 @@ export function MobileBar({
     <>
       <nav
         aria-label={t('ui.mobile.bar')}
-        className="fixed inset-x-0 bottom-0 z-30 border-secondary border-t bg-primary pb-[env(safe-area-inset-bottom)] lg:hidden"
+        className="border-secondary bg-primary fixed inset-x-0 bottom-0 z-30 border-t pb-[env(safe-area-inset-bottom)] lg:hidden"
         data-ui
       >
         <ul className="flex items-stretch">
@@ -61,7 +61,7 @@ export function MobileBar({
           <li className="flex min-w-0 flex-1 justify-center">
             <Button
               onPress={() => setActing(true)}
-              className="-mt-5 flex size-16 cursor-pointer items-center justify-center rounded-full bg-brand-500 text-black shadow-lg outline-focus-ring ring-4 ring-bg-primary focus-visible:outline-3"
+              className="bg-brand-500 outline-focus-ring ring-bg-primary -mt-5 flex size-16 cursor-pointer items-center justify-center rounded-full text-black shadow-lg ring-4 focus-visible:outline-3"
               aria-label={t('ui.mobile.act')}
             >
               <QrCode01 className="size-8" aria-hidden="true" />

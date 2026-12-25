@@ -11,7 +11,7 @@ export function GateFrame({ children }: { children: ReactNode }) {
   return (
     <div className="paper flex min-h-dvh flex-col">
       <header
-        className="flex h-topbar items-center justify-between border-secondary border-b bg-primary px-4 sm:px-6"
+        className="h-topbar border-secondary bg-primary flex items-center justify-between border-b px-4 sm:px-6"
         data-ui
       >
         <Logo className="block h-auto w-28" title={t('common.logoAlt')} />

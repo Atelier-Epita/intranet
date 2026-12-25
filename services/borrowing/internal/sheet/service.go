@@ -27,13 +27,17 @@ import (
 
 // Service handles sheet commands and queries.
 type Service struct {
-	Store      *store.Store
-	Keys       *cryptox.Keyring
-	Persons    *person.Service
-	Inventory  *clients.Inventory
-	Files      *svcclient.Files
-	Vision     *clients.Vision
-	Signatures *signing.Client
+	Store     *store.Store
+	Keys      *cryptox.Keyring
+	Persons   *person.Service
+	Inventory *clients.Inventory
+	Members   *clients.Members
+	Files     *svcclient.Files
+	// Signed deletes the signed copies, SignedYears after the end of the loan.
+	Signed      *clients.SignedFiles
+	SignedYears int
+	Vision      *clients.Vision
+	Signatures  *signing.Client
 	// SignedRedirect is where Documenso sends the signer after signing ({id} = sheet ID); empty
 	// keeps Documenso's own page.
 	SignedRedirect string
@@ -84,9 +88,12 @@ func (s *Service) save(ctx context.Context, sh *Sheet, expected int64, action st
 	return nil
 }
 
+// nameField names the name of a borrower in the keyring; the signature holds a copy of it.
+const nameField = "name"
+
 // borrowerName decrypts a name sealed with the borrower key; erased borrowers get a pseudonym.
 func (s *Service) borrowerName(ctx context.Context, b Borrower, sealed string) string {
-	name, err := s.Keys.OpenString(ctx, b.Subject(), sealed)
+	name, err := s.Keys.OpenField(ctx, b.Subject(), nameField, sealed)
 	if err == nil && !b.Erased {
 		return name
 	}

@@ -27,9 +27,9 @@ def create_app(settings: config.Settings, tesseract: ocr.Tesseract | None = None
         The configured application.
 
     Raises:
-        ValueError: If the principal public key is missing or invalid.
+        ValueError: If a principal public key is missing or invalid.
     """
-    verifier = auth.Verifier(settings.principal_public_key)
+    verifier = auth.Verifier(settings.principal_public_key, settings.principal_service_keys)
     tess = tesseract or ocr.Tesseract(settings.tesseract_cmd, settings.tesseract_timeout)
     # Keep uploads in memory: never spool identity documents to disk.
     MultiPartParser.spool_max_size = settings.max_request_bytes

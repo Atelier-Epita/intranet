@@ -102,7 +102,7 @@ describe('Loan creation', () => {
     await waitFor(() => expect(api.find(`POST ${B}/sheets`)).toHaveLength(1));
     expect(api.find(`POST ${B}/sheets`)[0]?.body).toEqual({
       site_id: 'paris',
-      borrower: { kind: 'member', member_id: 'kc-1', display_name: 'Ada Lovelace' },
+      borrower: { kind: 'member', member_id: 'kc-1' },
       item_ids: ['i1'],
       due_at: new Date('2099-01-01T18:00').toISOString(),
       purpose: 'Projet robot',
@@ -119,6 +119,8 @@ describe('Loan creation', () => {
     sessionStorage.setItem(
       'atl-borrowing-draft',
       JSON.stringify({
+        user: 'kc-1',
+        at: Date.now(),
         step: 'items',
         items: [{ id: 'i1', name: 'Perceuse', site_id: 'paris' }],
         borrower: { kind: 'member', member_id: 'm1', display_name: 'Ada Lovelace' },

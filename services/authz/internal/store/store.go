@@ -65,7 +65,7 @@ func (s *Store) EnsureIndexes(ctx context.Context) error {
 		s.Roles:       {idx("name", "project_id"), idx("scope", "project_id", "_id"), idx("keycloak_role")},
 		s.Assignments: {activeAssignment, idx("subject_kind", "subject_id", "active"), idx("role_id", "active", "_id")},
 		s.Keys:        {unique("prefix"), idx("owner_kind", "owner_id", "_id")},
-		s.Logins:      {unique("event_id"), idx("user_id", "_id")},
+		s.Logins:      {unique("event_id"), idx("user_id", "_id"), idx("time")},
 		s.Factors:     {idx("user_id", "pending", "_id"), credential, expiring("pending_until", 0)},
 		s.Ceremonies:  {expiring("expires_at", 0)},
 		s.MFAFailures: {idx("user_id", "at"), expiring("at", int32(MFAFailureWindow.Seconds()))},

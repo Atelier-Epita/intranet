@@ -92,7 +92,7 @@ export function useActionDialog() {
       )}
     >
       <div className="flex flex-col gap-4">
-        {action?.description && <div className="text-sm text-tertiary">{action.description}</div>}
+        {action?.description && <div className="text-tertiary text-sm">{action.description}</div>}
         {action?.sensitive && <SensitiveNotice />}
         {error ? <ProblemAlert error={error} /> : null}
       </div>

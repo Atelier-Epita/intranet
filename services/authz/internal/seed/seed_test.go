@@ -5,9 +5,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Atelier-Epita/intranet/pkg/catalog"
 	authzv1 "github.com/Atelier-Epita/intranet/pkg/gen/authz/v1"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/services/authz/internal/roles"
+	"github.com/Atelier-Epita/intranet/services/authz/internal/schema"
 	"github.com/Atelier-Epita/intranet/services/authz/internal/seed"
 	"github.com/Atelier-Epita/intranet/services/authz/internal/store"
 	"github.com/Atelier-Epita/intranet/services/authz/internal/testenv"
@@ -51,12 +53,12 @@ func TestRun(t *testing.T) {
 	if r, _ := e.Authz.Decide(bg, member, "authz.role.update", "atl:authz:*:role/x", nil); r != authzv1.Reason_REASON_DENIED {
 		t.Fatalf("member escalation: %v", r)
 	}
-	// Role membership: the dev admin holds its assigned role plus the default one.
+	// Role membership: the dev admin holds its two assigned roles plus the default one.
 	def, _, _ := e.Store.RoleByName(ctx, "Membre", "")
 	if g, p, err := e.Authz.Roles(bg, member); err != nil || len(g) != 1 || g[0] != def.ID || len(p) != 0 {
 		t.Fatalf("member roles: %v %v %v", g, p, err)
 	}
-	if g, _, err := e.Authz.Roles(bg, admin); err != nil || len(g) != 2 {
+	if g, _, err := e.Authz.Roles(bg, admin); err != nil || len(g) != 3 {
 		t.Fatalf("admin roles: %v %v", g, err)
 	}
 }
@@ -73,6 +75,16 @@ func TestIdentityDocumentGrants(t *testing.T) {
 		}
 		if in.Name == "Bureau" && !got["borrowing.identity.read"] {
 			t.Error("Bureau lost borrowing.identity.read")
+		}
+	}
+}
+
+// TestSuperAdminGrants keeps one role able to give the others.
+func TestSuperAdminGrants(t *testing.T) {
+	for _, in := range seed.Roles() {
+		all := len(schema.ExpandAll(in.Grants)) == len(catalog.All())
+		if all != (in.Name == seed.SuperAdminRole) {
+			t.Errorf("%s holds everything: %v", in.Name, all)
 		}
 	}
 }

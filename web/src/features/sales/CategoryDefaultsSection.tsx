@@ -44,7 +44,7 @@ export function CategoryDefaultsSection({
       defaultOpen={filled > 0}
       hasErrors={Object.keys(errors).length > 0}
     >
-      <div className="grid @md:grid-cols-2 gap-4">
+      <div className="grid gap-4 @md:grid-cols-2">
         <SelectField
           label={t('sales.products.fields.kind')}
           value={v.kind}
@@ -121,7 +121,7 @@ export function CategoryDefaultsSection({
           errors={{ mode: errors['pricing.mode'], value: errors['pricing.value'] }}
         />
       </div>
-      <p className="font-medium text-secondary text-sm">{t('sales.products.tasks')}</p>
+      <p className="text-secondary text-sm font-medium">{t('sales.products.tasks')}</p>
       <TasksEditor tasks={v.tasks} onChange={(tasks) => set({ tasks })} errors={errors} />
     </Fold>
   );

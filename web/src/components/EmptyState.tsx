@@ -34,8 +34,8 @@ export function EmptyState({
     >
       <FeaturedIcon icon={icon} color="gray" theme="modern" size={compact ? 'md' : 'lg'} />
       <div className="max-w-sm">
-        <p className="font-semibold text-md text-primary">{title}</p>
-        {description && <p className="mt-1 text-sm text-tertiary">{description}</p>}
+        <p className="text-md text-primary font-semibold">{title}</p>
+        {description && <p className="text-tertiary mt-1 text-sm">{description}</p>}
       </div>
       {action && <div className="mt-2 flex flex-wrap justify-center gap-3">{action}</div>}
     </div>

@@ -59,7 +59,7 @@ export function DesignsModal({ project, lines, target, onClose }: Props) {
           <QueryState query={designs} lines={3}>
             {(list) =>
               list.length === 0 ? (
-                <p className="text-sm text-tertiary">{t('projects.production.designs.empty')}</p>
+                <p className="text-tertiary text-sm">{t('projects.production.designs.empty')}</p>
               ) : (
                 <ul className="flex flex-col gap-2">
                   {list.map((d) => {
@@ -67,9 +67,9 @@ export function DesignsModal({ project, lines, target, onClose }: Props) {
                     return (
                       <li
                         key={d.id}
-                        className="flex flex-col gap-2 rounded-lg border border-secondary p-3"
+                        className="border-secondary flex flex-col gap-2 rounded-lg border p-3"
                       >
-                        <span className="break-words font-medium text-primary text-sm">
+                        <span className="text-primary text-sm font-medium break-words">
                           {file?.name ?? t('projects.production.designs.unknown')}
                         </span>
                         <span className="text-secondary text-sm">{scopeOf(d)}</span>

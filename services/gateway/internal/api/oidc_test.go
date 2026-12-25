@@ -46,6 +46,7 @@ func (e *env) oidcLogin(path string) string {
 
 func TestOIDCLogin(t *testing.T) {
 	e := newEnv(t, nil)
+	e.idp.ACR = "passkey"
 	if loc := e.oidcLogin("/v1/auth/login?redirect=https://evil.example"); loc != webOrigin+"/app" {
 		t.Fatalf("open redirect: %s", loc)
 	}
@@ -65,9 +66,9 @@ func TestOIDCLogin(t *testing.T) {
 	}
 	e.cookie = second
 
-	// An OIDC login is not a step-up: the provider ACR is kept.
+	// An OIDC login is not a step-up, even when the provider names its level like the one of the gateway.
 	e.do(http.MethodGet, "/v1/members", "", nil)
-	if p := e.upstreamPrincipal(); p.SteppedUp("passkey", 15*time.Minute, time.Now()) {
+	if p := e.upstreamPrincipal(); p.ACR != "" || !p.AuthTime.IsZero() || p.SteppedUp("passkey", 15*time.Minute, time.Now()) {
 		t.Fatalf("login stepped up: %+v", p)
 	}
 	if w := e.do(http.MethodGet, "/v1/auth/step-up", "", nil); w.Code != http.StatusNotFound {

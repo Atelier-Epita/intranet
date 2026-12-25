@@ -91,8 +91,14 @@ func (s Scope) Sorted() (sites, projects, ids []string) {
 	return slices.Sorted(maps.Keys(s.Sites)), slices.Sorted(maps.Keys(s.Projects)), slices.Sorted(maps.Keys(s.IDs))
 }
 
-// grantsOf returns every grant held by a subject (role grants, default role, key grants).
+// grantsOf returns every grant held by a subject, wildcards expanded.
 func (a *Authorizer) grantsOf(ctx context.Context, h holder) ([]model.Grant, error) {
+	out, err := a.storedGrants(ctx, h)
+	return schema.ExpandAll(out), err
+}
+
+// storedGrants returns every grant held by a subject (role grants, default role, key grants) as written.
+func (a *Authorizer) storedGrants(ctx context.Context, h holder) ([]model.Grant, error) {
 	roles, err := a.roles(ctx, h.kind, h.id)
 	if err != nil {
 		return nil, err
@@ -111,32 +117,25 @@ func (a *Authorizer) grantsOf(ctx context.Context, h holder) ([]model.Grant, err
 	return out, nil
 }
 
-// Lookup returns the scope on which p holds permission. Unknown permissions, and elevated or
-// sensitive ones without admin mode or step-up, yield an empty scope.
-func (a *Authorizer) Lookup(ctx context.Context, p principal.Principal, permission string) (Scope, error) {
-	perm, ok := catalog.Get(permission)
-	if !ok {
-		return newScope(), nil
-	}
-	if p.Kind == principal.KindService && p.ID != "" {
-		return Scope{All: true}, nil
-	}
-	if a.gate(perm, p) != authzv1.Reason_REASON_ALLOWED {
-		return newScope(), nil
-	}
-	hs, err := a.holders(ctx, p)
-	if err != nil || len(hs) == 0 {
-		return newScope(), err
-	}
-	var out Scope
+// heldGrants returns the grants of each holder.
+func (a *Authorizer) heldGrants(ctx context.Context, hs []holder) ([][]model.Grant, error) {
+	out := make([][]model.Grant, len(hs))
 	for i, h := range hs {
-		grants, err := a.grantsOf(ctx, h)
-		if err != nil {
-			return newScope(), err
+		var err error
+		if out[i], err = a.grantsOf(ctx, h); err != nil {
+			return nil, err
 		}
+	}
+	return out, nil
+}
+
+// scopeOf returns the scope on which every holder of held has perm, empty without holder.
+func (a *Authorizer) scopeOf(ctx context.Context, perm catalog.Permission, held [][]model.Grant) (Scope, error) {
+	out := newScope()
+	for i, grants := range held {
 		s := newScope()
 		for _, g := range grants {
-			if g.Permission != permission {
+			if g.Permission != perm.Name {
 				continue
 			}
 			t, err := schema.Resolve(perm, g.Resource)
@@ -144,7 +143,7 @@ func (a *Authorizer) Lookup(ctx context.Context, p principal.Principal, permissi
 				continue
 			}
 			// Whoever wrote the grant chose its site, which decides the intersection of a key and its owner.
-			if t.Project != "" && len(hs) > 1 {
+			if t.Project != "" && len(held) > 1 {
 				if t.Site, err = a.projectSite(ctx, t.Project); err != nil {
 					return newScope(), err
 				}
@@ -160,14 +159,42 @@ func (a *Authorizer) Lookup(ctx context.Context, p principal.Principal, permissi
 	return out, nil
 }
 
+// Lookup returns the scope on which p holds permission. Unknown permissions, and elevated or
+// sensitive ones without admin mode or step-up, yield an empty scope.
+func (a *Authorizer) Lookup(ctx context.Context, p principal.Principal, permission string) (Scope, error) {
+	perm, ok := catalog.Get(permission)
+	if !ok {
+		return newScope(), nil
+	}
+	switch p.Kind {
+	case principal.KindService:
+		s := newScope()
+		s.All = serviceAccess(p, permission) >= lookup
+		return s, nil
+	case principal.KindDelegated:
+		if p, ok = asUser(p, permission); !ok {
+			return newScope(), nil
+		}
+	}
+	if a.gate(perm, p) != authzv1.Reason_REASON_ALLOWED {
+		return newScope(), nil
+	}
+	hs, err := a.holders(ctx, p)
+	if err != nil || len(hs) == 0 {
+		return newScope(), err
+	}
+	held, err := a.heldGrants(ctx, hs)
+	if err != nil {
+		return newScope(), err
+	}
+	return a.scopeOf(ctx, perm, held)
+}
+
 // Effective returns the permission names held by p anywhere, and whether one is elevated.
 func (a *Authorizer) Effective(ctx context.Context, p principal.Principal) ([]string, bool, error) {
 	var names map[string]bool
-	if p.Kind == principal.KindService && p.ID != "" {
-		names = map[string]bool{}
-		for _, perm := range catalog.All() {
-			names[perm.Name] = true
-		}
+	if p.Kind == principal.KindService {
+		return serviceEffective(p), false, nil
 	}
 	hs, err := a.holders(ctx, p)
 	if err != nil {

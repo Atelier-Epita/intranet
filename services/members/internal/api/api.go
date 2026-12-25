@@ -2,6 +2,9 @@
 package api
 
 import (
+	"context"
+	"net/http"
+
 	"github.com/gin-gonic/gin"
 
 	"github.com/Atelier-Epita/intranet/pkg/arn"
@@ -13,6 +16,7 @@ import (
 	"github.com/Atelier-Epita/intranet/services/members/internal/history"
 	"github.com/Atelier-Epita/intranet/services/members/internal/member"
 	"github.com/Atelier-Epita/intranet/services/members/internal/membership"
+	"github.com/Atelier-Epita/intranet/services/members/internal/owndata"
 	"github.com/Atelier-Epita/intranet/services/members/internal/training"
 )
 
@@ -38,6 +42,7 @@ type Handler struct {
 	Trainings  *training.Service
 	Documents  *agreement.Service
 	History    *history.Service
+	OwnData    *owndata.Reader
 	Authz      authzclient.Authorizer
 }
 
@@ -109,9 +114,37 @@ func (h *Handler) loadMember(c *gin.Context, perm string, allowSelf bool) (membe
 	return m, h.check(c, perm, member.ARN(m.ID), member.SiteParents(m.SiteIDs)...)
 }
 
+// readMember loads a member and checks members.member.read on it, see hidden for the departed ones.
+func (h *Handler) readMember(c *gin.Context, id string) (member.Member, bool) {
+	ctx := c.Request.Context()
+	m, err := h.Members.Load(ctx, id)
+	if err == nil && !isSelf(c, id) {
+		if err = h.Authz.Check(ctx, PermRead, member.ARN(id), member.SiteParents(m.SiteIDs)...); err == nil {
+			err = h.hidden(ctx, m)
+		}
+	}
+	if err != nil {
+		httpx.Fail(c, err)
+	}
+	return m, err == nil
+}
+
+// hidden reports a departed member as not found without members.member.delete, the permission that
+// lists them. The pseudonym left by the erasure is not hidden.
+func (h *Handler) hidden(ctx context.Context, m member.Member) error {
+	if m.DeletedAt == nil || m.ErasedAt != nil {
+		return nil
+	}
+	err := h.Authz.Check(ctx, PermDelete, member.ARN(m.ID), member.SiteParents(m.SiteIDs)...)
+	if problem.From(err).Status == http.StatusForbidden {
+		return member.ErrNotFound
+	}
+	return err
+}
+
 // requireSelfOrRead authorizes reading the sub-resources of :id.
 func (h *Handler) requireSelfOrRead(c *gin.Context) (string, bool) {
-	m, ok := h.loadMember(c, PermRead, true)
+	m, ok := h.readMember(c, c.Param("id"))
 	return m.ID, ok
 }
 

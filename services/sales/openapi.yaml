@@ -803,6 +803,42 @@ paths:
       responses:
         '200': {description: Dashboard, content: {application/json: {schema: {$ref: '#/components/schemas/Dashboard'}}}}
         default: {$ref: '#/components/responses/Problem'}
+  /v1/sales/me/orders:
+    get:
+      tags: [orders]
+      operationId: listMyOrders
+      summary: List the orders created by the caller, ascending by ID
+      description: |
+        Signed-in users only (no permission), never an API key. The customer, the subject, the lines and the amounts are left out.
+      security:
+        - session: []
+      parameters:
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/cursor'
+      responses:
+        '200':
+          description: A page
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, number, site_id, status, created_at]
+                      properties:
+                        id: {type: string}
+                        number: {type: string}
+                        site_id: {type: string}
+                        status: {type: string}
+                        created_at: {type: string, format: date-time}
+                        confirmed_at: {type: string, format: date-time}
+                  next_cursor: {type: string}
+        '403': {$ref: '#/components/responses/Problem'}
+        default: {$ref: '#/components/responses/Problem'}
 components:
   securitySchemes:
     session: {type: apiKey, in: cookie, name: atl_session}

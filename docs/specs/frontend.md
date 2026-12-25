@@ -7,6 +7,9 @@
   - Public pages (main page, public events, legal pages): server-side rendered, cached, fast.
   - Private pages: client-rendered (`ssr: false`), split by route.
   - The Node render server holds no business logic; all data comes from the API.
+  - It is one more proxy for the gateway: its API calls carry `X-Forwarded-For` with the chain received, unchanged,
+    then the address of its peer. The gateway decides what it trusts (`TRUSTED_PROXIES`).
+  - A page rendered without its data (429, 5xx, timeout) is sent with `no-store`, never the public cache policy.
 - Untitled UI React open-source components (MIT) on React Aria Components + Tailwind CSS v4: prefer an existing
   component over a hand-made one. Brand tokens (yellow #fab60a, dark blue #222838, Atkinson Hyperlegible) in the
   Tailwind theme.
@@ -38,6 +41,20 @@
 - Clicking the backdrop dismisses modals, including forms; Escape and close buttons also dismiss them.
 - A task made of several steps stays in one window until it is done; it never closes to continue elsewhere.
 - A **Tableau de bord** (`/app`) aggregates what matters for the user across modules (permission-aware widgets).
+
+## Browser security
+
+- Every page has a content security policy (`src/ssr/csp.ts`). `script-src` is `'self'` plus the SHA-256 of the inline
+  scripts of that page, never `'unsafe-inline'`. The renderer marks its scripts with a nonce; the server hashes the
+  marked ones, then removes the nonce. The page and its policy are cached together, and an injected script gets no hash.
+- A new external host called by the browser must be added to the policy, and to the privacy page if it receives
+  personal data.
+- `S3_PUBLIC_ENDPOINT` and `DOCUMENSO_PUBLIC_URL` limit the hosts of pictures and of the signing frame. `Permissions-Policy`
+  leaves only the camera, for the site itself.
+- Logout: when the server confirms, the data kept in the tab is removed and the browser follows `end_session_url`
+  (HTTPS, or HTTP on the same host in development). When it does not, the user is told and stays signed in on screen.
+- Drafts in `sessionStorage` are bound to the user and expire (2 h for a loan). Another user opening the tab clears them.
+- Profile pictures come from our own files, or are initials; never from the login provider.
 
 ## General rules
 
@@ -188,3 +205,4 @@ Expect low to medium traffic; preloading pages or images is acceptable, but neve
 The lower bar contains standard legal information (mentions légales, privacy policy, contact) built from settings.
 Public contact addresses are rendered as server-generated SVG outlines, with spoken FR/EN alternatives.
 Do not include plain addresses in public page data, image metadata or `mailto:` links.
+The privacy page names the recipients, cookies, legal bases and retention periods. Update it when one of them changes.

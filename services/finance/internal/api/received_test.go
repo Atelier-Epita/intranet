@@ -41,8 +41,12 @@ func TestReceivedInvoicesAPI(t *testing.T) {
 	attach := map[string]any{"purchase_id": p["id"]}
 	x.do(http.MethodPost, path+"/purchase", treasurer, map[string]any{"purchase_id": "x"}, http.StatusUnprocessableEntity)
 	x.do(http.MethodPost, path+"/purchase", treasurer, attach, http.StatusConflict)
-	for _, step := range []string{"approve", "order", "receive"} {
-		x.do(http.MethodPost, "/v1/finance/purchases/"+p["id"].(string)+"/"+step, treasurer, nil, http.StatusOK)
+	purchase := "/v1/finance/purchases/" + p["id"].(string)
+	x.authz.Grant(member, "finance.purchase.read", authzclient.Scope{All: true})
+	x.authz.Grant(member, "finance.purchase.approve", authzclient.Scope{All: true})
+	x.do(http.MethodPost, purchase+"/approve", member, x.reviewed(purchase), http.StatusOK) // not by its requester
+	for _, step := range []string{"order", "receive"} {
+		x.do(http.MethodPost, purchase+"/"+step, treasurer, x.reviewed(purchase), http.StatusOK)
 	}
 	x.authz.Grant(stranger, "finance.received_invoice.read", authzclient.Scope{All: true})
 	x.authz.Grant(stranger, "finance.received_invoice.process", authzclient.Scope{All: true})
@@ -64,7 +68,7 @@ func TestTransmissionAPI(t *testing.T) {
 	if r := x.do(http.MethodGet, path+"/checks", treasurer, nil, http.StatusOK); r["regime"] != "b2b" || r["platform"] != false {
 		t.Fatalf("checks %v", r)
 	}
-	inv = x.do(http.MethodPost, path+"/issue", treasurer, nil, http.StatusOK)
+	inv = x.do(http.MethodPost, path+"/issue", treasurer, x.reviewed(path), http.StatusOK)
 	expectCaps(t, "no platform", caps(t, inv), map[string]bool{"transmit": false})
 	x.do(http.MethodGet, path+"/checks", treasurer, nil, http.StatusConflict)
 	if s := x.do(http.MethodGet, "/v1/finance/e-invoicing", treasurer, nil, http.StatusOK); s["configured"] != false {

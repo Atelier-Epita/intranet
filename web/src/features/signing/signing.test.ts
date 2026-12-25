@@ -27,3 +27,25 @@ describe('Documenso embedding', () => {
     expect(embedOutcome(msg('https://evil.test', { action: 'document-completed' }), o)).toBeNull();
   });
 });
+
+describe('embedOutcome origin', () => {
+  const outcome = (origin: string) =>
+    embedOutcome(
+      new MessageEvent('message', { origin, data: { action: 'document-completed' } }),
+      'https://sign.test',
+    );
+
+  it('accepts the exact origin only', () => {
+    expect(outcome('https://sign.test')).toBe('completed');
+    for (const origin of [
+      'http://sign.test',
+      'https://sign.test.evil.test',
+      'https://sign.test:8443',
+      'https://a.sign.test',
+      'null',
+      '',
+    ]) {
+      expect(outcome(origin)).toBeNull();
+    }
+  });
+});

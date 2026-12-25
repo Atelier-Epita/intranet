@@ -112,10 +112,10 @@ function PurchasesBody({ order }: { order: string }) {
           {(tr) => (
             <ul className="flex flex-col gap-3">
               {tr.items_hidden && (
-                <li className="text-sm text-tertiary">{t('sales.purchases.itemsHidden')}</li>
+                <li className="text-tertiary text-sm">{t('sales.purchases.itemsHidden')}</li>
               )}
               {tr.lines.map((l) => (
-                <li key={l.line_id} className="rounded-lg border border-secondary p-3 text-sm">
+                <li key={l.line_id} className="border-secondary rounded-lg border p-3 text-sm">
                   <p className="font-medium">{l.description}</p>
                   <p className="text-secondary">
                     {t(
@@ -157,13 +157,13 @@ function PurchasesBody({ order }: { order: string }) {
         <QueryState query={links} lines={3}>
           {(list) =>
             list.length === 0 ? (
-              <p className="text-sm text-tertiary">{t('sales.purchases.empty')}</p>
+              <p className="text-tertiary text-sm">{t('sales.purchases.empty')}</p>
             ) : (
               <ul className="flex flex-col gap-2">
                 {list.map((l) => (
                   <li
                     key={l.id}
-                    className="flex flex-col gap-2 rounded-lg border border-secondary p-3 text-sm"
+                    className="border-secondary flex flex-col gap-2 rounded-lg border p-3 text-sm"
                   >
                     <span className="font-medium">
                       {l.kind === 'purchase' ? (l.title ?? l.ref_id) : t('sales.purchases.need')}

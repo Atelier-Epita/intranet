@@ -89,7 +89,7 @@ export function SearchBar() {
       </label>
       <div className="relative">
         <SearchLg
-          className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-fg-quaternary"
+          className="text-fg-quaternary pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2"
           aria-hidden="true"
         />
         <input
@@ -97,7 +97,7 @@ export function SearchBar() {
           ref={inputRef}
           type="search"
           role="combobox"
-          className="h-10 pointer-coarse:h-11 w-full min-w-0 rounded-lg bg-primary py-2 pr-3 pl-10 text-md text-primary shadow-xs outline-hidden ring-1 ring-primary ring-inset placeholder:text-placeholder focus:ring-2 focus:ring-brand sm:text-sm"
+          className="bg-primary text-md text-primary ring-primary placeholder:text-placeholder focus:ring-brand h-10 w-full min-w-0 rounded-lg py-2 pr-3 pl-10 shadow-xs ring-1 outline-hidden ring-inset focus:ring-2 sm:text-sm pointer-coarse:h-11"
           placeholder={t('search.placeholder')}
           autoComplete="off"
           aria-expanded={expanded}
@@ -116,7 +116,7 @@ export function SearchBar() {
         />
       </div>
       <div
-        className="absolute inset-x-2 top-full z-40 max-h-[70dvh] overflow-y-auto rounded-xl bg-primary py-1 shadow-lg ring-1 ring-secondary sm:inset-x-0 sm:top-[calc(100%+0.375rem)]"
+        className="bg-primary ring-secondary absolute inset-x-2 top-full z-40 max-h-[70dvh] overflow-y-auto rounded-xl py-1 shadow-lg ring-1 sm:inset-x-0 sm:top-[calc(100%+0.375rem)]"
         hidden={!expanded}
       >
         <div id={listId} role="listbox" aria-label={t('search.results')}>
@@ -126,7 +126,7 @@ export function SearchBar() {
               <div
                 role="presentation"
                 id={`${listId}-${g.type}`}
-                className="px-3 pt-2 pb-1 font-semibold text-tertiary text-xs uppercase tracking-wide"
+                className="text-tertiary px-3 pt-2 pb-1 text-xs font-semibold tracking-wide uppercase"
               >
                 {t(typeLabelKey(g.type))}
               </div>
@@ -154,7 +154,7 @@ export function SearchBar() {
               role="option"
               tabIndex={-1}
               aria-selected={active === seeAll}
-              className={`${OPTION} border-secondary border-t font-semibold text-brand-secondary`}
+              className={`${OPTION} border-secondary text-brand-secondary border-t font-semibold`}
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => select(seeAll)}
             >
@@ -162,7 +162,7 @@ export function SearchBar() {
             </div>
           )}
         </div>
-        <p className="px-3 text-sm text-tertiary empty:hidden [&:not(:empty)]:py-2" role="status">
+        <p className="text-tertiary px-3 text-sm empty:hidden [&:not(:empty)]:py-2" role="status">
           {expanded && loading && t('search.loading')}
           {expanded && !loading && error ? t('search.error') : null}
           {expanded && !loading && !error && results.length === 0 ? t('search.noResults') : null}

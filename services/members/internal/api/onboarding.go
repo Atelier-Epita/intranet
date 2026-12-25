@@ -36,7 +36,8 @@ type attachmentRequest struct {
 }
 
 // authorizeAttachment answers the files service for profile photos: users write their own and,
-// like the directory, any user may read them. Documents to sign follow authorizeDocument.
+// like the directory, any signed-in user may read them; an API key needs members.member.read.
+// Documents to sign follow authorizeDocument.
 func (h *Handler) authorizeAttachment(c *gin.Context) {
 	var in attachmentRequest
 	if !httpx.BindJSON(c, &in) {
@@ -50,8 +51,14 @@ func (h *Handler) authorizeAttachment(c *gin.Context) {
 		httpx.Fail(c, problem.NotFound("owner_not_found", "unknown attachment owner"))
 		return
 	}
-	uid := principal.FromContext(c.Request.Context()).UserID() //nolint:forbidigo // photos are readable by anyone signed in, writes check isSelf
-	if uid == "" || (in.Action == "write" && !isSelf(c, o.Leaf().ID)) {
+	id, read := o.Leaf().ID, in.Action == "read"
+	switch {
+	case isSelf(c, id), read && sessionUser(c) != "":
+	case read && principal.FromContext(c.Request.Context()).Kind == principal.KindAPIKey:
+		if _, ok := h.readMember(c, id); !ok {
+			return
+		}
+	default:
 		httpx.Fail(c, problem.Forbidden("permission denied"))
 		return
 	}

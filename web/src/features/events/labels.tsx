@@ -49,7 +49,7 @@ export function ItemName({ id }: { id: string }) {
     <Link
       to="/app/inventory/$itemId"
       params={{ itemId: id }}
-      className="font-medium text-brand-secondary underline-offset-4 hover:underline"
+      className="text-brand-secondary font-medium underline-offset-4 hover:underline"
     >
       {item.name} <code className="text-tertiary text-xs">{item.short_code}</code>
     </Link>

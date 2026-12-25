@@ -56,7 +56,7 @@ export function RoleMappingModal(props: RoleMappingModalProps) {
         <Notice role="note">{t('discord.mappings.blockedHint')}</Notice>
       )}
       {roles.length === 0 ? (
-        <p className="text-sm text-tertiary">{t('discord.mappings.noDiscordRoles')}</p>
+        <p className="text-tertiary text-sm">{t('discord.mappings.noDiscordRoles')}</p>
       ) : (
         <fieldset className="flex flex-col gap-3">
           <legend className="sr-only">{t('discord.mappings.discordRoles')}</legend>

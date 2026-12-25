@@ -24,7 +24,7 @@ export function ApiKeysSection() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <p className="min-w-0 flex-1 basis-64 text-sm text-tertiary">{t('apiKeys.lead')}</p>
+        <p className="text-tertiary min-w-0 flex-1 basis-64 text-sm">{t('apiKeys.lead')}</p>
         <Button size="sm" iconLeading={Plus} onPress={() => create.open()}>
           {t('apiKeys.create')}
         </Button>

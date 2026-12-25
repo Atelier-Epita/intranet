@@ -60,11 +60,11 @@ function Summary({ prefs }: { prefs: Preferences }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <ul className="divide-y divide-secondary rounded-xl ring-1 ring-secondary">
+      <ul className="divide-secondary ring-secondary divide-y rounded-xl ring-1">
         {prefs.types.map((entry) => (
           <li key={entry.type} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
             <div className="min-w-0 flex-1 basis-48">
-              <p className="font-medium text-primary text-sm">{label(entry.type)}</p>
+              <p className="text-primary text-sm font-medium">{label(entry.type)}</p>
               <p className="text-tertiary text-xs">
                 {t(`notifications.categories.${entry.category}` as 'notifications.label', {
                   defaultValue: entry.category,
@@ -136,13 +136,13 @@ function MatrixModal({ prefs, onClose }: { prefs: Preferences; onClose: () => vo
       error={save.error}
       submitLabel={t('notifications.prefs.save')}
     >
-      <div className="flex flex-col divide-y divide-secondary">
+      <div className="divide-secondary flex flex-col divide-y">
         {prefs.types.map((entry) => (
           <fieldset
             key={entry.type}
-            className="flex @md:flex-row flex-col @md:items-center gap-2 py-3"
+            className="flex flex-col gap-2 py-3 @md:flex-row @md:items-center"
           >
-            <legend className="float-left mb-1 w-full font-medium text-primary text-sm sm:mb-0 sm:w-56 sm:shrink-0">
+            <legend className="text-primary float-left mb-1 w-full text-sm font-medium sm:mb-0 sm:w-56 sm:shrink-0">
               {label(entry.type)}
             </legend>
             <div className="flex flex-wrap gap-x-5 gap-y-2">

@@ -60,11 +60,11 @@ export function AppShell({ me, can }: { me: Me; can: (p?: string) => boolean }) 
               <OnboardingGate>
                 <DocumentsGate>
                   <div
-                    className="min-h-dvh bg-primary"
+                    className="bg-primary min-h-dvh"
                     data-admin={adminMode}
                     style={{ '--spacing-sidebar': `${sidebar}rem` } as CSSProperties}
                   >
-                    <aside className="fixed inset-y-0 left-0 z-30 hidden w-sidebar lg:block">
+                    <aside className="w-sidebar fixed inset-y-0 left-0 z-30 hidden lg:block">
                       <SideNav can={can} id={NAV_ID} compact={compact} />
                       <ResizeHandle
                         label={t('ui.shell.resizeMenu')}
@@ -89,14 +89,14 @@ export function AppShell({ me, can }: { me: Me; can: (p?: string) => boolean }) 
                       />
                     </BottomSheet>
 
-                    <div className="flex min-h-dvh flex-col lg:pl-sidebar">
+                    <div className="lg:pl-sidebar flex min-h-dvh flex-col">
                       <header
-                        className="sticky top-0 z-20 flex min-h-topbar flex-wrap items-center gap-2 border-secondary border-b bg-primary px-2 py-2 sm:gap-3 sm:px-4 lg:px-6"
+                        className="min-h-topbar border-secondary bg-primary sticky top-0 z-20 flex flex-wrap items-center gap-2 border-b px-2 py-2 sm:gap-3 sm:px-4 lg:px-6"
                         data-ui
                       >
                         <Link
                           to="/app"
-                          className="hidden shrink-0 text-primary sm:block lg:hidden"
+                          className="text-primary hidden shrink-0 sm:block lg:hidden"
                           aria-label={t('app.modules.dashboard')}
                         >
                           <Logo className="block h-auto w-24" title={t('common.logoAlt')} />
@@ -112,7 +112,7 @@ export function AppShell({ me, can }: { me: Me; can: (p?: string) => boolean }) 
                       </header>
                       {adminMode && (
                         <p
-                          className="bg-brand-500 px-4 py-1.5 text-center font-semibold text-black text-sm"
+                          className="bg-brand-500 px-4 py-1.5 text-center text-sm font-semibold text-black"
                           role="status"
                           data-ui
                         >

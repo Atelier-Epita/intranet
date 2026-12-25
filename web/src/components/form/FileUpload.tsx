@@ -51,8 +51,8 @@ export function FileUpload({
         }}
         className={({ isDropTarget }) =>
           cx(
-            'flex flex-col items-center gap-3 rounded-xl bg-primary px-6 py-4 text-center ring-1 ring-secondary ring-inset',
-            isDropTarget && 'bg-brand-primary ring-2 ring-brand',
+            'bg-primary ring-secondary flex flex-col items-center gap-3 rounded-xl px-6 py-4 text-center ring-1 ring-inset',
+            isDropTarget && 'bg-brand-primary ring-brand ring-2',
             error && 'ring-error_subtle',
             isDisabled && 'opacity-50',
           )
@@ -67,7 +67,7 @@ export function FileUpload({
             <button
               type="button"
               disabled={isDisabled}
-              className="cursor-pointer font-semibold text-brand-secondary underline-offset-4 outline-focus-ring hover:underline focus-visible:outline-2"
+              className="text-brand-secondary outline-focus-ring cursor-pointer font-semibold underline-offset-4 hover:underline focus-visible:outline-2"
             >
               {t('ui.upload.browse')}
             </button>
@@ -76,14 +76,14 @@ export function FileUpload({
         </div>
       </AriaDropZone>
       {value && (
-        <div className="flex items-center gap-3 rounded-xl bg-primary p-3 ring-1 ring-secondary">
-          <File04 className="size-5 shrink-0 text-fg-quaternary" aria-hidden="true" />
-          <p className="min-w-0 flex-1 truncate text-secondary text-sm">
+        <div className="bg-primary ring-secondary flex items-center gap-3 rounded-xl p-3 ring-1">
+          <File04 className="text-fg-quaternary size-5 shrink-0" aria-hidden="true" />
+          <p className="text-secondary min-w-0 flex-1 truncate text-sm">
             {t('ui.upload.selected', { name: value.name })}
           </p>
           <button
             type="button"
-            className="touch-target relative inline-flex size-8 cursor-pointer items-center justify-center rounded-md text-fg-quaternary hover:bg-primary_hover"
+            className="touch-target text-fg-quaternary hover:bg-primary_hover relative inline-flex size-8 cursor-pointer items-center justify-center rounded-md"
             onClick={() => onChange(null)}
           >
             <XClose className="size-4" aria-hidden="true" />

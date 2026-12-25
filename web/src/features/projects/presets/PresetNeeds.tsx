@@ -33,7 +33,7 @@ export function PresetNeeds({ value, onChange, errors }: Props) {
     <PanelSection title={t('projects.presets.needs')}>
       <ul className="flex flex-col gap-3 empty:hidden">
         {value.map((n, i) => (
-          <li key={n.key} className="flex flex-col gap-3 rounded-lg border border-secondary p-3">
+          <li key={n.key} className="border-secondary flex flex-col gap-3 rounded-lg border p-3">
             <TextInput
               label={t('projects.needs.description')}
               value={n.description}
@@ -42,7 +42,7 @@ export function PresetNeeds({ value, onChange, errors }: Props) {
               maxLength={500}
               isRequired
             />
-            <div className="grid @md:grid-cols-3 grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-3 @md:grid-cols-3">
               <SelectField
                 label={t('projects.needs.kind')}
                 value={n.kind}

@@ -15,7 +15,7 @@ so callers are other services on the internal network (`http://vision:8090` in `
 
 | Topic | Rule |
 |---|---|
-| Authentication | `X-Atl-Principal` header: EdDSA token signed with the gateway key, `iss=atl-gateway`, `aud=atl-internal`, `exp` required, `kind` in `user`, `api_key`, `service`, non-empty `sub`. Services forward the caller principal or sign a `service` principal with `PRINCIPAL_SIGNING_KEY`. No permission check. |
+| Authentication | `X-Atl-Principal` header: EdDSA token signed with the key of the gateway, or of a service listed in `PRINCIPAL_SERVICE_KEYS`, `iss=atl-gateway`, `aud=atl-internal`, `exp` required, `kind` in `user`, `api_key`, `service`, non-empty `sub`. Services forward the caller principal or sign a `service` principal with `PRINCIPAL_SIGNING_KEY`. No permission check. |
 | Request body | `multipart/form-data`; total body at most `MAX_UPLOAD_BYTES` × `MAX_QR_IMAGES` + 64 KiB (default about 100 MiB), checked on `Content-Length` and while streaming |
 | Images | jpeg, png, webp, heic (detected by Pillow, not by the client content type), at most `MAX_UPLOAD_BYTES` (10 MiB) and `MAX_IMAGE_PIXELS` (40 M pixels) each; EXIF orientation is applied |
 | Concurrency | CPU work limited to `MAX_CONCURRENCY` (2) jobs per process; extra requests wait |

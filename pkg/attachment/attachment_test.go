@@ -33,7 +33,8 @@ func TestAuthorize(t *testing.T) {
 		{"u", owner, "read", http.StatusNoContent},
 		{"u", owner, "write", http.StatusForbidden},
 		{"", owner, "read", http.StatusUnauthorized},
-		{"u", owner, "delete", http.StatusUnprocessableEntity},
+		{"u", owner, "delete", http.StatusUnprocessableEntity}, // no file
+		{"u", owner, "rename", http.StatusUnprocessableEntity},
 		{"u", "nope", "read", http.StatusNotFound},
 		{"u", "atl:others:paris:thing/T1", "read", http.StatusNotFound},
 		{"u", owner + "/part/P1", "read", http.StatusNotFound},
@@ -47,6 +48,25 @@ func TestAuthorize(t *testing.T) {
 		asked := tc.status == http.StatusNoContent || tc.status == http.StatusForbidden
 		if asked != (got.Owner.String() == owner) || asked && len(got.Parents) != 1 {
 			t.Errorf("%+v: request %+v", tc, got)
+		}
+	}
+}
+
+// A deletion names its file and stays a write for the services that ignore it.
+func TestAuthorizeDelete(t *testing.T) {
+	var got attachment.Request
+	authorize := func(_ context.Context, req attachment.Request) error {
+		got = req
+		return nil
+	}
+	api := testkit.NewAPI(t, func(r gin.IRouter) { attachment.Register(r, "things", authorize) })
+	const owner = "atl:things:paris:thing/T1"
+	file := attachment.File{ID: "F1", Purpose: "scan", UploadedBy: "u2"}
+	for action, want := range map[string]attachment.Request{"read": {}, "write": {Write: true}, "delete": {Write: true, Delete: &file}} {
+		w := api.Call(http.MethodPost, "/internal/v1/attachments/authorize", "u", map[string]any{"owner": owner, "action": action, "file": file})
+		if w.Code != http.StatusNoContent || got.Owner.String() != owner || got.Write != want.Write || (got.Delete == nil) != (want.Delete == nil) ||
+			got.Delete != nil && *got.Delete != file {
+			t.Errorf("%s: %d %s, %+v", action, w.Code, w.Body, got)
 		}
 	}
 }

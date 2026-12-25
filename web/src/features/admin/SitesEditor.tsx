@@ -50,7 +50,7 @@ export function SitesEditor() {
   return (
     <section aria-labelledby="sites-title" className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="sites-title" className="font-semibold text-lg text-primary">
+        <h2 id="sites-title" className="text-primary text-lg font-semibold">
           {t('organization.sites')}
         </h2>
         {manage && (

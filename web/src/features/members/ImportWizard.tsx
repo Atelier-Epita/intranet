@@ -90,7 +90,7 @@ export function ImportWizard({ onClose }: { onClose: () => void }) {
             <li
               key={step}
               aria-current={i === current ? 'step' : undefined}
-              className="flex items-center gap-2 rounded-full px-3 py-1 ring-1 ring-secondary aria-[current=step]:bg-brand-solid aria-[current=step]:font-semibold aria-[current=step]:text-black aria-[current=step]:ring-0"
+              className="ring-secondary aria-[current=step]:bg-brand-solid flex items-center gap-2 rounded-full px-3 py-1 ring-1 aria-[current=step]:font-semibold aria-[current=step]:text-black aria-[current=step]:ring-0"
             >
               <span aria-hidden="true">{i + 1}</span>
               {t(`members.import.stepNames.${step}`)}

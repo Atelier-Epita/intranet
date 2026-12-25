@@ -131,21 +131,21 @@ function Content({ location }: { location: LocationDetail }) {
                 <Link
                   to="/app/inventory"
                   search={locationPanelSearch(node.id)}
-                  className="truncate font-medium text-brand-secondary hover:underline"
+                  className="text-brand-secondary truncate font-medium hover:underline"
                 >
                   {node.name}
                 </Link>
-                <ChevronRight className="size-4 shrink-0 text-fg-quaternary" aria-hidden="true" />
+                <ChevronRight className="text-fg-quaternary size-4 shrink-0" aria-hidden="true" />
               </li>
             ))}
-            <li className="truncate text-tertiary" aria-current="location">
+            <li className="text-tertiary truncate" aria-current="location">
               {location.name}
             </li>
           </ol>
         </nav>
       )}
       {location.description && (
-        <p className="whitespace-pre-line text-secondary">{location.description}</p>
+        <p className="text-secondary whitespace-pre-line">{location.description}</p>
       )}
       <StoredItems location={location} />
       {(children.data ?? []).length > 0 && (
@@ -154,10 +154,10 @@ function Content({ location }: { location: LocationDetail }) {
             {children.data?.map((child) => (
               <li key={child.id}>
                 <Link to="/app/inventory" search={locationPanelSearch(child.id)} className={ROW}>
-                  <span className="min-w-0 flex-1 truncate font-medium text-primary">
+                  <span className="text-primary min-w-0 flex-1 truncate font-medium">
                     {child.name}
                   </span>
-                  <ChevronRight className="size-5 shrink-0 text-fg-quaternary" aria-hidden="true" />
+                  <ChevronRight className="text-fg-quaternary size-5 shrink-0" aria-hidden="true" />
                 </Link>
               </li>
             ))}
@@ -183,7 +183,7 @@ function StoredItems({ location }: { location: LocationDetail }) {
       : under.data?.find((node) => node.id === item.location_id)?.name;
   return (
     <PanelSection title={t('inventory.locations.stored')}>
-      <p className="text-sm text-tertiary">{t('inventory.locations.storedHint')}</p>
+      <p className="text-tertiary text-sm">{t('inventory.locations.storedHint')}</p>
       <QueryState query={query} lines={4}>
         {({ items }) =>
           items.length === 0 ? (
@@ -215,10 +215,10 @@ function StoredItem({ item, place }: { item: Item; place: string | undefined }) 
   return (
     <Link to="/app/inventory" search={itemPanelSearch(item.id)} className={ROW}>
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="break-words font-medium text-primary">{item.name}</span>
-        <span className="break-words text-sm text-tertiary">{details.join(' · ')}</span>
+        <span className="text-primary font-medium break-words">{item.name}</span>
+        <span className="text-tertiary text-sm break-words">{details.join(' · ')}</span>
       </span>
-      <span className="flex shrink-0 @md:flex-row flex-col items-end gap-1">
+      <span className="flex shrink-0 flex-col items-end gap-1 @md:flex-row">
         {item.low_stock && <StatusBadge tone="warning">{t('inventory.lowStock')}</StatusBadge>}
         <ItemStatusBadge status={item.status} />
       </span>

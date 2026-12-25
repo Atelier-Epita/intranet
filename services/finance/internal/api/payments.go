@@ -152,6 +152,9 @@ func (h *Handler) recordPayment(perm string) gin.HandlerFunc {
 		if !httpx.BindJSON(c, &in) || !h.allowSite(c, perm, in.SiteID) {
 			return
 		}
+		if in.BankTransactionID != "" && !h.allowSite(c, access.PaymentConfirm, in.SiteID) { // reconciles it
+			return
+		}
 		p, err := h.Payments.Record(c.Request.Context(), in)
 		httpx.Write(c, http.StatusCreated, p, err)
 	}

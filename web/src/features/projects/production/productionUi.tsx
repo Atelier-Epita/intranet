@@ -56,12 +56,12 @@ const COUNTED = ['failed', 'waiting', 'todo', 'in_progress', 'done'] as const;
 export function StateCounts({ counts }: { counts: LineCounts }) {
   const { t } = useTranslation();
   return (
-    <ul className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-secondary text-xs">
+    <ul className="text-secondary flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs">
       {COUNTED.filter((s) => counts[s] > 0).map((s) => (
         <li key={s} className="flex items-center gap-1.5 tabular-nums">
           <span className={cx('size-2 rounded-full', DOTS[s])} aria-hidden="true" />
           {counts[s]}
-          <span className="@max-lg:sr-only lowercase">
+          <span className="lowercase @max-lg:sr-only">
             {t(`projects.production.statuses.${s}`)}
           </span>
         </li>

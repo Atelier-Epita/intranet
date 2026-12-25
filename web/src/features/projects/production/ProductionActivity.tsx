@@ -19,12 +19,12 @@ function Workload({ loads }: { loads: ProductionLoad[] }) {
   return (
     <PanelSection title={t('projects.production.workload.title')}>
       {loads.length === 0 && (
-        <p className="text-sm text-tertiary">{t('projects.production.workload.empty')}</p>
+        <p className="text-tertiary text-sm">{t('projects.production.workload.empty')}</p>
       )}
       <ul className="flex flex-col gap-1.5 text-sm">
         {loads.map((l) => (
           <li key={l.assignee ?? ''} className="flex flex-wrap justify-between gap-x-3">
-            <span className="min-w-0 truncate font-medium text-primary">
+            <span className="text-primary min-w-0 truncate font-medium">
               {l.assignee ? (
                 <MemberName id={l.assignee} />
               ) : (
@@ -54,8 +54,8 @@ export function EventList({ events }: { events: ProductionEvent[] }) {
     <ul className="flex flex-col gap-1.5 text-sm">
       {events.map((e) => (
         <li key={e.id} className="text-secondary">
-          <span className="font-medium text-primary">{what(e)}</span>
-          <span className="block text-tertiary text-xs">
+          <span className="text-primary font-medium">{what(e)}</span>
+          <span className="text-tertiary block text-xs">
             {formatDateTime(e.at, i18n.language)} · <MemberName id={e.actor} />
           </span>
         </li>
@@ -72,13 +72,13 @@ function Activity({ events }: { events: ProductionEvent[] }) {
   return (
     <PanelSection title={t('projects.production.activity.title')}>
       {events.length === 0 && (
-        <p className="text-sm text-tertiary">{t('projects.production.activity.empty')}</p>
+        <p className="text-tertiary text-sm">{t('projects.production.activity.empty')}</p>
       )}
       <EventList events={all ? events : events.slice(0, FEW)} />
       {events.length > FEW && !all && (
         <button
           type="button"
-          className="touch-target relative cursor-pointer self-start font-semibold text-brand-secondary text-sm outline-focus-ring focus-visible:outline-2"
+          className="touch-target text-brand-secondary outline-focus-ring relative cursor-pointer self-start text-sm font-semibold focus-visible:outline-2"
           onClick={() => setAll(true)}
         >
           {t('projects.production.activity.more')}
@@ -122,7 +122,7 @@ export function ProductionActivity({
 }) {
   return (
     <div className="@container">
-      <div className="grid @2xl:grid-cols-2 gap-x-10 gap-y-6">
+      <div className="grid gap-x-10 gap-y-6 @2xl:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-6">
           <OrderTasks project={project} canChange={canChange} />
           <Workload loads={data.workload} />

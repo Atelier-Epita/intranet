@@ -42,14 +42,14 @@ export function VariantGrid({ axes, valuesOf, cells, selected, onToggle }: Varia
     });
 
   return layers.map((layer) => (
-    <div key={layer} className="overflow-x-auto rounded-lg ring-1 ring-secondary">
+    <div key={layer} className="ring-secondary overflow-x-auto rounded-lg ring-1">
       <table className="w-full border-separate border-spacing-1">
-        <caption className={layerAxis ? 'px-3 pt-2 text-left font-semibold text-sm' : 'sr-only'}>
+        <caption className={layerAxis ? 'px-3 pt-2 text-left text-sm font-semibold' : 'sr-only'}>
           {layerAxis ? `${layerAxis.label} : ${layer}` : t('sales.variants.grid')}
         </caption>
         <thead>
           <tr>
-            <th className="sticky left-0 z-10 bg-primary text-left">
+            <th className="bg-primary sticky left-0 z-10 text-left">
               <button
                 type="button"
                 className={HEAD}
@@ -71,7 +71,7 @@ export function VariantGrid({ axes, valuesOf, cells, selected, onToggle }: Varia
                     {column}
                   </button>
                 ) : (
-                  <span className="font-medium text-sm text-tertiary">
+                  <span className="text-tertiary text-sm font-medium">
                     {t('sales.products.priceHT')}
                   </span>
                 )}
@@ -82,7 +82,7 @@ export function VariantGrid({ axes, valuesOf, cells, selected, onToggle }: Varia
         <tbody>
           {rows.map((row) => (
             <tr key={row}>
-              <th scope="row" className="sticky left-0 z-10 bg-primary text-left">
+              <th scope="row" className="bg-primary sticky left-0 z-10 text-left">
                 <button
                   type="button"
                   className={HEAD}
@@ -139,14 +139,14 @@ function Cell({
       title={text}
       onClick={onPress}
       className={cx(
-        'h-10 pointer-coarse:h-11 w-full min-w-20 cursor-pointer whitespace-nowrap rounded-md px-2 text-sm tabular-nums outline-focus-ring focus-visible:outline-2',
+        'outline-focus-ring h-10 w-full min-w-20 cursor-pointer rounded-md px-2 text-sm whitespace-nowrap tabular-nums focus-visible:outline-2 pointer-coarse:h-11',
         cell
           ? 'bg-secondary text-primary hover:bg-secondary_hover'
-          : 'border border-primary border-dashed text-quaternary hover:bg-primary_hover',
-        cell?.isOwn && 'font-semibold text-brand-secondary',
+          : 'border-primary text-quaternary hover:bg-primary_hover border border-dashed',
+        cell?.isOwn && 'text-brand-secondary font-semibold',
         cell && !cell.active && 'text-quaternary line-through',
-        cell?.hasError && 'bg-error-primary text-error-primary ring-1 ring-error_subtle ring-inset',
-        isSelected && 'ring-2 ring-brand ring-inset',
+        cell?.hasError && 'bg-error-primary text-error-primary ring-error_subtle ring-1 ring-inset',
+        isSelected && 'ring-brand ring-2 ring-inset',
       )}
     >
       {cell ? price : '—'}

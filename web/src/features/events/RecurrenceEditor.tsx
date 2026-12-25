@@ -40,11 +40,11 @@ export function RecurrenceEditor(props: RecurrenceEditorProps) {
   const simple = repeats && v.freq !== 'custom';
 
   return (
-    <fieldset className="flex min-w-0 flex-col gap-4 rounded-xl p-4 ring-1 ring-secondary">
-      <legend className="px-1 font-semibold text-primary text-sm">
+    <fieldset className="ring-secondary flex min-w-0 flex-col gap-4 rounded-xl p-4 ring-1">
+      <legend className="text-primary px-1 text-sm font-semibold">
         {t('eventsApp.recurrence.title')}
       </legend>
-      <div className="grid @md:grid-cols-2 gap-4">
+      <div className="grid gap-4 @md:grid-cols-2">
         <SelectField
           label={t('eventsApp.recurrence.freq')}
           value={v.freq}
@@ -73,7 +73,7 @@ export function RecurrenceEditor(props: RecurrenceEditorProps) {
       )}
       {v.freq === 'weekly' && (
         <fieldset className="min-w-0">
-          <legend className="mb-2 font-medium text-secondary text-sm">
+          <legend className="text-secondary mb-2 text-sm font-medium">
             {t('eventsApp.recurrence.weekdays')}
           </legend>
           <div className="flex flex-wrap gap-x-4 gap-y-2">
@@ -91,7 +91,7 @@ export function RecurrenceEditor(props: RecurrenceEditorProps) {
         </fieldset>
       )}
       {simple && (
-        <div className="grid @md:grid-cols-2 gap-4">
+        <div className="grid gap-4 @md:grid-cols-2">
           <SelectField
             label={t('eventsApp.recurrence.end')}
             value={v.end}
@@ -118,7 +118,7 @@ export function RecurrenceEditor(props: RecurrenceEditorProps) {
           )}
         </div>
       )}
-      <p role="status" className="text-sm text-tertiary">
+      <p role="status" className="text-tertiary text-sm">
         {recurrenceSummary(v, t, locale)}
       </p>
       {repeats && <Exceptions {...props} />}
@@ -145,9 +145,9 @@ function Exceptions({ value: v, onChange, start, allDay, timeZone }: RecurrenceE
 
   return (
     <div className="flex flex-col gap-3">
-      <h3 className="font-semibold text-primary text-sm">{t('eventsApp.recurrence.exceptions')}</h3>
+      <h3 className="text-primary text-sm font-semibold">{t('eventsApp.recurrence.exceptions')}</h3>
       {v.exdates.length === 0 ? (
-        <p className="text-sm text-tertiary">{t('eventsApp.recurrence.noExceptions')}</p>
+        <p className="text-tertiary text-sm">{t('eventsApp.recurrence.noExceptions')}</p>
       ) : (
         <RemovableBadges
           values={v.exdates}

@@ -1,4 +1,7 @@
 import io
+import struct
+import time
+import zlib
 
 import pytest
 from PIL import Image
@@ -55,3 +58,55 @@ def test_for_ocr_and_crop():
     assert images.for_ocr(Image.new("RGB", (1210, 10)), 1200).size == (1210, 10)
     assert images.bottom_band(img, 0.25).size == (600, 100)
     assert images.to_png(img)[:4] == b"\x89PNG"
+
+
+def _png_chunk(kind: bytes, data: bytes) -> bytes:
+    crc = struct.pack(">I", zlib.crc32(kind + data))
+    return struct.pack(">I", len(data)) + kind + data + crc
+
+
+def _repeated_exif() -> dict[str, bytes]:
+    """Valid images of about 1 MB whose metadata is made of many Exif blocks."""
+    png, jpeg = (encode(Image.new("RGB", (8, 8)), f) for f in ("PNG", "JPEG"))
+    header = b"Exif\0\0"
+    segment = b"\xff\xe1" + struct.pack(">H", len(header) + 3) + header + b"a"
+    return {
+        # Pillow 12 parses the headers of a single chunk in quadratic time.
+        "png headers": png[:33] + _png_chunk(b"eXIf", header * 166_000) + png[33:],
+        "png chunks": png[:33] + _png_chunk(b"eXIf", b"") * 83_000 + png[33:],
+        "jpeg segments": jpeg[:2] + segment * 90_000 + jpeg[2:],
+    }
+
+
+@pytest.mark.parametrize("name", ["png headers", "png chunks", "jpeg segments"])
+def test_decode_refuses_repeated_exif_quickly(name):
+    data = _repeated_exif()[name]
+    start = time.perf_counter()
+    err = _code(lambda: images.decode(data, 10 * MAX, PIXELS))
+    assert err == (400, "invalid_image")
+    assert time.perf_counter() - start < 1
+
+
+def test_decode_refuses_broken_exif():
+    png = encode(Image.new("RGB", (8, 8)), "PNG")
+    data = png[:33] + _png_chunk(b"eXIf", b"not a tiff header") + png[33:]
+    assert _code(lambda: images.decode(data, MAX, PIXELS)) == (400, "invalid_image")
+
+
+def test_decode_only_runs_allowed_decoders(monkeypatch):
+    seen = []
+    real = Image.open
+    monkeypatch.setattr(Image, "open", lambda f, **kw: seen.append(kw) or real(f, **kw))
+    images.decode(encode(Image.new("RGB", (4, 4))), MAX, PIXELS)
+    assert [set(kw["formats"]) for kw in seen] == [{"JPEG", "PNG", "WEBP", "HEIF"}]
+    ico = encode(Image.new("RGB", (16, 16)), "ICO")
+    assert _code(lambda: images.decode(ico, MAX, PIXELS)) == (400, "invalid_image")
+    tiff = encode(Image.new("RGB", (4, 4)), "TIFF")
+    assert _code(lambda: images.decode(tiff, MAX, PIXELS)) == (415, "unsupported_media_type")
+
+
+@pytest.mark.parametrize("size", [(1, 4000), (1, 60_000), (1200, 9000), (40, 4000)])
+def test_for_ocr_bounds_tall_images(size):
+    out = images.for_ocr(Image.new("L", size))
+    assert out.width <= images.OCR_TARGET_WIDTH
+    assert out.height <= images.OCR_MAX_HEIGHT

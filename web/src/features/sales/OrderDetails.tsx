@@ -21,7 +21,7 @@ export function OrderPromotionsList({ order }: { order: Order }) {
           <li key={p.promotion_id} className="flex items-baseline justify-between gap-4">
             <span>
               {p.name}
-              {p.code && <code className="ml-2 text-tertiary text-xs">{p.code}</code>}
+              {p.code && <code className="text-tertiary ml-2 text-xs">{p.code}</code>}
             </span>
             <span className="tabular-nums">−{formatMoney(p.cents, i18n.language)}</span>
           </li>
@@ -44,13 +44,13 @@ export function OrderDocuments({
   return (
     <PanelSection title={t('sales.orders.documents')}>
       {docs.length === 0 ? (
-        <p className="text-sm text-tertiary">{t('sales.orders.noDocuments')}</p>
+        <p className="text-tertiary text-sm">{t('sales.orders.noDocuments')}</p>
       ) : (
         <ul className="flex flex-col gap-2">
           {docs.map((d) => (
             <li
               key={d.key}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-primary px-3 py-2 ring-1 ring-secondary"
+              className="bg-primary ring-secondary flex flex-wrap items-center justify-between gap-2 rounded-lg px-3 py-2 ring-1"
             >
               <span className="flex flex-col text-sm">
                 <span className="font-medium">
@@ -68,7 +68,7 @@ export function OrderDocuments({
               </span>
               <span className="flex items-center gap-2">
                 {d.status === 'pending' ? (
-                  <span className="text-sm text-tertiary">{t('sales.orders.pending')}</span>
+                  <span className="text-tertiary text-sm">{t('sales.orders.pending')}</span>
                 ) : (
                   <FinanceStatus
                     kind={d.kind === 'quote' ? 'quote' : 'invoice'}
@@ -105,10 +105,10 @@ export function OrderRevisions({ orderId }: { orderId: string }) {
       {(items) => (
         <ol className="flex flex-col gap-2 text-sm">
           {items.map((r) => (
-            <li key={r.id} className="rounded-lg bg-primary px-3 py-2 ring-1 ring-secondary">
+            <li key={r.id} className="bg-primary ring-secondary rounded-lg px-3 py-2 ring-1">
               <p className="font-medium">
                 {t('sales.orders.revisionN', { n: r.revision })}
-                <span className="ml-2 font-normal text-tertiary text-xs">
+                <span className="text-tertiary ml-2 text-xs font-normal">
                   {formatDateTime(r.created_at, i18n.language)}
                 </span>
               </p>

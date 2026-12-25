@@ -22,7 +22,7 @@ function LegalNotice() {
         {!s ? (
           <p
             role="alert"
-            className="rounded-xl bg-warning-primary p-4 text-sm ring-1 ring-warning_subtle"
+            className="bg-warning-primary ring-warning_subtle rounded-xl p-4 text-sm ring-1"
           >
             {t('common.unavailable')}
           </p>

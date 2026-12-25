@@ -21,8 +21,8 @@ export function CalendarSubscribe({ url, hideUrl }: CalendarSubscribeProps) {
       <div className="flex flex-wrap items-center">
         <CopyButton value={url} label={t('calendar.copy')} />
       </div>
-      <details className="group rounded-xl ring-1 ring-secondary">
-        <summary className="flex cursor-pointer select-none items-center gap-2 rounded-xl px-4 py-3 font-semibold text-secondary text-sm outline-focus-ring hover:bg-primary_hover focus-visible:outline-2">
+      <details className="group ring-secondary rounded-xl ring-1">
+        <summary className="text-secondary outline-focus-ring hover:bg-primary_hover flex cursor-pointer items-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold select-none focus-visible:outline-2">
           <CalendarPlus01 className="size-4 shrink-0" aria-hidden="true" />
           {t('calendar.howTo')}
           <ChevronDown
@@ -34,14 +34,14 @@ export function CalendarSubscribe({ url, hideUrl }: CalendarSubscribeProps) {
           <dl className="flex flex-col gap-3">
             {APPS.map((app) => (
               <div key={app}>
-                <dt className="font-medium text-primary text-sm">
+                <dt className="text-primary text-sm font-medium">
                   {t(`calendar.apps.${app}.name`)}
                 </dt>
-                <dd className="text-sm text-tertiary">{t(`calendar.apps.${app}.steps`)}</dd>
+                <dd className="text-tertiary text-sm">{t(`calendar.apps.${app}.steps`)}</dd>
               </div>
             ))}
           </dl>
-          <p className="mt-3 text-sm text-tertiary">{t('calendar.refresh')}</p>
+          <p className="text-tertiary mt-3 text-sm">{t('calendar.refresh')}</p>
         </div>
       </details>
     </div>

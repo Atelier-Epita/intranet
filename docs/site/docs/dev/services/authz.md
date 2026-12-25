@@ -27,6 +27,9 @@ OpenAPI: [authz](/dev/api/authz).
 | Own assignments, logins, keys, factors (`/v1/authz/me/*`) | Signed-in user |
 | Role names for pickers (`/v1/authz/directory/roles`) | Signed-in user for global roles; `projects.project.read` or a role of the project for project roles |
 
+A role is only managed by those who hold everything it gives: see
+[giving rights](../architecture/authorization.md#giving-rights).
+
 ## Projects
 
 The projects service creates the default roles of a new project, and authz reads the site of the project from that
@@ -44,7 +47,8 @@ project gives rights only on resources of its own site.
   key of a device holds none: it is issued by [devices](./devices.md) through an internal route and only opens the
   agent API.
 - When a member is deleted, their keys are suspended (`authz.apikey.suspend`) and work again if the member is
-  restored (`authz.apikey.resume`). Erasure revokes them.
+  restored (`authz.apikey.resume`). The events `suspended` and `resumed` of each key make the gateway drop it from its
+  cache. Erasure revokes them.
 
 ## Second factors
 
@@ -71,15 +75,20 @@ points to `/v1/public/settings/contact-email.svg` (the address drawn as outlines
 | Renamed permissions | start-up | Changes `sales.item.*` into `projects.item.*` in the stored roles and API keys. Audited |
 | Seed | start-up | Creates what is missing: settings, sites `paris` and `strasbourg`, the default roles. Never overwrites |
 | Reconcile | `AUTHZ_RECONCILE_INTERVAL`, and after a failed write | Aligns Permify with MongoDB |
-| Keycloak sync | `KEYCLOAK_SYNC_INTERVAL` | Assigns the roles mapped to a Keycloak role; imports login events |
+| Keycloak sync | `KEYCLOAK_SYNC_INTERVAL` | Assigns the roles mapped to a Keycloak role, each on its own; imports login events |
 
 The seed does not change existing roles: a permission added by a release, such as `projects.preset.manage`, has to be
-given to them by hand.
+given to them by hand, by a super administrator.
+
+**First super administrator**: create the role `intranet-superadmin` in Keycloak and give it to one or two people; the
+next sync assigns the role. While it is missing from Keycloak, each sync logs an error for it and goes on with the other
+roles.
 
 | Seeded role | Main rights | Keycloak role |
 |---|---|---|
-| Bureau | Everything except bank connections and accounting exports | `intranet-admin` |
-| Trésorier | Finance, sales and production, reads members and projects, reserves stock | `intranet-treasurer` |
+| Super-administrateur | `*`: everything, later permissions included. The only one able to manage every role | `intranet-superadmin` |
+| Bureau | Everything except bank connections, accounting exports and closing a fiscal year | `intranet-admin` |
+| Trésorier | Finance, sales and production, reads members, projects and the inventory with its costs, reserves stock | `intranet-treasurer` |
 | Coordinateur | Events and projects; reads members, inventory, borrowing, sales and production; broadcasts | – |
 | Lab Manager | Inventory, devices, borrowing except identity data, trainings, production | – |
 | Membre | Creates events, projects, sheets, expense claims and purchase requests; prints | – |
@@ -102,7 +111,7 @@ Database `authz`.
 |---|---|
 | `roles`, `assignments` | Roles with their grants; who holds them |
 | `api_keys` | Keys: prefix, hash, owner, grants, networks, expiry |
-| `logins` | Login history |
+| `logins` | Login history, deleted after `LOGIN_HISTORY_RETENTION` |
 | `mfa_factors`, `mfa_ceremonies`, `mfa_failures` | Second factors, pending challenges, failures |
 | `settings`, `sites` | Organization, sites, import position, suspended key owners |
 | `events`, `outbox`, `data_keys` | Event log, messages, sealed keys |
@@ -112,6 +121,8 @@ Database `authz`.
 | Variable | Default | Description |
 |---|---|---|
 | `PERMIFY_ADDR`, `PERMIFY_TENANT`, `PERMIFY_API_KEY` | `localhost:3478`, `t1`, empty | Permify |
+| `PERMIFY_TLS`, `PERMIFY_CA_FILE` | `false`, empty | TLS of Permify |
+| `LOGIN_HISTORY_RETENTION` | `8760h` | How long the login history is kept |
 | `AUTHZ_APIKEY_PEPPER` | development value | Key of the API key hashes; required in production |
 | `DEFAULT_ROLE_FOR_USERS` | empty (`Membre` in compose) | Role held by every user |
 | `STEP_UP_ACR`, `STEP_UP_MAX_AGE` | `passkey`, `15m` | Step-up rule |

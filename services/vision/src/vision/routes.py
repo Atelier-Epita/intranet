@@ -2,6 +2,7 @@
 
 import logging
 import time
+from collections.abc import Callable
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
@@ -48,13 +49,22 @@ def prometheus() -> Response:
     return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
 
 
-async def _decode(request: Request, upload: UploadFile) -> object:
+async def _process[T](
+    request: Request, upload: UploadFile, fn: Callable[..., T], *args: object
+) -> T:
+    """Decodes an upload and runs fn on it in a worker thread, within the concurrency limit."""
     s = request.app.state.settings
     data = await upload.read(s.max_upload_bytes + 1)
-    try:
-        return images.decode(data, s.max_upload_bytes, s.max_image_pixels)
-    finally:
-        del data
+
+    def job() -> T:
+        img = images.decode(data, s.max_upload_bytes, s.max_image_pixels)
+        try:
+            return fn(img, *args)
+        finally:
+            img.close()
+
+    async with request.app.state.limiter:
+        return await run_in_threadpool(job)
 
 
 @api.post("/extract/identity")
@@ -66,15 +76,10 @@ async def extract_identity(
 ) -> dict:
     """Extracts first name, last name and birth date from a CNI or EPITA card photo."""
     start = time.perf_counter()
-    img = await _decode(request, image)
-    state = request.app.state
     try:
-        async with state.limiter:
-            result = await run_in_threadpool(state.extractor.extract, img, kind)
+        result = await _process(request, image, request.app.state.extractor.extract, kind)
     except OCRError as exc:
         raise problems.ProblemError(503, "ocr_unavailable", "OCR engine failed") from exc
-    finally:
-        img.close()
     metrics.IDENTITY.labels(result.document_type).inc()
     log.info(
         "identity extracted",
@@ -94,17 +99,12 @@ async def detect_qr(
     images_: Annotated[list[UploadFile], File(alias="images", description="One or more photos.")],
 ) -> dict:
     """Detects QR codes (and Data Matrix) in one or several photos."""
-    state = request.app.state
-    if len(images_) > state.settings.max_qr_images:
-        raise problems.bad_request("too_many_images", f"at most {state.settings.max_qr_images}")
+    limit = request.app.state.settings.max_qr_images
+    if len(images_) > limit:
+        raise problems.bad_request("too_many_images", f"at most {limit}")
     codes: list[dict] = []
     for idx, upload in enumerate(images_):
-        img = await _decode(request, upload)
-        try:
-            async with state.limiter:
-                codes += await run_in_threadpool(qr.detect, img, idx)
-        finally:
-            img.close()
+        codes += await _process(request, upload, qr.detect, idx)
     metrics.QR_CODES.inc(len(codes))
     log.info("qr detected", extra={"images": len(images_), "codes": len(codes)})
     return {"codes": codes}

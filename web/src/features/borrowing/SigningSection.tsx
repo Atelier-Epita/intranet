@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getSigning, refreshSigning, withdrawSigning } from '../../api/borrowing';
 import type { Sheet } from '../../api/borrowingTypes';
+import { ApiError } from '../../api/client';
 import { ProblemAlert } from '../../app/ProblemAlert';
 import { QueryState } from '../../app/QueryState';
 import { useConfirm } from '../../components/overlay/ConfirmDialog';
@@ -33,6 +34,8 @@ export function SigningSection({ sheet, onWithdraw }: SigningSectionProps) {
     gcTime: 0,
     retry: false,
   });
+  // The creator of a sheet does not sign for its member borrower.
+  const refused = session.error instanceof ApiError && session.error.status === 403;
   const refresh = useSheetAction(sheet, () => refreshSigning(sheet.id));
   const withdraw = useSheetAction(sheet, () => withdrawSigning(sheet.id), onWithdraw);
   const cancel = useCancelSheet(sheet);
@@ -45,17 +48,23 @@ export function SigningSection({ sheet, onWithdraw }: SigningSectionProps) {
 
   return (
     <PanelSection title={t('borrowing.sign.waitingTitle')}>
-      <QueryState query={session} lines={4}>
-        {(s) => (
-          <SigningPad
-            session={s}
-            label={t('borrowing.sign.frameTitle')}
-            scanHint={t('borrowing.sign.scan', { name: sheet.borrower.display_name })}
-            onOutcome={onOutcome}
-          />
-        )}
-      </QueryState>
-      <p className="text-sm text-tertiary" aria-live="polite">
+      {refused ? (
+        <p className="text-sm">
+          {t('borrowing.sign.borrowerOnly', { name: sheet.borrower.display_name })}
+        </p>
+      ) : (
+        <QueryState query={session} lines={4}>
+          {(s) => (
+            <SigningPad
+              session={s}
+              label={t('borrowing.sign.frameTitle')}
+              scanHint={t('borrowing.sign.scan', { name: sheet.borrower.display_name })}
+              onOutcome={onOutcome}
+            />
+          )}
+        </QueryState>
+      )}
+      <p className="text-tertiary text-sm" aria-live="polite">
         {t('borrowing.sign.waiting')}
       </p>
       <div className="flex flex-wrap gap-2">

@@ -87,7 +87,7 @@ func (s *Service) Attribute(ctx context.Context, d model.Device, p model.Print, 
 	}
 	var line *model.StockLine
 	if a.ConsumeFilament && p.Stock == nil {
-		l, err := s.filament(ctx, d, p)
+		l, err := s.filament(ctx, d, p, a.ProjectID)
 		if err != nil {
 			return p, err
 		}
@@ -144,8 +144,8 @@ func (s *Service) Attribute(ctx context.Context, d model.Device, p model.Print, 
 // errStockSet reports that a concurrent attribution already stored the stock line of the print.
 var errStockSet = errors.New("printing: stock line already set")
 
-// filament builds the pending stock line of a finished print from the spool mapping of d.
-func (s *Service) filament(ctx context.Context, d model.Device, p model.Print) (model.StockLine, error) {
+// filament builds the stock line of a finished print from the spool mapping of d.
+func (s *Service) filament(ctx context.Context, d model.Device, p model.Print, projectID string) (model.StockLine, error) {
 	m := d.Moonraker
 	switch {
 	case m == nil || m.FilamentItemID == "":
@@ -155,26 +155,31 @@ func (s *Service) filament(ctx context.Context, d model.Device, p model.Print) (
 	case p.FilamentUsedMM <= 0:
 		return model.StockLine{}, problem.Conflict("no_filament_used", "the print used no filament")
 	}
-	it, code, err := s.Poster.Consumable(ctx, m.FilamentItemID)
+	it, code, err := s.Poster.Consumable(ctx, m.FilamentItemID, d.SiteID)
 	if err != nil {
 		return model.StockLine{}, err
 	}
 	qty, ok := stock.Filament(p.FilamentUsedMM, it.Unit, m.GramsPerMeter)
 	if code != "" || !ok || qty <= 0 {
-		return model.StockLine{}, problem.Conflict("invalid_filament_item", "the mapped filament item is not a consumable in m, g or kg")
+		return model.StockLine{}, problem.Conflict("invalid_filament_item", "the mapped filament item is not a consumable of the site in m, g or kg")
 	}
-	return model.StockLine{ItemID: it.ID, Quantity: qty, Unit: it.Unit, Reference: "devices:print:" + p.ID, Status: model.StockPending}, nil
+	return s.Poster.Line(ctx, it, qty, "devices:print:"+p.ID, projectID)
 }
 
-// post sends the pending filament line of a print, or the failed one when asked, then returns the
+// post sends the pending filament line of a print, or the failed one when a caller retries it, then returns the
 // print as stored: unchanged when another call is already posting the line.
-func (s *Service) post(ctx context.Context, id string, failed bool) (model.Print, error) {
+func (s *Service) post(ctx context.Context, id string, retry bool) (model.Print, error) {
 	err := s.Poster.Exclusive(ctx, id, func(postCtx context.Context) error {
 		p, err := s.Get(ctx, id)
-		if err != nil || p.Stock == nil || p.Stock.Status == model.StockDone || p.Stock.Status == model.StockFailed && !failed {
+		if err != nil || p.Stock == nil || p.Stock.Status == model.StockDone || p.Stock.Status == model.StockFailed && !retry {
 			return err
 		}
-		l := s.Poster.Post(postCtx, *p.Stock, p.ProjectID, "Impression 3D : "+p.Filename)
+		l, reason := *p.Stock, "Impression 3D : "+p.Filename
+		if retry {
+			l, _ = s.Poster.PostAs(postCtx, l, p.ProjectID, reason) // an error leaves the line as it is
+		} else {
+			l = s.Poster.Post(postCtx, l, p.ProjectID, reason)
+		}
 		// The movement is made: record it even when the caller is gone.
 		_, err = s.Store.Prints.UpdateOne(context.WithoutCancel(ctx), mongox.ByID(id), bson.D{{Key: "$set", Value: bson.D{{Key: "stock", Value: l}}}})
 		return err

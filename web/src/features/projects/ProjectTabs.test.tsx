@@ -186,7 +186,10 @@ describe('CostsTab', () => {
         inventory: {
           available: true,
           total_cents: 1000,
-          lines: [{ item_id: 'i1', name: 'Fil PLA', unit: 'g', quantity: 500, cost_cents: 1000 }],
+          lines: [
+            { item_id: 'i1', name: 'Fil PLA', unit: 'g', quantity: 500, cost_cents: 1000 },
+            { item_id: 'i2', name: 'Résine', unit: 'g', quantity: 20 },
+          ],
         },
         purchases: { available: false, total_cents: 0 },
       },
@@ -197,6 +200,7 @@ describe('CostsTab', () => {
     });
     renderWithRouter(<CostsTab project={project()} />, { url: URL });
     expect(await screen.findByText('Fil PLA')).toBeInTheDocument();
+    expect(screen.getByRole('row', { name: /Résine/ })).toHaveTextContent('—');
     expect(screen.getByText('Non disponible')).toBeInTheDocument();
     expect(await screen.findByText('Peinture')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Ajouter une dépense' }));

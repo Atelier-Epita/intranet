@@ -79,22 +79,22 @@ export function CalendarTokenSection({ withHeading = true }: CalendarTokenSectio
       data-ui
     >
       {withHeading && (
-        <h2 id="calendar" tabIndex={-1} className="font-semibold text-lg text-primary">
+        <h2 id="calendar" tabIndex={-1} className="text-primary text-lg font-semibold">
           {t('calendarToken.title')}
         </h2>
       )}
-      <p className="text-sm text-tertiary">{t('calendarToken.lead')}</p>
+      <p className="text-tertiary text-sm">{t('calendarToken.lead')}</p>
       {query.isPending && <Skeleton lines={2} />}
       {query.isError && <ProblemAlert error={query.error} onRetry={() => query.refetch()} />}
       {query.isSuccess && (
         <>
-          <p role="status" className="font-medium text-primary text-sm">
+          <p role="status" className="text-primary text-sm font-medium">
             {info
               ? t('calendarToken.active', { date: formatDateTime(info.created_at, i18n.language) })
               : t('calendarToken.none')}
           </p>
           {issued && (
-            <div className="flex flex-col gap-3 rounded-xl p-4 ring-1 ring-secondary">
+            <div className="ring-secondary flex flex-col gap-3 rounded-xl p-4 ring-1">
               <SecretReveal label={t('calendarToken.url')} value={issued.url} />
               <CalendarSubscribe url={issued.url} hideUrl />
             </div>

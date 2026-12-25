@@ -37,13 +37,13 @@ export function NarrowSearch({
       </label>
       <div className="relative w-full min-w-0 sm:w-72">
         <SearchMd
-          className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-fg-quaternary"
+          className="text-fg-quaternary pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2"
           aria-hidden="true"
         />
         <input
           id={id}
           type="search"
-          className="h-10 pointer-coarse:h-11 w-full rounded-lg bg-primary py-2 pr-3 pl-10 text-md text-primary shadow-xs outline-hidden ring-1 ring-primary ring-inset placeholder:text-placeholder focus:ring-2 focus:ring-brand sm:text-sm"
+          className="bg-primary text-md text-primary ring-primary placeholder:text-placeholder focus:ring-brand h-10 w-full rounded-lg py-2 pr-3 pl-10 shadow-xs ring-1 outline-hidden ring-inset focus:ring-2 sm:text-sm pointer-coarse:h-11"
           value={value}
           placeholder={placeholder ?? t('narrowSearch.placeholder')}
           autoComplete="off"
@@ -51,7 +51,7 @@ export function NarrowSearch({
         />
       </div>
       {count !== undefined && (
-        <output className="text-sm text-tertiary" htmlFor={id} aria-live="polite">
+        <output className="text-tertiary text-sm" htmlFor={id} aria-live="polite">
           {t('narrowSearch.count', { count })}
         </output>
       )}

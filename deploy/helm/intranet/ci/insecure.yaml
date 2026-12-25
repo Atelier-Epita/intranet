@@ -1,0 +1,21 @@
+# Every explicit opt-out.
+app:
+  allowInsecureInternal: true
+trustedProxies:
+  none: true
+networkPolicy:
+  allowNone: true
+  cilium:
+    enabled: false
+connections:
+  kafka:
+    tls: {enabled: false}
+    credentials: {usernameKey: "", passwordKey: ""}
+  valkey:
+    tls: {enabled: false}
+    credentials: {key: ""}
+    documenso:
+      credentials: {usernameKey: "", passwordKey: ""}
+  permify:
+    tls: {enabled: false}
+    apiKey: {key: ""}

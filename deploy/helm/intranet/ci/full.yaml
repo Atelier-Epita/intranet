@@ -1,9 +1,18 @@
+trustedProxies:
+  public: [10.0.10.0/24]
+  pods: [10.244.0.0/16]
 connections:
   keycloak:
     url: https://keycloak.example.org
+  kafka:
+    tls: {ca: {secret: internal-ca}}
+  valkey:
+    tls: {ca: {configMap: internal-ca}}
+  immudb:
+    tls: {enabled: true, ca: {secret: internal-ca}}
+    serverPublicKey: {key: signing-public-key}
   permify:
-    apiKey:
-      key: api-key
+    tls: {ca: {secret: internal-ca}}
 listenerSet:
   enabled: true
   listeners:
@@ -20,11 +29,11 @@ httpRoutes:
     enabled: true
   redirect:
     enabled: true
+app:
+  internalCA: {secret: internal-ca}
+  otlpEndpoint: http://alloy.monitoring.svc.cluster.local:4317
 monitoring:
   serviceMonitor:
     enabled: true
   prometheusRule:
-    enabled: true
-networkPolicy:
-  cilium:
     enabled: true

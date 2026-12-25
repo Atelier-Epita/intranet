@@ -10,6 +10,8 @@ from PIL import Image
 from vision import images
 
 MRZ_WHITELIST = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789<"
+# Longest line kept: a name or an MRZ line is far shorter.
+MAX_LINE_CHARS = 200
 _MRZ_LANG_PREFERENCE = ("mrz", "ocrb", "eng", "fra")
 
 
@@ -95,7 +97,7 @@ def parse_tsv(tsv: str) -> list[Line]:
         tsv: Raw TSV output.
 
     Returns:
-        Non-empty lines in reading order.
+        Non-empty lines in reading order, cut at MAX_LINE_CHARS.
     """
     groups: dict[tuple[str, str, str, str], list[tuple[str, float]]] = {}
     for row in csv.DictReader(io.StringIO(tsv), delimiter="\t", quoting=csv.QUOTE_NONE):
@@ -106,7 +108,7 @@ def parse_tsv(tsv: str) -> list[Line]:
         conf = max(0.0, float(row.get("conf") or 0)) / 100
         groups.setdefault(key, []).append((text, conf))
     return [
-        Line(" ".join(w for w, _ in words), sum(c for _, c in words) / len(words))
+        Line(" ".join(w for w, _ in words)[:MAX_LINE_CHARS], sum(c for _, c in words) / len(words))
         for words in groups.values()
     ]
 

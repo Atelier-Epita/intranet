@@ -4,6 +4,7 @@ import type { Grant } from '../../api/authzTypes';
 import { projectGrantResource } from '../../api/projects';
 import type { Project } from '../../api/projectTypes';
 import { QueryState } from '../../app/QueryState';
+import { covers } from '../../lib/arn';
 import { groupByService, usePermissionCatalogue } from '../authz/queries';
 
 export interface ProjectPermissionsProps {
@@ -37,19 +38,20 @@ export function ProjectPermissions({
   const { t } = useTranslation();
   const catalogue = usePermissionCatalogue();
   const set = new Set(value);
+  const covered = (name: string) => value.some((v) => v !== name && covers(v, name));
   const toggle = (name: string) =>
     onChange(set.has(name) ? value.filter((v) => v !== name) : [...value, name]);
   return (
     <fieldset className="flex min-w-0 flex-col gap-3">
-      <legend className="mb-1 font-semibold text-primary text-sm">{legend}</legend>
-      <p className="break-all text-tertiary text-xs">
+      <legend className="text-primary mb-1 text-sm font-semibold">{legend}</legend>
+      <p className="text-tertiary text-xs break-all">
         <code>{projectGrantResource(project)}</code>
       </p>
       <QueryState query={catalogue}>
         {(perms) =>
           groupByService(perms.filter((p) => p.scope === 'project')).map(([service, list]) => (
-            <fieldset key={service} className="min-w-0 rounded-lg p-3 ring-1 ring-secondary">
-              <legend className="px-1 font-medium text-secondary text-sm">
+            <fieldset key={service} className="ring-secondary min-w-0 rounded-lg p-3 ring-1">
+              <legend className="text-secondary px-1 text-sm font-medium">
                 {t(`grants.services.${service}`, { defaultValue: service })}
               </legend>
               <div className="flex flex-wrap gap-x-4 gap-y-2">
@@ -57,8 +59,8 @@ export function ProjectPermissions({
                   <Checkbox
                     key={p.name}
                     label={<code className="text-xs">{p.name}</code>}
-                    isSelected={set.has(p.name)}
-                    isDisabled={disabled}
+                    isSelected={set.has(p.name) || covered(p.name)}
+                    isDisabled={disabled || covered(p.name)}
                     onChange={() => toggle(p.name)}
                   />
                 ))}

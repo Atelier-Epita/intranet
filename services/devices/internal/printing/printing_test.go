@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"testing"
 
+	"github.com/Atelier-Epita/intranet/pkg/authzclient"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/pkg/svcclient"
 	"github.com/Atelier-Epita/intranet/pkg/testkit"
@@ -12,6 +13,7 @@ import (
 	"github.com/Atelier-Epita/intranet/services/devices/internal/model"
 	"github.com/Atelier-Epita/intranet/services/devices/internal/moonraker"
 	"github.com/Atelier-Epita/intranet/services/devices/internal/printing"
+	"github.com/Atelier-Epita/intranet/services/devices/internal/stock"
 	"github.com/Atelier-Epita/intranet/services/devices/internal/testenv"
 )
 
@@ -186,6 +188,33 @@ func TestFilamentFailures(t *testing.T) {
 	}
 	if p, _ = e.Prints.Get(ctx, p.ID); p.Stock.Status != model.StockDone || p.Stock.Quantity != 0.00149 {
 		t.Fatalf("retried line %+v", p.Stock)
+	}
+}
+
+// A member who may not adjust the stock leaves no pending line for the maintenance job.
+func TestFilamentNeedsTheRightOfTheCaller(t *testing.T) {
+	e := testenv.New(t)
+	m := testenv.NewMoonraker(t)
+	e.Authz.Grant("*", stock.PermAdjust, authzclient.Scope{})
+	e.Inventory.Add(clients.Item{ID: pla, Kind: "consumable", Unit: "g"})
+	e.Inventory.MoveErr = problem.Unavailable("the caller is gone")
+	d := printer(t, e, m, pla)
+	m.Set("standby", moonraker.Job{JobID: "a", Status: "completed", StartTime: 1.69e9, FilamentUsed: 1000})
+	if _, err := e.Prints.Sync(testenv.Service(), d); err != nil {
+		t.Fatal(err)
+	}
+	ctx := testkit.As(testenv.Member)
+	ps, _ := e.Prints.List(ctx, printing.Filter{DeviceID: d.ID}, "", 10)
+	p, err := e.Prints.Attribute(ctx, d, ps[0], printing.Attribution{ConsumeFilament: true})
+	if err != nil || p.Stock.Status != model.StockFailed || p.Stock.Error != stock.ErrCodeForbidden {
+		t.Fatalf("attribute: %+v %v", p.Stock, err)
+	}
+	if p, err = e.Prints.Consume(ctx, p); err != nil || p.Stock.Status != model.StockFailed {
+		t.Fatalf("consume: %+v %v", p.Stock, err)
+	}
+	e.Inventory.MoveErr = nil
+	if n, err := e.Prints.RetryStock(testenv.Service()); err != nil || n != 0 || len(e.Inventory.Moves) != 0 {
+		t.Fatalf("retry: %d %v, %d movements", n, err, len(e.Inventory.Moves))
 	}
 }
 

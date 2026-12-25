@@ -1,2 +1,5 @@
+trustedProxies:
+  public: [10.0.10.0/24]
+  pods: [10.244.0.0/16]
 defaults:
   kind: StatefulSet

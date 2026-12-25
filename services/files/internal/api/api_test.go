@@ -23,6 +23,8 @@ type fakeFiles struct {
 	parents []string
 	limit   int
 	variant string
+	uploads []file.File
+	user    string // given to Uploads
 	err     error
 }
 
@@ -38,6 +40,11 @@ func (f *fakeFiles) Get(_ context.Context, id string) (file.File, error) {
 func (f *fakeFiles) List(_ context.Context, _ string, parents []string, _ string, limit int) ([]file.File, error) {
 	f.parents, f.limit = parents, limit
 	return []file.File{{ID: "01J"}}, f.err
+}
+
+func (f *fakeFiles) Uploads(_ context.Context, userID, _ string, _ int) ([]file.File, error) {
+	f.user = userID
+	return f.uploads, f.err
 }
 
 func (f *fakeFiles) URL(_ context.Context, _, variant string) (file.Link, error) {

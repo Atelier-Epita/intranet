@@ -15,7 +15,7 @@ export function PanelSection({
   return (
     <section className="flex flex-col gap-3" aria-label={title} data-ui>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Heading className="font-semibold text-md text-primary">{title}</Heading>
+        <Heading className="text-md text-primary font-semibold">{title}</Heading>
         {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
       </div>
       {children}

@@ -34,7 +34,7 @@ export function Card({
       aria-label={ariaLabel}
       aria-labelledby={title && !ariaLabel ? titleId : undefined}
       className={cx(
-        'atelier-card flex min-w-0 flex-col rounded-xl bg-primary shadow-xs ring-1 ring-secondary',
+        'atelier-card bg-primary ring-secondary flex min-w-0 flex-col rounded-xl shadow-xs ring-1',
         className,
       )}
       data-ui
@@ -43,11 +43,11 @@ export function Card({
         <header className="flex items-start justify-between gap-3 px-4 pt-4 sm:px-5 sm:pt-5">
           <div className="min-w-0">
             {title && (
-              <Title id={titleId} className="font-semibold text-md text-primary">
+              <Title id={titleId} className="text-md text-primary font-semibold">
                 {title}
               </Title>
             )}
-            {description && <p className="mt-0.5 text-sm text-tertiary">{description}</p>}
+            {description && <p className="text-tertiary mt-0.5 text-sm">{description}</p>}
           </div>
           {action && <div className="shrink-0">{action}</div>}
         </header>

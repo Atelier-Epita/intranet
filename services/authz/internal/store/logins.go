@@ -35,6 +35,15 @@ func (s *Store) DeleteLogins(ctx context.Context, userID string) error {
 	return err
 }
 
+// PurgeLogins removes the logins older than before, and returns their number.
+func (s *Store) PurgeLogins(ctx context.Context, before time.Time) (int, error) {
+	res, err := s.Logins.DeleteMany(ctx, bson.D{{Key: "time", Value: bson.D{{Key: "$lt", Value: before}}}})
+	if err != nil {
+		return 0, err
+	}
+	return int(res.DeletedCount), nil
+}
+
 // marker is a time kept in the settings under a prefixed name.
 type marker struct {
 	ID   string    `bson:"_id"`

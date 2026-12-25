@@ -4,8 +4,11 @@ import (
 	"context"
 	"strings"
 
+	"go.mongodb.org/mongo-driver/v2/bson"
+
 	"github.com/Atelier-Epita/intranet/pkg/docstore"
 	"github.com/Atelier-Epita/intranet/pkg/ids"
+	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/money"
@@ -49,6 +52,28 @@ func (s *Service) CreditNote(ctx context.Context, orig Invoice, in CreditInput) 
 	return cn, s.save(ctx, &cn, "create", EventCreated)
 }
 
+// refundable refuses to refund on cn more than what was paid in excess on the credited invoice, all its
+// credit notes together. The invoice is touched, so that two refunds of it conflict.
+func (s *Service) refundable(ctx context.Context, cn Invoice, amountCents int64) error {
+	orig, err := store.Live[Invoice](ctx, s.Store.Invoices, cn.CreditedInvoiceID, errNotFound)
+	if err != nil {
+		return err
+	}
+	notes, err := mongox.Find[Invoice](ctx, s.Store.Invoices, bson.D{{Key: "credited_invoice_id", Value: orig.ID}, {Key: "status", Value: bson.D{{Key: "$ne", Value: StatusDraft}}}})
+	if err != nil {
+		return err
+	}
+	left := orig.PaidCents + orig.CreditedCents - orig.Totals.GrossCents
+	for _, n := range notes {
+		left -= n.PaidCents
+	}
+	if amountCents > left {
+		return problem.Conflict("refund_exceeds_payment", "the refund exceeds what was paid in excess on "+orig.Number)
+	}
+	_, err = s.Store.Invoices.UpdateOne(ctx, mongox.ByID(orig.ID), bson.D{{Key: "$set", Value: bson.D{{Key: "updated_at", Value: s.Clock.Now()}}}})
+	return err
+}
+
 // ApplyPayment adds an amount settled on date to an issued invoice or credit note (refund) within the
 // payment transaction and returns its events. The platform is told when the VAT is due on payments.
 func (s *Service) ApplyPayment(ctx context.Context, id string, amountCents int64, date string) (Invoice, docstore.Effects, error) {
@@ -60,6 +85,11 @@ func (s *Service) ApplyPayment(ctx context.Context, id string, amountCents int64
 		return inv, docstore.Effects{}, problem.Conflict("invoice_not_issued", "only issued invoices can be paid")
 	case amountCents <= 0 || amountCents > inv.DueCents():
 		return inv, docstore.Effects{}, problem.Conflict("overpayment", "the amount exceeds what is left to pay on "+inv.Number)
+	}
+	if inv.Kind == KindCreditNote {
+		if err := s.refundable(ctx, inv, amountCents); err != nil {
+			return inv, docstore.Effects{}, err
+		}
 	}
 	paid := Collection{Date: date, AmountCents: amountCents, FromCents: inv.PaidCents}
 	inv.PaidCents += amountCents

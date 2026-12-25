@@ -108,7 +108,7 @@ func (s *Service) storePhoto(ctx context.Context, id string, ph Photo) (string, 
 	if !ok {
 		return "", "", problem.UnsupportedMediaType("photo must be jpeg, png, webp or heic")
 	}
-	sealed, err := s.Keys.Seal(ctx, id, ph.Data)
+	sealed, err := s.Keys.SealField(ctx, id, fieldPhoto, string(ph.Data))
 	if err != nil {
 		return "", "", keyringDown(err)
 	}
@@ -144,7 +144,7 @@ func (s *Service) Create(ctx context.Context, in Input, photo *Photo) (Person, e
 	s.schedule(&p, now)
 	pii := PII{FirstName: in.FirstName, LastName: in.LastName, BirthDate: in.BirthDate, Email: in.Email, Phone: in.Phone}
 	var err error
-	if p.PII, err = pii.convert(ctx, p.ID, s.Keys.SealString); err != nil {
+	if p.PII, err = pii.convert(ctx, p.ID, s.Keys.SealField); err != nil {
 		return Person{}, keyringDown(err)
 	}
 	if photo != nil {
@@ -152,7 +152,7 @@ func (s *Service) Create(ctx context.Context, in Input, photo *Photo) (Person, e
 			return Person{}, err
 		}
 	}
-	data := CreatedData{PII: p.PII, DocumentType: p.DocumentType, MemberID: p.MemberID, SiteIDs: p.SiteIDs, HasPhoto: photo != nil}
+	data := CreatedData{PII: p.withoutContact(), DocumentType: p.DocumentType, MemberID: p.MemberID, SiteIDs: p.SiteIDs, HasPhoto: photo != nil}
 	if err := s.save(ctx, &p, 0, "create", eventstore.Change{Type: EventCreated, Data: data}); err != nil {
 		s.dropPhoto(ctx, p.PhotoKey)
 		return Person{}, err
@@ -172,7 +172,7 @@ func (s *Service) Update(ctx context.Context, id string, patch Patch) (Person, e
 	if p.Status == StatusShredded {
 		return p, errShredded
 	}
-	cur, err := p.convert(ctx, p.ID, s.Keys.OpenString)
+	cur, err := p.convert(ctx, p.ID, s.Keys.OpenField)
 	if err != nil {
 		return p, problem.Internal(err)
 	}
@@ -192,12 +192,13 @@ func (s *Service) Update(ctx context.Context, id string, patch Patch) (Person, e
 	if len(fields) == 0 {
 		return p, nil
 	}
-	if p.PII, err = cur.convert(ctx, p.ID, s.Keys.SealString); err != nil {
+	if p.PII, err = cur.convert(ctx, p.ID, s.Keys.SealField); err != nil {
 		return p, keyringDown(err)
 	}
 	expected := p.Version
 	p.Channels, p.SearchTerms = channels(cur.Email, cur.Phone), s.Index.Terms(cur.FirstName, cur.LastName)
-	data := UpdatedData{Fields: fields, PII: changedOnly(p.PII, fields), DocumentType: p.DocumentType, MemberID: p.MemberID}
+	s.limitArchived(&p)
+	data := UpdatedData{Fields: fields, PII: changedOnly(p.PII, fields).withoutContact(), DocumentType: p.DocumentType, MemberID: p.MemberID}
 	return p, s.save(ctx, &p, expected, "update", eventstore.Change{Type: EventUpdated, Data: data})
 }
 
@@ -226,6 +227,7 @@ func (s *Service) ReplacePhoto(ctx context.Context, id string, photo Photo) (Per
 	if p.PhotoKey, p.PhotoType, err = s.storePhoto(ctx, p.ID, photo); err != nil {
 		return p, err
 	}
+	s.limitArchived(&p)
 	if err := s.save(ctx, &p, expected, "photo_replace", eventstore.Change{Type: EventPhotoReplaced, Data: struct{}{}}); err != nil {
 		s.dropPhoto(ctx, p.PhotoKey)
 		return p, err
@@ -247,9 +249,9 @@ func (s *Service) Photo(ctx context.Context, p Person) ([]byte, string, error) {
 	if err != nil {
 		return nil, "", storageDown(err)
 	}
-	plain, err := s.Keys.Open(ctx, p.ID, string(bytes.TrimSpace(data)))
+	plain, err := s.Keys.OpenField(ctx, p.ID, fieldPhoto, string(bytes.TrimSpace(data)))
 	if err != nil {
 		return nil, "", notFound.Wrap(err)
 	}
-	return plain, p.PhotoType, nil
+	return []byte(plain), p.PhotoType, nil
 }

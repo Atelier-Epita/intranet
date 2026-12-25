@@ -68,7 +68,7 @@ function RoleChecks({ legend, roles = [], selected, onChange, projectId }: RoleC
   if (roles.length === 0 && unknown.length === 0) return null;
   return (
     <fieldset className="min-w-0">
-      <legend className="mb-2 font-medium text-secondary text-sm">{legend}</legend>
+      <legend className="text-secondary mb-2 text-sm font-medium">{legend}</legend>
       <div className="flex flex-wrap gap-x-4 gap-y-2">
         {roles.map((r) => (
           <Checkbox

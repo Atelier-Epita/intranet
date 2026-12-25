@@ -56,7 +56,7 @@ export function ProductionSummary({ data, status, onStatus }: ProductionSummaryP
     >
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-          <p className="font-semibold text-display-xs text-primary tabular-nums">
+          <p className="text-display-xs text-primary font-semibold tabular-nums">
             {progress.percent} %
           </p>
           {figures.map((f) => (
@@ -67,12 +67,12 @@ export function ProductionSummary({ data, status, onStatus }: ProductionSummaryP
         </div>
         <ProgressBar percent={progress.percent} label={t('projects.production.summary.progress')} />
         {order && (
-          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-tertiary">
+          <p className="text-tertiary flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
             {can(P.salesOrderRead) ? (
               <Link
                 to="/app/sales/orders"
                 search={{ panel: 'order', id: order.id }}
-                className="font-medium text-brand-secondary underline-offset-4 hover:underline"
+                className="text-brand-secondary font-medium underline-offset-4 hover:underline"
               >
                 {t('projects.production.summary.order', { number: order.number })}
               </Link>
@@ -92,7 +92,7 @@ export function ProductionSummary({ data, status, onStatus }: ProductionSummaryP
           </p>
         )}
         {blocked + openTasks > 0 && (
-          <div className="flex flex-wrap gap-x-4 gap-y-1 font-medium text-sm">
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm font-medium">
             {blocked > 0 && (
               <p className="text-error-primary">
                 {t('projects.production.summary.blocked', { count: blocked })}
@@ -104,14 +104,14 @@ export function ProductionSummary({ data, status, onStatus }: ProductionSummaryP
               </p>
             )}
             {progress.percent === 100 && (
-              <p className="w-full font-normal text-tertiary">
+              <p className="text-tertiary w-full font-normal">
                 {t('projects.production.summary.notReady')}
               </p>
             )}
           </div>
         )}
       </div>
-      <fieldset className="grid @lg:grid-cols-5 grid-cols-2 gap-2">
+      <fieldset className="grid grid-cols-2 gap-2 @lg:grid-cols-5">
         <legend className="sr-only">{t('projects.production.summary.filter')}</legend>
         {TILES.map(([key, tone]) => (
           <button
@@ -121,15 +121,15 @@ export function ProductionSummary({ data, status, onStatus }: ProductionSummaryP
             disabled={count(key) === 0 && status !== key}
             onClick={() => onStatus(status === key ? '' : key)}
             className={cx(
-              'atelier-stat flex min-h-14 cursor-pointer @lg:flex-col @lg:items-start items-center justify-between gap-x-3 rounded-lg px-3 py-2 text-left outline-focus-ring ring-1 ring-secondary ring-inset hover:ring-primary focus-visible:outline-2 disabled:cursor-default disabled:opacity-60',
-              status === key && 'ring-2 ring-brand',
+              'atelier-stat outline-focus-ring ring-secondary hover:ring-primary flex min-h-14 cursor-pointer items-center justify-between gap-x-3 rounded-lg px-3 py-2 text-left ring-1 ring-inset focus-visible:outline-2 disabled:cursor-default disabled:opacity-60 @lg:flex-col @lg:items-start',
+              status === key && 'ring-brand ring-2',
             )}
             data-tone={tone}
           >
-            <span className="text-sm text-tertiary">
+            <span className="text-tertiary text-sm">
               {t(`projects.production.statuses.${key}`)}
             </span>
-            <span className="font-semibold text-lg text-primary tabular-nums">{count(key)}</span>
+            <span className="text-primary text-lg font-semibold tabular-nums">{count(key)}</span>
           </button>
         ))}
       </fieldset>

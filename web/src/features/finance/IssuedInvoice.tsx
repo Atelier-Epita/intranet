@@ -125,11 +125,11 @@ export function IssuedInvoice({ invoice }: { invoice: Invoice }) {
       <LinesTable lines={invoice.lines} />
       <TotalsView totals={invoice.totals} title={t('finance.totals.saved')} />
       {invoice.mentions && invoice.mentions.length > 0 && (
-        <details className="rounded-xl bg-secondary p-3 text-sm ring-1 ring-secondary">
-          <summary className="cursor-pointer font-semibold text-primary">
+        <details className="bg-secondary ring-secondary rounded-xl p-3 text-sm ring-1">
+          <summary className="text-primary cursor-pointer font-semibold">
             {t('finance.invoices.mentions')}
           </summary>
-          <ul className="mt-2 list-disc pl-5 text-tertiary">
+          <ul className="text-tertiary mt-2 list-disc pl-5">
             {invoice.mentions.map((m) => (
               <li key={m.code}>{m.text}</li>
             ))}

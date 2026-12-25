@@ -19,6 +19,8 @@ const Service = "members"
 type Store struct {
 	*docstore.Store
 	Events *eventstore.Store
+	// EventLog is the collection of Events, only written to remove personal data.
+	EventLog *mongo.Collection
 
 	Members       *mongo.Collection
 	Provisionings *mongo.Collection
@@ -38,7 +40,8 @@ type Store struct {
 func New(client *mongo.Client, db *mongo.Database) *Store {
 	return &Store{
 		Store: docstore.New(client, db, Service), Events: eventstore.New(client, db, Service),
-		Members: db.Collection("members"), Provisionings: db.Collection("provisionings"),
+		EventLog: db.Collection(eventstore.Collection),
+		Members:  db.Collection("members"), Provisionings: db.Collection("provisionings"),
 		Statuses: db.Collection("statuses"), Terms: db.Collection("membership_terms"),
 		Mandates: db.Collection("mandates"), TrainingTypes: db.Collection("training_types"),
 		Validations: db.Collection("training_validations"), RoleHistory: db.Collection("role_history"),

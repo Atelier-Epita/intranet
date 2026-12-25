@@ -48,6 +48,17 @@ func TestAttachmentAuthorize(t *testing.T) {
 			}
 		}
 	}
+	// Every member reads events everywhere: only the invitees of a private event get its files.
+	const invitee = "00000000-0000-4000-8000-0000000000c3"
+	for _, u := range []string{"member", invitee} {
+		x.authz.Grant(u, PermRead, authzclient.Scope{All: true})
+	}
+	closed := x.create(creator, event.Details{Title: "Bureau", SiteID: "paris", StartsAt: at(20, 10), EndsAt: at(20, 12),
+		Visibility: event.Private, ShowAsBusy: true, Invitees: event.Invitees{UserIDs: []string{invitee}}}).ARN().String()
+	for u, want := range map[string]int{"member": unknown, invitee: ok} {
+		x.Expect(x.Call(http.MethodPost, "/internal/v1/attachments/authorize", u, map[string]any{"owner": closed, "action": "read"}), want, nil)
+		x.Expect(x.Call(http.MethodPost, "/internal/v1/attachments/authorize", u, map[string]any{"owner": closed, "action": "write"}), no, nil)
+	}
 	x.authz.Fail = true
 	x.Expect(x.Call(http.MethodPost, "/internal/v1/attachments/authorize", "reader", map[string]any{"owner": public, "action": "read"}),
 		http.StatusServiceUnavailable, nil)

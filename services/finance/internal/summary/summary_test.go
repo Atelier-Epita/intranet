@@ -75,10 +75,10 @@ func TestPending(t *testing.T) {
 	}
 	s := &summary.Service{Store: e.Store}
 	bg := context.Background()
-	if n, err := s.PendingPurchases(bg, paris, "paris"); err != nil || n != 2 {
+	if n, err := s.PendingPurchases(bg, paris, "paris", testenv.Treasurer); err != nil || n != 2 {
 		t.Fatalf("purchases %d %v", n, err)
 	}
-	if n, _ := s.PendingPurchases(bg, lyon, ""); n != 0 {
+	if n, _ := s.PendingPurchases(bg, lyon, "", testenv.Treasurer); n != 0 {
 		t.Fatal("purchases of another site")
 	}
 	if n, err := s.PendingExpenses(bg, paris, "", testenv.Treasurer); err != nil || n != 1 {

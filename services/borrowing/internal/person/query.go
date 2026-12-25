@@ -19,8 +19,8 @@ const PermIdentityRead = "borrowing.identity.read"
 
 // DisplayName returns "First Last", or a pseudonym once the identity is shredded.
 func (s *Service) DisplayName(ctx context.Context, p Person) string {
-	first, err1 := s.Keys.OpenString(ctx, p.ID, p.FirstName)
-	last, err2 := s.Keys.OpenString(ctx, p.ID, p.LastName)
+	first, err1 := s.Keys.OpenField(ctx, p.ID, fieldFirstName, p.FirstName)
+	last, err2 := s.Keys.OpenField(ctx, p.ID, fieldLastName, p.LastName)
 	if err := errors.Join(err1, err2); err != nil || p.Status == StatusShredded {
 		if err != nil && !errors.Is(err, cryptox.ErrShredded) {
 			s.Log.WarnContext(ctx, "person name not readable", "person", p.ID, "err", err)
@@ -44,7 +44,7 @@ func (s *Service) Identity(ctx context.Context, p Person) (Identity, error) {
 	if p.Status == StatusShredded {
 		return Identity{}, errShredded
 	}
-	v, err := p.convert(ctx, p.ID, s.Keys.OpenString)
+	v, err := p.convert(ctx, p.ID, s.Keys.OpenField)
 	if errors.Is(err, cryptox.ErrShredded) {
 		return Identity{}, errShredded
 	}

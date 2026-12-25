@@ -32,7 +32,7 @@ export function CreateItemsStep({ draft, setDraft, sites }: StepProps & { sites:
         onChange={(items) => setDraft((d) => ({ ...d, items }))}
       />
       {draft.items.length === 0 && (
-        <p className="text-sm text-tertiary">{t('borrowing.create.noItemsHint')}</p>
+        <p className="text-tertiary text-sm">{t('borrowing.create.noItemsHint')}</p>
       )}
       {sites.length > 1 && (
         <Notice tone="warning" role="alert">
@@ -59,7 +59,7 @@ export function CreateDueStep({
   }
   return (
     <form id={formId} noValidate onSubmit={submit} className="flex flex-col gap-4">
-      <p className="font-medium text-primary">
+      <p className="text-primary font-medium">
         {t('borrowing.create.summary', { count: draft.items.length, site })}
       </p>
       <DueFields

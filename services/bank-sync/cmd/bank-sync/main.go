@@ -41,10 +41,17 @@ func run(ctx context.Context) error {
 	}
 
 	app.Log.Info("bank providers enabled", "providers", providers.Names())
-	svc := &bank.Service{Store: st, Keys: cryptox.NewKeyring(app.DB, kek), Providers: providers, Settings: cfg.Bank, Log: app.Log}
+	keys := cryptox.NewKeyring(app.DB, kek)
+	svc := &bank.Service{Store: st, Keys: keys, KEK: kek, Providers: providers, Settings: cfg.Bank, Log: app.Log}
+	if n, err := svc.SealStored(ctx); err != nil {
+		return err
+	} else if n > 0 {
+		app.Log.InfoContext(ctx, "transaction texts sealed", "count", n)
+	}
 	(&api.Handler{Bank: svc, Authz: authzclient.New(cfg.AuthzURL)}).Register(app.Server.Engine)
 
 	app.Every("bank-sync-consents", cfg.ConsentInterval, "bank consent events published", svc.CheckConsents)
+	app.Every("bank-sync-rewrap", cryptox.RewrapInterval, "data keys rewrapped", keys.Rewrap)
 	app.Every("bank-sync-run", cfg.SyncInterval, "bank transactions imported", svc.SyncDue)
 	return app.Run(ctx)
 }

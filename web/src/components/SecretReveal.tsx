@@ -9,7 +9,7 @@ export function SecretReveal({ label, value }: { label: string; value: string })
   return (
     <div className="flex flex-col gap-3" data-ui>
       <p
-        className="flex items-start gap-2 rounded-lg bg-warning-primary px-3 py-2 font-semibold text-sm text-warning-primary ring-1 ring-warning-secondary"
+        className="bg-warning-primary text-warning-primary ring-warning-secondary flex items-start gap-2 rounded-lg px-3 py-2 text-sm font-semibold ring-1"
         role="note"
       >
         <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />

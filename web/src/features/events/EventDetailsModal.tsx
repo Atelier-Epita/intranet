@@ -75,7 +75,7 @@ export function EventDetailsModal({ eventId, at, onClose, onEdit }: EventDetails
           <div className="flex flex-col gap-4">
             {error ? <ProblemAlert error={error} /> : null}
             {e.busy && (
-              <p role="note" className="rounded-lg bg-secondary px-3 py-2 text-secondary text-sm">
+              <p role="note" className="bg-secondary text-secondary rounded-lg px-3 py-2 text-sm">
                 {t('eventsApp.busyNotice')}
               </p>
             )}

@@ -72,7 +72,7 @@ function PromotionForm({ promotion, onClose }: { promotion?: Promotion; onClose:
   const title = promotion ? promotion.name : t('sales.promotions.new');
   const fields = (
     <fieldset disabled={readOnly} className="flex min-w-0 flex-col gap-4">
-      <div className="grid @md:grid-cols-2 gap-4">
+      <div className="grid gap-4 @md:grid-cols-2">
         <TextInput
           label={t('sales.promotions.fields.name')}
           isRequired
@@ -141,7 +141,7 @@ function PromotionForm({ promotion, onClose }: { promotion?: Promotion; onClose:
       )}
       {v.scope === 'category' && (
         <fieldset className="flex flex-col gap-2">
-          <legend className="mb-1 font-medium text-secondary text-sm">
+          <legend className="text-secondary mb-1 text-sm font-medium">
             {t('sales.promotions.fields.category_ids')}
           </legend>
           {categories.map((c) => (
@@ -227,7 +227,7 @@ function TargetChip({ id, onRemove }: { id: string; onRemove: () => void }) {
   const { t } = useTranslation();
   const name = useProduct(id, { retry: false })?.name ?? id;
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-secondary py-0.5 pr-1 pl-3 text-sm ring-1 ring-secondary">
+    <span className="bg-secondary ring-secondary inline-flex items-center gap-1 rounded-full py-0.5 pr-1 pl-3 text-sm ring-1">
       {name}
       <Button
         size="sm"

@@ -118,7 +118,7 @@ function MyProfile({ member }: { member: Member }) {
         ]}
       />
       <section aria-labelledby="profile-private-title" className="flex flex-col gap-2">
-        <h3 id="profile-private-title" className="font-semibold text-primary text-sm">
+        <h3 id="profile-private-title" className="text-primary text-sm font-semibold">
           {t('members.private.title')}
         </h3>
         <Spoiler label={t('members.private.title')}>

@@ -22,12 +22,15 @@ func TestPoster(t *testing.T) {
 	p := &stock.Poster{Inventory: inv}
 	ctx := context.Background()
 	for id, want := range map[string]string{"c": "", "t": stock.ErrCodeRejected, "x": stock.ErrCodeNotFound} {
-		if _, code, err := p.Consumable(ctx, id); err != nil || code != want {
+		if _, code, err := p.Consumable(ctx, id, "paris"); err != nil || code != want {
 			t.Errorf("%s: %q %v", id, code, err)
 		}
 	}
+	if _, code, err := p.Consumable(ctx, "c", "lyon"); err != nil || code != stock.ErrCodeRejected {
+		t.Errorf("consumable of another site: %q %v", code, err)
+	}
 	inv.ItemErr = errors.New("down")
-	if _, _, err := p.Consumable(ctx, "c"); err == nil {
+	if _, _, err := p.Consumable(ctx, "c", "paris"); err == nil {
 		t.Fatal("error swallowed")
 	}
 	line := model.StockLine{ItemID: "c", Quantity: 1.0000001, Reference: "r1", Status: model.StockPending}

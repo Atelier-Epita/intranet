@@ -111,10 +111,10 @@ func TestCosts(t *testing.T) {
 	if got, _ := e.Work.ListCosts(ctx, p, "", 10); len(got) != 2 {
 		t.Fatalf("list %v", got)
 	}
-	e.Inventory.Costs = clients.Costs{Total: 3.456, Lines: []clients.CostLine{{ItemID: "I1", Unit: "m", Quantity: 2, Cost: 3.456}}}
+	e.Inventory.Costs = clients.Costs{Total: 3.456, Lines: []clients.CostLine{{ItemID: "I1", Unit: "m", Quantity: 2, Cost: new(3.456)}, {ItemID: "I2", Unit: "m", Quantity: 1}}}
 	s, err := e.Work.Costs(ctx, p)
 	if err != nil || s.Manual.TotalCents != 9750 || s.Manual.Count != 2 || !s.Inventory.Available ||
-		s.Inventory.TotalCents != 346 || s.Inventory.Lines[0].CostCents != 346 || s.TotalCents != 10096 || s.Purchases.Available {
+		s.Inventory.TotalCents != 346 || *s.Inventory.Lines[0].CostCents != 346 || s.Inventory.Lines[1].CostCents != nil || s.TotalCents != 10096 || s.Purchases.Available {
 		t.Fatalf("summary %+v %v", s, err)
 	}
 	if e.Inventory.Token != "token-"+testenv.Owner {

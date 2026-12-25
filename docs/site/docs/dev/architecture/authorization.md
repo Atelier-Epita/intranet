@@ -35,6 +35,33 @@ permissions on their own project.
 A check names the resource and its parents (site, project). authz does not trust the project of a caller: it uses
 the site recorded when the project was created, and a project only gives rights on resources of its own site.
 
+## Wildcards
+
+A grant may hold a wildcard instead of a permission. It is stored as such and expanded at each decision, so it also
+covers the permissions added by later versions.
+
+| Permission | Resource |
+|---|---|
+| `*` | `atl:*:<site or *>:*/*` |
+| `<service>.*` | `atl:<service>:<site or *>:*/*` |
+| `<service>.<resource>.*` | The patterns of its permissions |
+
+On a project (`atl:projects:<site>:project/<id>/*`), a wildcard only gives the project permissions.
+
+## Giving rights
+
+Nobody gives more than they have. To create, change, map to Keycloak, delete, assign or remove a role, the caller must
+hold **every** permission of the role, at least as widely, on top of the `authz.role.*` permission. The same rule
+applies to the creation and rotation of the API keys of a project. Otherwise the answer is a 403 with the code
+`exceeds_own_permissions`, which names the missing permissions.
+
+- A wildcard is only given by a holder of a wildcard covering it, since it also gives later permissions.
+- Admin mode and step-up are not part of the comparison.
+- For a project, the site compared is the recorded one, not the one written in the grant.
+- Only a holder of `*` on the whole organization (**Super-administrateur**) can manage every role.
+- The seed, the Keycloak sync and the services are not concerned. Whoever manages the mapped roles in Keycloak can
+  therefore appoint a super administrator: protect that access as such.
+
 ## Decision
 
 ```mermaid

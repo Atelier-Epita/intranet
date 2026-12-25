@@ -50,10 +50,10 @@ func TestCreateTokenProvider(t *testing.T) {
 		t.Fatalf("connection %+v", c)
 	}
 	stored := e.Reload(t, c.ID)
-	if !strings.HasPrefix(stored.Secret, "v1:") || strings.Contains(stored.Secret, "mock-") {
+	if !strings.HasPrefix(stored.Secret, "v2:") || strings.Contains(stored.Secret, "mock-") {
 		t.Fatalf("secret not sealed: %q", stored.Secret)
 	}
-	if got, err := e.Keys.OpenString(context.Background(), c.ID, stored.Secret); err != nil || got != "mock-"+c.ID {
+	if got, err := e.Keys.OpenField(context.Background(), c.ID, "secret", stored.Secret); err != nil || got != "mock-"+c.ID {
 		t.Fatalf("open %q %v", got, err)
 	}
 	evs := e.Published(t, bank.ConnectionTopic, bank.EventCreated)

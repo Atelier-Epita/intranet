@@ -106,3 +106,35 @@ describe('SheetModal return', () => {
     expect(await screen.findByText("Cette fiche n'est pas en cours.")).toBeInTheDocument();
   });
 });
+
+describe('signed copies of an erased borrower', () => {
+  const signed = sheet({
+    status: 'returned',
+    borrower: {
+      kind: 'member',
+      member_id: 'kc-9',
+      display_name: 'Ancien membre #a1',
+      erased: true,
+    },
+    submitted_at: '2026-10-07T09:00:00Z',
+    returned_at: '2026-10-09T10:00:00Z',
+    signature: {
+      file_id: 'f1',
+      certificate_file_id: 'f2',
+      signer_name: 'Ancien membre #a1',
+      signed_at: '2026-10-07T09:00:00Z',
+    },
+  });
+
+  it.each([
+    [[Permissions.borrowingRead], 0],
+    [[Permissions.borrowingRead, Permissions.identityRead], 1],
+  ])('shows them with %j: %i', async (permissions, count) => {
+    sheetApi(signed);
+    renderWithRouter(<SheetModal />, { url: '/app/borrowing?panel=sheet&id=s1', permissions });
+    expect(await screen.findByText(/Signée électroniquement/)).toBeInTheDocument();
+    expect(screen.queryAllByRole('button', { name: 'Certificat de signature' })).toHaveLength(
+      count,
+    );
+  });
+});

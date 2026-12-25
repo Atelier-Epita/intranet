@@ -100,18 +100,20 @@ type Project struct {
 	Modules []string `bson:"modules" json:"modules"`
 	// DefaultModule is the one the project opens on (the overview when empty), PresetID the preset
 	// it was created from.
-	DefaultModule   string        `bson:"default_module,omitempty" json:"default_module,omitempty"`
-	PresetID        string        `bson:"preset_id,omitempty" json:"preset_id,omitempty"`
-	Tags            []string      `bson:"tags" json:"tags"`
-	MemberIDs       []string      `bson:"member_ids" json:"member_ids"`
-	Roles           Roles         `bson:"roles" json:"roles"`
-	SearchTerms     []string      `bson:"search_terms" json:"-"`
-	CreatedAt       time.Time     `bson:"created_at" json:"created_at"`
-	UpdatedAt       time.Time     `bson:"updated_at" json:"updated_at"`
-	StatusChangedAt *time.Time    `bson:"status_changed_at,omitempty" json:"status_changed_at,omitempty"`
-	DeletedAt       *time.Time    `bson:"deleted_at" json:"-"`
-	PurgeAt         *time.Time    `bson:"purge_at,omitempty" json:"-"`
-	Capabilities    *Capabilities `bson:"-" json:"capabilities,omitempty"`
+	DefaultModule   string     `bson:"default_module,omitempty" json:"default_module,omitempty"`
+	PresetID        string     `bson:"preset_id,omitempty" json:"preset_id,omitempty"`
+	Tags            []string   `bson:"tags" json:"tags"`
+	MemberIDs       []string   `bson:"member_ids" json:"member_ids"`
+	Roles           Roles      `bson:"roles" json:"roles"`
+	SearchTerms     []string   `bson:"search_terms" json:"-"`
+	CreatedAt       time.Time  `bson:"created_at" json:"created_at"`
+	UpdatedAt       time.Time  `bson:"updated_at" json:"updated_at"`
+	StatusChangedAt *time.Time `bson:"status_changed_at,omitempty" json:"status_changed_at,omitempty"`
+	DeletedAt       *time.Time `bson:"deleted_at" json:"-"`
+	PurgeAt         *time.Time `bson:"purge_at,omitempty" json:"-"`
+	// KeysRevokedAt is when the API keys of a deleted project were revoked.
+	KeysRevokedAt *time.Time    `bson:"keys_revoked_at,omitempty" json:"-"`
+	Capabilities  *Capabilities `bson:"-" json:"capabilities,omitempty"`
 }
 
 // ARN returns the resource identifier of p.

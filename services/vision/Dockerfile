@@ -1,7 +1,7 @@
 # Build from this directory: docker build -t atl-vision services/vision
-ARG PYTHON_IMAGE=python:3.14-slim-trixie
+ARG PYTHON_IMAGE=python:3.14-slim-trixie@sha256:6d1ef73b35eb9aa9e2e268517bc82e2e8ec7a74dbac397b46c70b020331084d0
 
-FROM ghcr.io/astral-sh/uv:0.12 AS uv
+FROM ghcr.io/astral-sh/uv:0.12.24@sha256:3af4716e991d6956a41e573eab705d0ee08500cd829ed30293eb8472f372c65a AS uv
 
 FROM ${PYTHON_IMAGE} AS build
 COPY --from=uv /uv /usr/local/bin/uv
@@ -19,7 +19,8 @@ FROM ${PYTHON_IMAGE}
 RUN apt-get update \
     && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-fra \
     && rm -rf /var/lib/apt/lists/* \
-    && useradd --system --uid 10001 --no-create-home --shell /usr/sbin/nologin vision
+    && useradd --system --uid 10001 --no-create-home --shell /usr/sbin/nologin vision \
+    && rm -rf /usr/local/lib/python3.*/site-packages/pip* /usr/local/bin/pip*
 # MRZ (OCR-B) model, BSD-3-Clause, DoubangoTelecom/tesseractMRZ (tessdata_fast), pinned.
 ADD --checksum=sha256:ece2a54f125a73792f9cec74e6f8e62f6e5e00c7f19153ba865af689be5b5f01 \
     https://github.com/DoubangoTelecom/tesseractMRZ/raw/1e7adfecda5f3c9ae1fb12cf6b4b8c3958c63e46/tessdata_fast/mrz.traineddata \

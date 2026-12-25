@@ -15,12 +15,12 @@ export function TreeSaveBar<T>({ moves }: { moves: TreeMoves<T> }) {
       {count > 0 && (
         <section
           aria-label={t('ui.tree.pending')}
-          className="sticky bottom-4 z-20 mt-4 flex flex-col gap-3 rounded-xl bg-primary p-3 shadow-lg ring-1 ring-primary max-lg:bottom-28 sm:px-4"
+          className="bg-primary ring-primary sticky bottom-4 z-20 mt-4 flex flex-col gap-3 rounded-xl p-3 shadow-lg ring-1 max-lg:bottom-28 sm:px-4"
           data-ui
         >
           {moves.error ? <ProblemAlert error={moves.error} /> : null}
           <div className="flex flex-wrap items-center justify-end gap-3">
-            <p className="mr-auto font-medium text-primary text-sm" aria-hidden="true">
+            <p className="text-primary mr-auto text-sm font-medium" aria-hidden="true">
               {t('ui.tree.changes', { count })}
             </p>
             <Button

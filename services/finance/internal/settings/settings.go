@@ -14,6 +14,7 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/audit"
 	"github.com/Atelier-Epita/intranet/pkg/clock"
 	"github.com/Atelier-Epita/intranet/pkg/mongox"
+	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/access"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/store"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/valid"
@@ -161,6 +162,19 @@ func (s *Service) Get(ctx context.Context) (Settings, error) {
 	return v, nil
 }
 
+// keepsYears refuses to move the fiscal years once one is closed: its days would open again in another year.
+func (s *Service) keepsYears(ctx context.Context, v Settings) error {
+	cur, err := s.Get(ctx)
+	if err != nil || cur.FiscalYearStartMonth == v.FiscalYearStartMonth {
+		return err
+	}
+	closed, err := s.Store.AnyClosedYear(ctx)
+	if err == nil && closed {
+		err = problem.Conflict("fiscal_year_month_locked", "the first month of the fiscal year is fixed once a year is closed")
+	}
+	return err
+}
+
 // Put validates and stores the settings (audited).
 func (s *Service) Put(ctx context.Context, v Settings) (Settings, error) {
 	if err := normalize(&v); err != nil {
@@ -169,6 +183,9 @@ func (s *Service) Put(ctx context.Context, v Settings) (Settings, error) {
 	v.UpdatedAt = s.Clock.Now()
 	rec := s.Store.Record(ctx, "finance.settings.update", access.OrganizationARN.String())
 	err := s.Store.Tx(ctx, []audit.Record{rec}, func(ctx context.Context) error {
+		if err := s.keepsYears(ctx, v); err != nil {
+			return err
+		}
 		_, err := s.Store.Settings.ReplaceOne(ctx, mongox.ByID(docID), v, options.Replace().SetUpsert(true))
 		return err
 	})

@@ -98,17 +98,17 @@ export function BankConnections({ site, manage }: { site: string; manage: boolea
           <span className="flex flex-col items-start gap-1">
             <FinanceStatus kind="connection" status={c.status} />
             {consent === 'expiring' && c.expires_at && (
-              <span className="max-w-64 whitespace-normal text-warning-primary text-xs">
+              <span className="text-warning-primary max-w-64 text-xs whitespace-normal">
                 {t('finance.bank.consentExpiring', { date: formatDateTime(c.expires_at, lang) })}
               </span>
             )}
             {consent === 'expired' && c.status !== 'expired' && (
-              <span className="max-w-64 whitespace-normal text-error-primary text-xs">
+              <span className="text-error-primary max-w-64 text-xs whitespace-normal">
                 {t('finance.bank.consentExpired')}
               </span>
             )}
             {c.status === 'error' && (
-              <span className="whitespace-normal text-error-primary text-xs">
+              <span className="text-error-primary text-xs whitespace-normal">
                 {t('finance.bank.connectionError')}
               </span>
             )}
@@ -130,7 +130,7 @@ export function BankConnections({ site, manage }: { site: string; manage: boolea
         <span className="whitespace-normal">
           {c.last_sync_at ? formatDateTime(c.last_sync_at, lang) : t('finance.bank.neverSynced')}
           {c.last_sync_error && (
-            <span className="block text-error-primary text-xs">
+            <span className="text-error-primary block text-xs">
               {t(`finance.bank.syncErrors.${c.last_sync_error}`)}
             </span>
           )}

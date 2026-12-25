@@ -141,5 +141,8 @@ func (s *Service) Transactions(ctx context.Context, f TxFilter, after *paginatio
 	}
 	out, err := mongox.Find[Transaction](ctx, s.Store.Transactions, d, options.Find().
 		SetSort(bson.D{{Key: "booking_date", Value: -1}, {Key: "_id", Value: -1}}).SetLimit(int64(limit)))
+	for i := 0; err == nil && i < len(out); i++ {
+		out[i], err = s.openTexts(ctx, out[i])
+	}
 	return out, unavailable(err)
 }

@@ -17,10 +17,10 @@ export function LoginPage({ config, redirect }: { config: AuthConfig; redirect: 
       className={`${PUBLIC_WRAP} grid items-center gap-10 py-10 sm:py-16 lg:grid-cols-[1fr_0.9fr] lg:gap-16`}
       data-ui
     >
-      <div className="flex w-full max-w-md flex-col gap-6 justify-self-center border border-paper-line bg-paper p-6 sm:p-8 lg:justify-self-start">
+      <div className="border-paper-line bg-paper flex w-full max-w-md flex-col gap-6 justify-self-center border p-6 sm:p-8 lg:justify-self-start">
         <div className="flex flex-col gap-4">
           <p className={`${EYEBROW} paper-mark text-ink-muted`}>{t('site.loginEyebrow')}</p>
-          <h1 className="font-bold text-[2rem] text-ink leading-[1.1] tracking-[-0.035em]">
+          <h1 className="text-ink text-[2rem] leading-[1.1] font-bold tracking-[-0.035em]">
             {t('login.title')}
           </h1>
           <p className="text-ink-muted text-md">{t('login.lead')}</p>
@@ -63,11 +63,11 @@ function DevLoginForm({ redirect }: { redirect: string }) {
 
   return (
     <section
-      className="flex flex-col gap-4 border border-paper-line border-dashed p-4"
+      className="border-paper-line flex flex-col gap-4 border border-dashed p-4"
       aria-labelledby="dev-login-title"
     >
       <div>
-        <h2 id="dev-login-title" className="font-bold text-ink text-md">
+        <h2 id="dev-login-title" className="text-ink text-md font-bold">
           {t('login.devTitle')}
         </h2>
         <p className="text-ink-muted text-sm">{t('login.devHint')}</p>

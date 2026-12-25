@@ -94,7 +94,8 @@ type Account struct {
 // ARN returns the account ARN, checked with finance.account.* permissions.
 func (a Account) ARN() arn.ARN { return arn.New("finance", a.SiteID, "account", a.ID) }
 
-// Transaction is a booked transaction; (account_id, provider_id) is unique.
+// Transaction is a booked transaction; (account_id, provider_id) is unique. Counterparty and
+// Remittance are stored sealed.
 type Transaction struct {
 	ID           string `bson:"_id" json:"id"`
 	SiteID       string `bson:"site_id" json:"site_id"`

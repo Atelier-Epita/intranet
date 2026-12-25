@@ -176,7 +176,7 @@ export function DataTable<T>({
                   <Table.Cell
                     className={cx(
                       column.hideBelow && HIDE[column.hideBelow],
-                      column.isRowHeader && 'font-medium text-primary',
+                      column.isRowHeader && 'text-primary font-medium',
                       column.className,
                     )}
                   >
@@ -204,7 +204,7 @@ function TableSkeleton({ label }: { label: string }) {
     <div role="status" aria-busy="true" className="flex flex-col gap-3 px-5 py-4">
       <span className="sr-only">{label}</span>
       {[0, 1, 2, 3].map((i) => (
-        <span key={i} aria-hidden="true" className="h-4 animate-pulse rounded bg-tertiary" />
+        <span key={i} aria-hidden="true" className="bg-tertiary h-4 animate-pulse rounded" />
       ))}
     </div>
   );

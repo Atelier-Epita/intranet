@@ -8,7 +8,6 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/Atelier-Epita/intranet/pkg/arn"
-	"github.com/Atelier-Epita/intranet/pkg/attachment"
 	"github.com/Atelier-Epita/intranet/pkg/authzclient"
 	"github.com/Atelier-Epita/intranet/pkg/httpx"
 	"github.com/Atelier-Epita/intranet/pkg/ids"
@@ -43,27 +42,6 @@ func (h *Handler) authorizeSheet(ctx context.Context, sh sheet.Sheet, perm strin
 		}
 	}
 	return err
-}
-
-// authorizeFiles answers the files service about the files of a sheet. The member borrower and the
-// creator attach files while the sheet accepts them; otherwise borrowing.sheet.update is required.
-func (h *Handler) authorizeFiles(ctx context.Context, req attachment.Request) error {
-	id, ok := sheet.IDOf(req.Owner)
-	if !ok {
-		return attachment.ErrUnknownOwner
-	}
-	sh, err := h.Sheets.Load(ctx, id)
-	switch {
-	case err != nil:
-		return err
-	case sh.SiteID != req.Owner.Site:
-		return attachment.ErrUnknownOwner
-	case !req.Write:
-		return h.authorizeSheet(ctx, sh, PermRead)
-	case sh.AcceptsFiles():
-		return h.authorizeSheet(ctx, sh, PermUpdate)
-	}
-	return h.Authz.Check(ctx, PermUpdate, sh.ARN(), sh.Parents()...)
 }
 
 // loadSheet loads :id and authorizes perm on it (see authorizeSheet).

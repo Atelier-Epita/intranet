@@ -61,7 +61,7 @@ export function SearchPage({ q, types }: SearchPageProps) {
             </label>
             <div className="relative min-w-0 flex-1 basis-64">
               <SearchMd
-                className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-fg-quaternary"
+                className="text-fg-quaternary pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2"
                 aria-hidden="true"
               />
               <input
@@ -72,7 +72,7 @@ export function SearchPage({ q, types }: SearchPageProps) {
                 maxLength={200}
                 placeholder={t('search.placeholder')}
                 onChange={(e) => setDraft(e.target.value)}
-                className="h-11 w-full rounded-lg bg-primary py-2 pr-3 pl-10 text-md text-primary shadow-xs outline-hidden ring-1 ring-primary ring-inset placeholder:text-placeholder focus:ring-2 focus:ring-brand"
+                className="bg-primary text-md text-primary ring-primary placeholder:text-placeholder focus:ring-brand h-11 w-full rounded-lg py-2 pr-3 pl-10 shadow-xs ring-1 outline-hidden ring-inset focus:ring-2"
               />
             </div>
             <Button type="submit" size="lg" iconLeading={SearchLg}>
@@ -88,7 +88,7 @@ export function SearchPage({ q, types }: SearchPageProps) {
                   <label
                     key={type}
                     className={cx(
-                      'touch-target relative inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-full px-3 py-1 text-sm ring-1 ring-inset has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-focus-ring',
+                      'touch-target has-[:focus-visible]:outline-focus-ring relative inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-full px-3 py-1 text-sm ring-1 ring-inset has-[:focus-visible]:outline-2',
                       on
                         ? 'bg-brand-solid font-semibold text-black ring-transparent'
                         : 'bg-primary text-secondary ring-primary hover:bg-primary_hover',
@@ -129,7 +129,7 @@ export function SearchPage({ q, types }: SearchPageProps) {
                     <li key={`${item.type}-${item.id}`}>
                       <a
                         href={item.url}
-                        className="flex items-start gap-3 rounded-lg px-3 py-2.5 outline-focus-ring hover:bg-primary_hover focus-visible:outline-2"
+                        className="outline-focus-ring hover:bg-primary_hover flex items-start gap-3 rounded-lg px-3 py-2.5 focus-visible:outline-2"
                         onClick={(e) => {
                           if (!inApp(e)) return;
                           e.preventDefault();

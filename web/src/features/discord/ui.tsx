@@ -21,7 +21,7 @@ export function GuildIcon({ guild }: { guild: Guild }) {
 export function RoleBadge({ role }: { role: DiscordRole }) {
   const color = roleColor(role.color);
   return (
-    <span className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-primary px-2 py-0.5 font-medium text-secondary text-xs ring-1 ring-secondary ring-inset">
+    <span className="bg-primary text-secondary ring-secondary inline-flex max-w-full items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset">
       <span
         aria-hidden="true"
         className={cx('size-2 shrink-0 rounded-full', !color && 'bg-fg-quaternary')}

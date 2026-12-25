@@ -48,10 +48,10 @@ func (o Order) Next() string {
 	return next[o.Status]
 }
 
-// CanMove reports whether o may move to status to.
+// CanMove reports whether o may move to status to. A delivered order can no longer be cancelled.
 func (o Order) CanMove(to string) bool {
 	if to == StatusCancelled {
-		return o.Editable()
+		return o.Editable() && o.Status != StatusDelivered
 	}
 	return to != "" && o.Next() == to
 }

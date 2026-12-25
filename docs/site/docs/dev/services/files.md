@@ -17,11 +17,13 @@ OpenAPI: [files](/dev/api/files).
 |---|---|
 | List, read, download | `<service>.<type>.read`; `projects.file.read` for a project |
 | Upload, delete | `<service>.<type>.update`; `projects.file.write` for a project |
+| List the files one sent (`/v1/files/me/uploads`) | None: signed-in user, never an API key. No owner ID; no name when the file may be about someone else |
 
 The permission is checked on the owner and its site. When it is refused, files asks the service that owns the
 resource (`POST <delegate>/internal/v1/attachments/authorize`, with the caller's principal). That service loads the
-resource and decides with its real project. The `parents` sent by a caller are stored and forwarded, but never give
-access.
+resource and decides with its real project. For events, production items and borrowing sheets, whose rule is stricter, that service
+always decides and the permission alone is not enough. The `parents` sent by a caller are stored and forwarded, but
+never give access.
 
 | Delegate | Owner | Rule |
 |---|---|---|
@@ -31,7 +33,8 @@ access.
 | inventory | `item` | Permission on the item, with its project |
 | inventory | `issue` | Read: reporter, or reader of the item. Write: reporter, `inventory.issue.handle`, or `inventory.issue.report` while open |
 | events | `event` | Permission on the event; a private event also needs its full view |
-| borrowing | `sheet` | Read: readers of the sheet. Write: borrower and creator until the sheet is returned or cancelled, then `borrowing.sheet.update` |
+| borrowing | `sheet` | Read: readers of the sheet. Write: borrower and creator until the sheet is returned or cancelled, then `borrowing.sheet.update`. Delete: the uploader of a photo, while the sheet is a draft |
+| borrowing | `sheet/<id>/signature` | Read: readers of the sheet, or `borrowing.identity.read` once the borrower is erased. Write: the signatures service, or borrowing itself. Delete: borrowing only |
 | projects | `project` | Read: members. Write: owner |
 | projects | `item` | Permission on the production item, with its project |
 | finance | `quote`, `invoice` | Permission on the document, with its project |
@@ -39,6 +42,13 @@ access.
 | devices | `device` | Read: `devices.device.read`. Write: `devices.file.manage`, also held through a project of the site |
 | sales | `order` | Read: `sales.order.read`, or `projects.item.read` on the project of the order. Write: `sales.order.update` |
 | sales | `item` | Files of the items made before `projects` owned the production: same rule as a production item |
+
+The body is `{"owner", "parents", "action"}`, with `action` `read` or `write`. Deleting a file of a borrowing sheet, of
+its signatures, of an invoice, a quote or a purchase is always decided by the delegate: it receives the action `delete`
+and the file. Other deletions are asked as `write`.
+
+`"file": {"id", "purpose", "uploaded_by"}` names the file read or deleted; an upload only has its purpose, and a list has no
+`file`.
 
 A delegate answers 204 to allow; 401, 403 and 404 refuse; anything else gives a 503.
 

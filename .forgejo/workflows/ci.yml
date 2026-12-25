@@ -25,7 +25,7 @@ env:
 jobs:
   cfg:
     runs-on: ubuntu-latest
-    container: harbor.prod.atelier-maker.fr/ghcr/catthehacker/ubuntu:act-24.04
+    container: harbor.prod.atelier-maker.fr/ghcr/catthehacker/ubuntu:act-24.04@sha256:b16070ea8c32ec0059f729a9951fbfe0377db4666ffcb6958eafb6b9741c5d39
     outputs:
       long: ${{ github.event_name == 'push' || inputs.profile == 'long' }}
       rel: ${{ startsWith(github.ref, 'refs/tags/v') }}
@@ -36,7 +36,7 @@ jobs:
       py: ${{ steps.m.outputs.py }}
       docs: ${{ steps.m.outputs.docs }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       - id: m
@@ -46,9 +46,9 @@ jobs:
 
   deps:
     runs-on: ubuntu-latest
-    container: harbor.prod.atelier-maker.fr/ghcr/catthehacker/ubuntu:act-24.04
+    container: harbor.prod.atelier-maker.fr/ghcr/catthehacker/ubuntu:act-24.04@sha256:b16070ea8c32ec0059f729a9951fbfe0377db4666ffcb6958eafb6b9741c5d39
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.forgejo/actions/go
       - run: |
           go mod download
@@ -58,23 +58,23 @@ jobs:
   meta:
     needs: deps
     runs-on: ubuntu-latest
-    container: harbor.prod.atelier-maker.fr/ghcr/catthehacker/ubuntu:act-24.04
+    container: harbor.prod.atelier-maker.fr/ghcr/catthehacker/ubuntu:act-24.04@sha256:b16070ea8c32ec0059f729a9951fbfe0377db4666ffcb6958eafb6b9741c5d39
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.forgejo/actions/go
       - run: go tool buf lint
       - run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 -ignore 'in invalid format' .forgejo/workflows/*.yml
-      - run: find . -name Dockerfile -not -path '*/node_modules/*' -exec sh -c 'echo "$1"; docker run --rm -i hadolint/hadolint:v2.15.1 hadolint -t warning --ignore DL3008 --ignore DL3022 --ignore DL3025 - < "$1"' _ {} \;
+      - run: find . -name Dockerfile -not -path '*/node_modules/*' -exec sh -c 'echo "$1"; docker run --rm -i hadolint/hadolint:v2.15.1@sha256:32dac94127fd60b7b7e3fbfc65e1383b9b5e25c9bfd7b8536de7a539fe68a12d hadolint -t warning --ignore DL3008 --ignore DL3022 --ignore DL3025 - < "$1"' _ {} \;
 
   golint:
     needs: [cfg, deps]
     if: needs.cfg.outputs.lint != '[]'
     runs-on: ubuntu-latest
-    container: harbor.prod.atelier-maker.fr/ghcr/catthehacker/ubuntu:act-24.04
+    container: harbor.prod.atelier-maker.fr/ghcr/catthehacker/ubuntu:act-24.04@sha256:b16070ea8c32ec0059f729a9951fbfe0377db4666ffcb6958eafb6b9741c5d39
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.forgejo/actions/go
-      - uses: actions/cache@v6
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cache/golint
@@ -97,15 +97,15 @@ jobs:
     needs: [cfg, deps]
     if: needs.cfg.outputs.go != '[]'
     runs-on: ubuntu-latest
-    container: harbor.prod.atelier-maker.fr/ghcr/catthehacker/ubuntu:act-24.04
+    container: harbor.prod.atelier-maker.fr/ghcr/catthehacker/ubuntu:act-24.04@sha256:b16070ea8c32ec0059f729a9951fbfe0377db4666ffcb6958eafb6b9741c5d39
     strategy:
       fail-fast: false
       matrix:
         m: ${{ fromJSON(needs.cfg.outputs.go != '[]' && needs.cfg.outputs.go || '["."]') }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.forgejo/actions/go
-      - uses: actions/cache@v6
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/gotest
           key: gotest-${{ runner.os }}-${{ needs.cfg.outputs.long == 'true' && 'race' || 'fast' }}-${{ matrix.m }}-${{ hashFiles(format('{0}/**', matrix.m), 'pkg/**', 'go.work', 'go.work.sum') }}
@@ -126,7 +126,7 @@ jobs:
           echo "$M: $t%" >> "$GITHUB_STEP_SUMMARY"
           awk -v t="$t" -v m="$COV" 'BEGIN{exit !(t >= m)}' || { echo "::error::$M coverage $t% < $COV%"; exit 1; }
       - if: ${{ !cancelled() }}
-        uses: https://code.forgejo.org/forgejo/upload-artifact@v5
+        uses: https://code.forgejo.org/forgejo/upload-artifact@cb8afe72b42edc798abfb8fcb556cf660d894245 # v5
         with:
           name: cov-go-${{ strategy.job-index }}
           path: ${{ matrix.m }}/c.out
@@ -136,12 +136,12 @@ jobs:
     needs: cfg
     if: needs.cfg.outputs.web == 'true'
     runs-on: ubuntu-latest
-    container: harbor.prod.atelier-maker.fr/dockerhub/library/node:22-bookworm
+    container: harbor.prod.atelier-maker.fr/dockerhub/library/node:22-bookworm@sha256:9e8b1147e80ab337b0f2f41bfac690fea276ca07260da6131096cee403152d63
     defaults:
       run:
         working-directory: web
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.forgejo/actions/node
         with:
           dir: web
@@ -152,7 +152,7 @@ jobs:
           --coverage.reporter=lcov --coverage.reporter=text-summary
           --coverage.thresholds.lines="$COV" --coverage.thresholds.statements="$COV"
       - if: ${{ !cancelled() }}
-        uses: https://code.forgejo.org/forgejo/upload-artifact@v5
+        uses: https://code.forgejo.org/forgejo/upload-artifact@cb8afe72b42edc798abfb8fcb556cf660d894245 # v5
         with:
           name: cov-web
           path: web/coverage/lcov.info
@@ -162,14 +162,15 @@ jobs:
     needs: cfg
     if: needs.cfg.outputs.py == 'true'
     runs-on: ubuntu-latest
-    container: harbor.prod.atelier-maker.fr/ghcr/catthehacker/ubuntu:act-24.04
+    container: harbor.prod.atelier-maker.fr/ghcr/catthehacker/ubuntu:act-24.04@sha256:b16070ea8c32ec0059f729a9951fbfe0377db4666ffcb6958eafb6b9741c5d39
     defaults:
       run:
         working-directory: services/vision
     steps:
-      - uses: actions/checkout@v7
-      - uses: https://github.com/astral-sh/setup-uv@v10.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: https://github.com/astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
+          version: "0.12.24" # as in services/vision/Dockerfile
           python-version: "3.14"
           enable-cache: true
           cache-dependency-glob: services/vision/uv.lock
@@ -180,7 +181,7 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run pytest --cov --cov-report=xml --cov-report=term --cov-fail-under="$COV"
       - if: ${{ !cancelled() }}
-        uses: https://code.forgejo.org/forgejo/upload-artifact@v5
+        uses: https://code.forgejo.org/forgejo/upload-artifact@cb8afe72b42edc798abfb8fcb556cf660d894245 # v5
         with:
           name: cov-py
           path: services/vision/coverage.xml
@@ -190,12 +191,12 @@ jobs:
     needs: cfg
     if: needs.cfg.outputs.docs == 'true'
     runs-on: ubuntu-latest
-    container: harbor.prod.atelier-maker.fr/dockerhub/library/node:22-bookworm
+    container: harbor.prod.atelier-maker.fr/dockerhub/library/node:22-bookworm@sha256:9e8b1147e80ab337b0f2f41bfac690fea276ca07260da6131096cee403152d63
     defaults:
       run:
         working-directory: docs/site
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.forgejo/actions/node
         with:
           dir: docs/site
@@ -207,7 +208,7 @@ jobs:
     needs: [cfg, web]
     if: needs.cfg.outputs.long == 'true' && needs.cfg.outputs.web == 'true'
     runs-on: ubuntu-latest
-    container: harbor.prod.atelier-maker.fr/dockerhub/library/node:22-bookworm
+    container: harbor.prod.atelier-maker.fr/dockerhub/library/node:22-bookworm@sha256:9e8b1147e80ab337b0f2f41bfac690fea276ca07260da6131096cee403152d63
     strategy:
       fail-fast: false
       matrix:
@@ -216,19 +217,19 @@ jobs:
       run:
         working-directory: web
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.forgejo/actions/go
       - uses: ./.forgejo/actions/node
         with:
           dir: web
-      - uses: actions/cache@v6
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
           key: pw-${{ matrix.b }}-${{ hashFiles('web/pnpm-lock.yaml') }}
       - run: pnpm exec playwright install --with-deps "${{ matrix.b }}"
       - run: pnpm exec playwright test --project="${{ matrix.b }}"
       - if: failure()
-        uses: https://code.forgejo.org/forgejo/upload-artifact@v5
+        uses: https://code.forgejo.org/forgejo/upload-artifact@cb8afe72b42edc798abfb8fcb556cf660d894245 # v5
         with:
           name: e2e-${{ matrix.b }}
           path: |
@@ -246,7 +247,7 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.cfg.outputs.img != '[]' && needs.cfg.outputs.img || '[{"n":"-"}]') }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.forgejo/actions/img
         with:
           n: ${{ matrix.n }}
@@ -259,18 +260,18 @@ jobs:
     needs: [cfg, gotest, web, py]
     if: vars.SONAR_HOST_URL != ''
     runs-on: ubuntu-latest
-    container: harbor.prod.atelier-maker.fr/ghcr/catthehacker/ubuntu:act-24.04
+    container: harbor.prod.atelier-maker.fr/ghcr/catthehacker/ubuntu:act-24.04@sha256:b16070ea8c32ec0059f729a9951fbfe0377db4666ffcb6958eafb6b9741c5d39
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: https://code.forgejo.org/forgejo/download-artifact@v4
+      - uses: https://code.forgejo.org/forgejo/download-artifact@d8d0a99033603453ad2255e58720b460a0555e1e # v4
         with:
           pattern: cov-*
           path: cov
       - id: c
         run: echo "go=$(find cov -name c.out | paste -sd, -)" >> "$GITHUB_OUTPUT"
-      - uses: https://github.com/SonarSource/sonarqube-scan-action@v8
+      - uses: https://github.com/SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL }}
@@ -283,21 +284,27 @@ jobs:
     if: always()
     needs: [deps, meta, golint, gotest, web, py, docs, e2e, img]
     runs-on: ubuntu-latest
-    container: harbor.prod.atelier-maker.fr/ghcr/catthehacker/ubuntu:act-24.04
+    container: harbor.prod.atelier-maker.fr/ghcr/catthehacker/ubuntu:act-24.04@sha256:b16070ea8c32ec0059f729a9951fbfe0377db4666ffcb6958eafb6b9741c5d39
     steps:
       - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
         run: exit 1
 
+  # Releases only, together with the scheduled runs of sec.yml.
+  sec:
+    needs: cfg
+    if: needs.cfg.outputs.rel == 'true'
+    uses: ./.forgejo/workflows/sec.yml
+
   pub:
-    needs: [cfg, ok]
-    if: needs.cfg.outputs.rel == 'true' && needs.ok.result == 'success'
+    needs: [cfg, ok, sec]
+    if: needs.cfg.outputs.rel == 'true' && needs.ok.result == 'success' && needs.sec.result == 'success'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         include: ${{ fromJSON(needs.cfg.outputs.img != '[]' && needs.cfg.outputs.img || '[{"n":"-"}]') }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.forgejo/actions/img
         with:
           n: ${{ matrix.n }}
@@ -308,3 +315,11 @@ jobs:
           push: "true"
           usr: ${{ secrets.PKG_USER }}
           tok: ${{ secrets.PKG_TOKEN }}
+
+  chart:
+    needs: [cfg, pub]
+    if: needs.cfg.outputs.rel == 'true' && needs.pub.result == 'success'
+    uses: ./.forgejo/workflows/helm.yml
+    secrets:
+      PKG_USER: ${{ secrets.PKG_USER }}
+      PKG_TOKEN: ${{ secrets.PKG_TOKEN }}

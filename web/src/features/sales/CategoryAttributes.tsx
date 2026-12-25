@@ -44,8 +44,8 @@ export function CategoryAttributes({
         const locked = overrides || (a.key !== '' && saved[i]?.key === a.key);
         return (
           // biome-ignore lint/suspicious/noArrayIndexKey: rows have no identity before saving
-          <div key={i} className="flex flex-col gap-3 rounded-lg bg-secondary p-3">
-            <div className="grid @md:grid-cols-2 gap-3">
+          <div key={i} className="bg-secondary flex flex-col gap-3 rounded-lg p-3">
+            <div className="grid gap-3 @md:grid-cols-2">
               <TextInput
                 label={t('sales.categories.fields.label', { n })}
                 value={a.label}

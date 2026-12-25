@@ -5,9 +5,7 @@ type MetaKey = 'home' | 'events' | 'legal' | 'privacy' | 'login' | 'recruitment'
 
 /** A `<meta>` (or `<title>`) entry of a route `head`. */
 export type MetaTag =
-  | { title: string }
-  | { name: string; content: string }
-  | { property: string; content: string };
+  { title: string } | { name: string; content: string } | { property: string; content: string };
 
 export const SITE_NAME = "L'Atelier";
 /** Brand yellow (`--color-brand-500`): browser chrome and the Discord embed bar. */

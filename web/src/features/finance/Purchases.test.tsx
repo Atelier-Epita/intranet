@@ -106,6 +106,7 @@ describe('PurchasesPage', () => {
     await user.click(within(decision).getByRole('button', { name: 'Approuver' }));
     await waitFor(() =>
       expect(api.find('POST /v1/finance/purchases/PU1/approve')[0]?.body).toEqual({
+        version: 1,
         comment: 'OK',
       }),
     );

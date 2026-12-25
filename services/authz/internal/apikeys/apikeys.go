@@ -11,6 +11,7 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/arn"
 	"github.com/Atelier-Epita/intranet/pkg/audit"
 	"github.com/Atelier-Epita/intranet/pkg/clock"
+	"github.com/Atelier-Epita/intranet/pkg/docstore"
 	"github.com/Atelier-Epita/intranet/pkg/eventstore"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
@@ -216,14 +217,31 @@ func (s *Service) RevokeOwner(ctx context.Context, owner principal.OwnerKind, ow
 
 // SuspendUser disables the personal keys of a soft-deleted member until ResumeUser.
 func (s *Service) SuspendUser(ctx context.Context, userID string) error {
-	recs := []audit.Record{s.record(ctx, "suspend", arn.Wildcard, principal.OwnerUser, userID)}
-	return s.st.Tx(ctx, recs, func(ctx context.Context) error { return s.st.SuspendUser(ctx, userID, s.now.Now()) })
+	return s.setUser(ctx, userID, "suspend", "suspended", func(ctx context.Context) error {
+		return s.st.SuspendUser(ctx, userID, s.now.Now())
+	})
 }
 
 // ResumeUser enables the personal keys of a restored member again.
 func (s *Service) ResumeUser(ctx context.Context, userID string) error {
-	recs := []audit.Record{s.record(ctx, "resume", arn.Wildcard, principal.OwnerUser, userID)}
-	return s.st.Tx(ctx, recs, func(ctx context.Context) error { return s.st.ResumeUser(ctx, userID) })
+	return s.setUser(ctx, userID, "resume", "resumed", func(ctx context.Context) error { return s.st.ResumeUser(ctx, userID) })
+}
+
+// setUser runs change and publishes an event for each active key of the user: the gateway caches keys.
+func (s *Service) setUser(ctx context.Context, userID, action, event string, change func(context.Context) error) error {
+	return s.st.TxEffects(ctx, func(ctx context.Context) (docstore.Effects, error) {
+		fx := docstore.Effects{Audit: []audit.Record{s.record(ctx, action, arn.Wildcard, principal.OwnerUser, userID)}}
+		if err := change(ctx); err != nil {
+			return fx, err
+		}
+		keys, err := s.st.FindKeys(ctx, store.KeyFilter{OwnerKind: principal.OwnerUser, OwnerID: userID, Active: true})
+		for _, k := range keys {
+			fx.Events = append(fx.Events, docstore.Event{Type: "authz.apikey." + event, Subject: k.ID, Data: map[string]string{
+				"key_id": k.ID, "owner_kind": string(k.OwnerKind), "owner_id": k.OwnerID,
+			}})
+		}
+		return fx, err
+	})
 }
 
 // List returns a page of keys.

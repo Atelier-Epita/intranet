@@ -72,8 +72,8 @@ function LinkState({ link }: { link: DiscordLink }) {
             initials={initials(name)}
           />
           <div className="min-w-0 flex-1 basis-40">
-            <p className="truncate font-medium text-primary text-sm">{name}</p>
-            <p className="text-sm text-tertiary">
+            <p className="text-primary truncate text-sm font-medium">{name}</p>
+            <p className="text-tertiary text-sm">
               {link.linked_at
                 ? t('discord.link.linkedSince', { date: formatDate(link.linked_at, i18n.language) })
                 : t('discord.link.linked')}
@@ -92,7 +92,7 @@ function LinkState({ link }: { link: DiscordLink }) {
         </div>
       ) : (
         <div className="flex flex-wrap items-center gap-3">
-          <p className="min-w-0 flex-1 basis-48 text-sm text-tertiary">
+          <p className="text-tertiary min-w-0 flex-1 basis-48 text-sm">
             {t('discord.link.notLinked')}
           </p>
           <Button

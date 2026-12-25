@@ -26,6 +26,7 @@ const (
 	PermRead           = "inventory.item.read"
 	PermCreate         = "inventory.item.create"
 	PermUpdate         = "inventory.item.update"
+	PermReadCost       = "inventory.item.read_cost"
 	PermDelete         = "inventory.item.delete"
 	PermReadAll        = "inventory.item.read_all"
 	PermLocationRead   = "inventory.location.read"
@@ -60,6 +61,7 @@ func (h *Handler) Register(r gin.IRouter) {
 	h.registerLocations(g)
 	h.registerMaintenance(g)
 	h.registerIssues(g)
+	h.registerOwn(g.Group("/me", principal.RequireUser()))
 	g.GET("/sites/:site/settings", h.getSettings)
 	g.PUT("/sites/:site/settings", h.putSettings)
 	g.GET("/projects/:id/costs", h.projectCosts)
@@ -150,7 +152,17 @@ func (h *Handler) projectCosts(c *gin.Context) {
 	if !ok {
 		return
 	}
-	reply[item.Costs](c, http.StatusOK)(h.Items.ProjectCosts(c.Request.Context(), pid, s))
+	v, ok := h.sees(c)
+	if !ok {
+		return
+	}
+	costs, err := h.Items.ProjectCosts(c.Request.Context(), pid, s)
+	for i, l := range costs.Lines {
+		if !covers(v.costs, l.SiteID, pid, l.ItemID) {
+			costs.Lines[i].Cost = nil // it gives the unit cost
+		}
+	}
+	httpx.Write(c, http.StatusOK, costs, err)
 }
 
 func (h *Handler) resolve(c *gin.Context) {
@@ -159,7 +171,10 @@ func (h *Handler) resolve(c *gin.Context) {
 		httpx.Fail(c, err)
 		return
 	}
-	if h.check(c, PermRead, it.ARN(), it.Parents()...) {
-		c.JSON(http.StatusOK, it)
+	if !h.check(c, PermRead, it.ARN(), it.Parents()...) {
+		return
+	}
+	if v, ok := h.sees(c); ok {
+		c.JSON(http.StatusOK, v.item(it))
 	}
 }

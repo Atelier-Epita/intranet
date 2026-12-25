@@ -132,10 +132,10 @@ function StepUpDialog({ onVerified, onCancel }: StepUpDialogProps) {
         )}
         {passkeyOffered && !signer && <Notice tone="warning">{t('passkey.unsupported')}</Notice>}
         {passkeyOffered && totpOffered && (
-          <p className="flex items-center gap-3 text-sm text-tertiary">
-            <span className="h-px flex-1 bg-border-secondary" aria-hidden="true" />
+          <p className="text-tertiary flex items-center gap-3 text-sm">
+            <span className="bg-border-secondary h-px flex-1" aria-hidden="true" />
             {t('stepUp.or')}
-            <span className="h-px flex-1 bg-border-secondary" aria-hidden="true" />
+            <span className="bg-border-secondary h-px flex-1" aria-hidden="true" />
           </p>
         )}
         {totpOffered && (

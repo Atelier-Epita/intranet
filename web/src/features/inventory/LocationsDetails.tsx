@@ -87,10 +87,10 @@ function LocationsManager() {
         <div key={site} className="flex flex-col gap-6">
           {can(Permissions.inventoryUpdate) && <LowStockSetting site={site} />}
           <section aria-labelledby="locations-tree" className="flex flex-col gap-2">
-            <h3 id="locations-tree" className="font-semibold text-md text-primary">
+            <h3 id="locations-tree" className="text-md text-primary font-semibold">
               {t('inventory.locations.tree')}
             </h3>
-            <p className="text-sm text-tertiary">{t('inventory.locations.treeHint')}</p>
+            <p className="text-tertiary text-sm">{t('inventory.locations.treeHint')}</p>
             <LocationTree site={site} onCommand={onCommand} />
           </section>
           {can(Permissions.locationUpdate) && <LocationTypesEditor site={site} />}
@@ -123,7 +123,7 @@ function LowStockSetting({ site }: { site: string }) {
     onSuccess: (next) => client.setQueryData(inventoryKeys.settings(site), next),
   });
   return (
-    <div className="flex flex-col gap-2 rounded-xl bg-secondary p-4 ring-1 ring-secondary">
+    <div className="bg-secondary ring-secondary flex flex-col gap-2 rounded-xl p-4 ring-1">
       <ToggleField
         label={t('inventory.settings.lowStock')}
         hint={t('inventory.settings.lowStockHint')}

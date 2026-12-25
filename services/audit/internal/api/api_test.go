@@ -20,6 +20,7 @@ import (
 type fakeStore struct {
 	recs   []audit.Record
 	filter store.Filter
+	own    string // user given to Own
 	err    error
 	getErr error
 	found  bool
@@ -27,6 +28,11 @@ type fakeStore struct {
 
 func (f *fakeStore) Query(_ context.Context, fl store.Filter, limit int) ([]audit.Record, error) {
 	f.filter = fl
+	return f.recs[:min(limit, len(f.recs))], f.err
+}
+
+func (f *fakeStore) Own(_ context.Context, userID, before string, limit int) ([]audit.Record, error) {
+	f.own, f.filter.Before = userID, before
 	return f.recs[:min(limit, len(f.recs))], f.err
 }
 

@@ -46,12 +46,12 @@ export function NextEvent({ events, sites, now, toAgenda }: NextEventProps) {
   const content = (
     <>
       <span className="min-w-0 flex-1">
-        <span className="flex items-center gap-2 font-bold text-xs">
-          {live && <span className="size-2.5 rounded-full bg-brand-500" aria-hidden="true" />}
+        <span className="flex items-center gap-2 text-xs font-bold">
+          {live && <span className="bg-brand-500 size-2.5 rounded-full" aria-hidden="true" />}
           {t(live ? 'site.liveNow' : 'site.nextUp')}
         </span>
-        <span className="block truncate font-bold text-lg leading-tight">{event.title}</span>
-        <span className="block truncate text-ink-muted text-sm">
+        <span className="block truncate text-lg leading-tight font-bold">{event.title}</span>
+        <span className="text-ink-muted block truncate text-sm">
           {[when, site].filter(Boolean).join(', ')}
         </span>
       </span>

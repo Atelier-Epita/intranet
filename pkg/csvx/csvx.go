@@ -2,7 +2,7 @@
 //
 // Columns are declared once per type and drive both directions. Reading accepts
 // "," or ";" separators (French spreadsheets use ";") and a UTF-8 BOM; writing
-// neutralises formula injection.
+// neutralises formula injection and reading undoes it (see escapeFormulas).
 package csvx
 
 import (
@@ -32,8 +32,11 @@ type LineError struct {
 	Message string `json:"message"`
 }
 
-// ErrTooManyRows is returned when the file exceeds the row limit.
+// ErrTooManyRows is returned when the file exceeds the row limit, invalid rows included.
 var ErrTooManyRows = errors.New("csvx: too many rows")
+
+// maxErrors bounds the line errors of a report; the last one says that others are missing.
+const maxErrors = 1000
 
 const bom = "\ufeff"
 
@@ -53,7 +56,7 @@ func Write[T any](w io.Writer, cols []Column[T], rows []T) error {
 
 // Stream writes rows one by one, for large exports.
 type Stream[T any] struct {
-	w    *csv.Writer
+	w    *bufio.Writer
 	cols []Column[T]
 }
 
@@ -62,7 +65,7 @@ func NewStream[T any](w io.Writer, cols []Column[T]) (*Stream[T], error) {
 	if _, err := io.WriteString(w, bom); err != nil {
 		return nil, err
 	}
-	s := &Stream[T]{w: csv.NewWriter(w)}
+	s := &Stream[T]{w: bufio.NewWriter(w)}
 	var header []string
 	for _, c := range cols {
 		if c.Get != nil {
@@ -70,31 +73,20 @@ func NewStream[T any](w io.Writer, cols []Column[T]) (*Stream[T], error) {
 			header = append(header, c.Name)
 		}
 	}
-	return s, s.w.Write(header)
+	return s, writeRecord(s.w, header)
 }
 
 // Write appends one row.
 func (s *Stream[T]) Write(v T) error {
 	rec := make([]string, len(s.cols))
 	for i, c := range s.cols {
-		rec[i] = sanitize(c.Get(v))
+		rec[i] = escapeFormulas(c.Get(v))
 	}
-	return s.w.Write(rec)
+	return writeRecord(s.w, rec)
 }
 
 // Close flushes the rows; it does not close the underlying writer.
-func (s *Stream[T]) Close() error {
-	s.w.Flush()
-	return s.w.Error()
-}
-
-// sanitize prevents spreadsheet formula injection.
-func sanitize(s string) string {
-	if s != "" && strings.ContainsRune("=+-@\t\r", rune(s[0])) {
-		return "'" + s
-	}
-	return s
-}
+func (s *Stream[T]) Close() error { return s.w.Flush() }
 
 // Row is a parsed value with its 1-based line number in the file.
 type Row[T any] struct {
@@ -143,13 +135,20 @@ func read[T any](r io.Reader, cols []Column[T], maxRows int) ([]Row[T], []LineEr
 	}
 	index, errs := mapHeader(header, cols)
 	if len(errs) > 0 {
-		return nil, errs, nil
+		return nil, LimitErrors(errs), nil
 	}
 	var out []Row[T]
+	rows := 0
 	for {
 		rec, err := cr.Read()
 		if errors.Is(err, io.EOF) {
-			return out, errs, nil
+			return out, LimitErrors(errs), nil
+		}
+		if rows++; rows > maxRows {
+			return nil, nil, ErrTooManyRows
+		}
+		if len(errs) > maxErrors {
+			return out, LimitErrors(errs), nil
 		}
 		if err != nil {
 			var pe *csv.ParseError
@@ -161,9 +160,6 @@ func read[T any](r io.Reader, cols []Column[T], maxRows int) ([]Row[T], []LineEr
 			continue
 		}
 		line, _ := cr.FieldPos(0)
-		if len(out) >= maxRows {
-			return nil, nil, ErrTooManyRows
-		}
 		v, lineErrs := parseRow(rec, line, index, cols)
 		if len(lineErrs) > 0 {
 			errs = append(errs, lineErrs...)
@@ -171,6 +167,15 @@ func read[T any](r io.Reader, cols []Column[T], maxRows int) ([]Row[T], []LineEr
 		}
 		out = append(out, Row[T]{Line: line, Value: v})
 	}
+}
+
+// LimitErrors cuts a long list of errors, with a last entry saying so.
+func LimitErrors(errs []LineError) []LineError {
+	if len(errs) <= maxErrors {
+		return errs
+	}
+	cut := errs[:maxErrors:maxErrors]
+	return append(cut, LineError{Line: errs[maxErrors].Line, Message: "too many errors, the next ones are not listed"})
 }
 
 func mapHeader[T any](header []string, cols []Column[T]) (map[string]int, []LineError) {
@@ -205,7 +210,7 @@ func parseRow[T any](rec []string, line int, index map[string]int, cols []Column
 		}
 		cell := ""
 		if i, ok := index[c.Name]; ok && i < len(rec) {
-			cell = strings.TrimSpace(rec[i])
+			cell = unescapeFormulas(strings.TrimSpace(rec[i]))
 		}
 		if cell == "" {
 			if c.Required {

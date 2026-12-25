@@ -43,7 +43,7 @@ export function Widget<T>({
     <Card
       title={
         <span className="flex items-center gap-2">
-          <Icon className="size-5 text-fg-quaternary" aria-hidden="true" />
+          <Icon className="text-fg-quaternary size-5" aria-hidden="true" />
           {title}
         </span>
       }
@@ -52,7 +52,7 @@ export function Widget<T>({
         more && (
           <Link
             {...more}
-            className="font-semibold text-brand-secondary text-sm underline-offset-4 hover:underline"
+            className="text-brand-secondary text-sm font-semibold underline-offset-4 hover:underline"
           >
             {t('dashboard.seeAll')}
             <span className="sr-only"> — {title}</span>
@@ -90,13 +90,13 @@ export function ListWidget<T>({ row, ...props }: ListWidgetProps<T>) {
 function RowsSkeleton({ rows }: { rows: number }) {
   const { t } = useTranslation();
   return (
-    <div role="status" aria-busy="true" className="-my-2 divide-y divide-secondary">
+    <div role="status" aria-busy="true" className="divide-secondary -my-2 divide-y">
       <span className="sr-only">{t('common.loading')}</span>
       {Array.from({ length: rows }, (_, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: static placeholders.
         <div key={i} aria-hidden="true" className="flex h-[3.875rem] flex-col justify-center gap-2">
-          <span className="h-4 w-2/3 animate-pulse rounded-md bg-tertiary" />
-          <span className="h-3 w-1/2 animate-pulse rounded-md bg-tertiary" />
+          <span className="bg-tertiary h-4 w-2/3 animate-pulse rounded-md" />
+          <span className="bg-tertiary h-3 w-1/2 animate-pulse rounded-md" />
         </div>
       ))}
     </div>
@@ -105,7 +105,7 @@ function RowsSkeleton({ rows }: { rows: number }) {
 
 /** Row list inside a widget. */
 export function WidgetList({ children }: { children: ReactNode }) {
-  return <ul className="-my-2 divide-y divide-secondary">{children}</ul>;
+  return <ul className="divide-secondary -my-2 divide-y">{children}</ul>;
 }
 
 /** Row of a widget. With a `rowLink` as title, the whole row opens it. */
@@ -121,14 +121,14 @@ export function WidgetRow({
   muted?: boolean;
 }) {
   return (
-    <li className="relative -mx-2 flex items-start justify-between gap-3 px-2 py-2.5 has-[a]:hover:bg-primary_hover">
+    <li className="has-[a]:hover:bg-primary_hover relative -mx-2 flex items-start justify-between gap-3 px-2 py-2.5">
       <div className="min-w-0">
         <p
-          className={cx('truncate font-medium text-sm', muted ? 'text-quaternary' : 'text-primary')}
+          className={cx('truncate text-sm font-medium', muted ? 'text-quaternary' : 'text-primary')}
         >
           {title}
         </p>
-        {meta && <p className="mt-0.5 text-sm text-tertiary">{meta}</p>}
+        {meta && <p className="text-tertiary mt-0.5 text-sm">{meta}</p>}
       </div>
       {aside && <div className="shrink-0">{aside}</div>}
     </li>

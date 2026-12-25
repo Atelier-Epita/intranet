@@ -52,11 +52,11 @@ function Progress({ product: p }: { product: Product }) {
         aria-valuemin={0}
         aria-valuemax={p.quantity}
         aria-valuenow={p.done_quantity}
-        className="h-2 flex-1 overflow-hidden rounded-full bg-tertiary"
+        className="bg-tertiary h-2 flex-1 overflow-hidden rounded-full"
       >
-        <div className="h-full rounded-full bg-brand-solid" style={{ width: `${percent}%` }} />
+        <div className="bg-brand-solid h-full rounded-full" style={{ width: `${percent}%` }} />
       </div>
-      <span className="whitespace-nowrap text-tertiary text-xs">
+      <span className="text-tertiary text-xs whitespace-nowrap">
         {t('projects.products.progress', { done: p.done_quantity, total: p.quantity })}
       </span>
     </div>
@@ -73,9 +73,9 @@ export function ProductsTab({ project }: { project: Project }) {
       header: t('projects.products.name'),
       isRowHeader: true,
       cell: (p) => (
-        <span className="whitespace-normal break-words">
+        <span className="break-words whitespace-normal">
           {p.name}
-          {p.notes && <span className="block font-normal text-tertiary text-xs">{p.notes}</span>}
+          {p.notes && <span className="text-tertiary block text-xs font-normal">{p.notes}</span>}
         </span>
       ),
     },
@@ -107,7 +107,7 @@ export function ProductsTab({ project }: { project: Project }) {
               error={errors.name}
               isRequired
             />
-            <div className="grid @md:grid-cols-2 gap-4">
+            <div className="grid gap-4 @md:grid-cols-2">
               <TextInput
                 label={t('projects.products.quantity')}
                 type="number"

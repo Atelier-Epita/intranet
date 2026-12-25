@@ -38,7 +38,7 @@ export function PhotoUpload({ label, onUploaded, disabled, ...options }: PhotoUp
         className={({ isDropTarget }) =>
           cx(
             // Nothing to drop on a phone: no frame around the buttons.
-            'rounded-xl border border-secondary border-dashed p-3 max-sm:border-0 max-sm:p-0',
+            'border-secondary rounded-xl border border-dashed p-3 max-sm:border-0 max-sm:p-0',
             isDropTarget && 'border-brand bg-brand-primary',
           )
         }
@@ -49,10 +49,10 @@ export function PhotoUpload({ label, onUploaded, disabled, ...options }: PhotoUp
           disabled={busy}
           onCapture={(file) => mutation.mutate(file)}
         />
-        <p className="mt-2 text-tertiary text-xs max-sm:hidden">{t('photos.drop')}</p>
+        <p className="text-tertiary mt-2 text-xs max-sm:hidden">{t('photos.drop')}</p>
       </DropZone>
       {mutation.isPending && (
-        <p role="status" className="text-sm text-tertiary">
+        <p role="status" className="text-tertiary text-sm">
           {t('photos.uploading')}
         </p>
       )}

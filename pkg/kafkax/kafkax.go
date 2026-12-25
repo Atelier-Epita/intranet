@@ -3,19 +3,48 @@ package kafkax
 
 import (
 	"context"
+	"crypto/tls"
 	"fmt"
 	"log/slog"
 	"time"
 
 	"github.com/twmb/franz-go/pkg/kgo"
+	"github.com/twmb/franz-go/pkg/sasl/scram"
 
+	"github.com/Atelier-Epita/intranet/pkg/config"
 	"github.com/Atelier-Epita/intranet/pkg/outbox"
+	"github.com/Atelier-Epita/intranet/pkg/tlsx"
 )
 
 // Config holds Kafka connection settings.
 type Config struct {
 	Brokers  []string
 	ClientID string
+	// TLS is nil for clear connections.
+	TLS *tls.Config
+	// Username and Password enable SASL SCRAM-SHA-512.
+	Username, Password string
+}
+
+// FromConfig returns the connection settings of clientID.
+func FromConfig(k config.Kafka, clientID string) (Config, error) {
+	t, err := tlsx.Client(k.TLS)
+	if err != nil {
+		return Config{}, fmt.Errorf("kafkax: %w", err)
+	}
+	return Config{Brokers: k.Brokers, ClientID: clientID, TLS: t, Username: k.Username, Password: k.Password}, nil
+}
+
+// client connects with opts.
+func (c Config) client(opts ...kgo.Opt) (*kgo.Client, error) {
+	opts = append(opts, kgo.SeedBrokers(c.Brokers...), kgo.ClientID(c.ClientID))
+	if c.TLS != nil {
+		opts = append(opts, kgo.DialTLSConfig(c.TLS))
+	}
+	if c.Username != "" {
+		opts = append(opts, kgo.SASL(scram.Auth{User: c.Username, Pass: c.Password}.AsSha512Mechanism()))
+	}
+	return kgo.NewClient(opts...)
 }
 
 // Producer publishes messages with acks from all in-sync replicas.
@@ -25,9 +54,7 @@ type Producer struct {
 
 // NewProducer connects a producer.
 func NewProducer(cfg Config) (*Producer, error) {
-	c, err := kgo.NewClient(
-		kgo.SeedBrokers(cfg.Brokers...),
-		kgo.ClientID(cfg.ClientID),
+	c, err := cfg.client(
 		kgo.RequiredAcks(kgo.AllISRAcks()),
 		kgo.AllowAutoTopicCreation(),
 		kgo.ProducerLinger(5*time.Millisecond),
@@ -69,9 +96,7 @@ type Consumer struct {
 
 // NewConsumer joins group on topics. Records failing MaxRetries times go to "<topic>.dlq".
 func NewConsumer(cfg Config, group string, topics []string, h Handler, log *slog.Logger) (*Consumer, error) {
-	c, err := kgo.NewClient(
-		kgo.SeedBrokers(cfg.Brokers...),
-		kgo.ClientID(cfg.ClientID),
+	c, err := cfg.client(
 		kgo.ConsumerGroup(group),
 		kgo.ConsumeTopics(topics...),
 		kgo.DisableAutoCommit(),

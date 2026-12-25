@@ -58,14 +58,14 @@ export function ProblemAlert({ error, onRetry }: ProblemAlertProps) {
   return (
     <div
       role="alert"
-      className="flex @md:flex-row flex-col @md:items-start gap-3 rounded-xl bg-error-primary p-4 text-sm ring-1 ring-error_subtle"
+      className="bg-error-primary ring-error_subtle flex flex-col gap-3 rounded-xl p-4 text-sm ring-1 @md:flex-row @md:items-start"
       data-ui
     >
-      <AlertCircle className="size-5 shrink-0 text-fg-error-primary" aria-hidden="true" />
+      <AlertCircle className="text-fg-error-primary size-5 shrink-0" aria-hidden="true" />
       <div className="min-w-0 flex-1">
-        <p className="font-medium text-error-primary">{t(`problem.${key}` as 'problem.generic')}</p>
+        <p className="text-error-primary font-medium">{t(`problem.${key}` as 'problem.generic')}</p>
         {key === 'template_invalid' && error instanceof ApiError && error.problem.detail && (
-          <pre className="mt-2 max-h-60 overflow-auto whitespace-pre-wrap font-mono text-secondary text-xs">
+          <pre className="text-secondary mt-2 max-h-60 overflow-auto font-mono text-xs whitespace-pre-wrap">
             {error.problem.detail}
           </pre>
         )}
@@ -113,14 +113,14 @@ function StepUpDone({ onRetry }: { onRetry?: () => void }) {
   return (
     <div
       role="status"
-      className="flex @md:flex-row flex-col @md:items-start gap-3 rounded-xl bg-success-primary p-4 text-sm ring-1 ring-success_subtle"
+      className="bg-success-primary ring-success_subtle flex flex-col gap-3 rounded-xl p-4 text-sm ring-1 @md:flex-row @md:items-start"
       data-ui
     >
-      <CheckCircle className="size-5 shrink-0 text-fg-success-primary" aria-hidden="true" />
+      <CheckCircle className="text-fg-success-primary size-5 shrink-0" aria-hidden="true" />
       <p
         ref={message}
         tabIndex={-1}
-        className="min-w-0 flex-1 font-medium text-success-primary outline-hidden"
+        className="text-success-primary min-w-0 flex-1 font-medium outline-hidden"
       >
         {t('problem.stepUpDone')}
       </p>

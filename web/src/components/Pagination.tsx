@@ -40,7 +40,7 @@ export function Pagination({
         <span className="max-sm:sr-only">{t('pagination.previous')}</span>
       </Button>
       {page !== undefined && (
-        <span className="font-semibold text-secondary text-sm" aria-current="page">
+        <span className="text-secondary text-sm font-semibold" aria-current="page">
           {page}
         </span>
       )}

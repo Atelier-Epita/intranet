@@ -102,7 +102,7 @@ function OrderForm({ order, line, onClose }: OrderFormProps) {
       error={upload ? undefined : error}
       submitLabel={upload ? t('common.retry') : undefined}
     >
-      <div className="grid @md:grid-cols-2 gap-4">
+      <div className="grid gap-4 @md:grid-cols-2">
         {order || created ? (
           <TextInput
             label={t('sales.orders.fields.site')}
@@ -126,7 +126,7 @@ function OrderForm({ order, line, onClose }: OrderFormProps) {
             {...field('customer_id')}
           />
         ) : (
-          <p className="self-end text-sm text-tertiary">{t('sales.orders.noCustomerRight')}</p>
+          <p className="text-tertiary self-end text-sm">{t('sales.orders.noCustomerRight')}</p>
         )}
         <TextInput label={t('sales.orders.fields.subject')} maxLength={300} {...field('subject')} />
         <DateField label={t('sales.orders.fields.delivery_date')} {...field('delivery_date')} />
@@ -161,7 +161,7 @@ function OrderForm({ order, line, onClose }: OrderFormProps) {
         />
       )}
       {sending && (
-        <p role="status" className="text-sm text-tertiary">
+        <p role="status" className="text-tertiary text-sm">
           {t('sales.lines.sending', sending)}
         </p>
       )}

@@ -154,7 +154,7 @@ func (h *Handler) importCSV(c *gin.Context) {
 			}
 		}
 	}
-	rep := importReport{DryRun: c.Query("dry_run") == "true" || c.PostForm("dry_run") == "true", Valid: len(rows), Errors: errs}
+	rep := importReport{DryRun: c.Query("dry_run") == "true" || c.PostForm("dry_run") == "true", Valid: len(rows), Errors: csvx.LimitErrors(errs)}
 	if rep.Errors == nil {
 		rep.Errors = []csvx.LineError{}
 	}

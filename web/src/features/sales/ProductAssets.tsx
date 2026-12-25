@@ -130,14 +130,14 @@ export function ProductAssets({
   return (
     <section
       aria-labelledby="assets-title"
-      className="flex flex-col gap-4 border-secondary border-t pt-4"
+      className="border-secondary flex flex-col gap-4 border-t pt-4"
     >
-      <h3 id="assets-title" className="font-semibold text-md text-primary">
+      <h3 id="assets-title" className="text-md text-primary font-semibold">
         {t('sales.assets.title')}
       </h3>
       {canUpload && (
-        <div className="flex flex-col gap-3 rounded-lg bg-secondary p-3">
-          <div className="grid @md:grid-cols-2 gap-3">
+        <div className="bg-secondary flex flex-col gap-3 rounded-lg p-3">
+          <div className="grid gap-3 @md:grid-cols-2">
             <TargetFields value={target} onChange={setTarget} product={product} schema={schema} />
           </div>
           <FileUpload
@@ -149,7 +149,7 @@ export function ProductAssets({
             onChange={(file) => file && upload.mutate(file)}
           />
           {upload.isPending && (
-            <p role="status" className="text-sm text-tertiary">
+            <p role="status" className="text-tertiary text-sm">
               {t('sales.assets.uploading')}
             </p>
           )}

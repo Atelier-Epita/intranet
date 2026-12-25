@@ -23,7 +23,7 @@ export function OrderLinesView({ order, onReceive }: OrderLinesViewProps) {
     return (
       <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
         {progress !== undefined && progress.items > 0 && (
-          <span className="flex items-center gap-2 text-tertiary text-xs tabular-nums">
+          <span className="text-tertiary flex items-center gap-2 text-xs tabular-nums">
             <ProgressBar
               className="w-20"
               percent={Math.floor((100 * progress.done) / progress.items)}

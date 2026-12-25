@@ -19,6 +19,9 @@ maintenance, Hors service, Perdu. **Plus de filtres** ajoute catégorie, projet,
 
 Consommables, onglet **Stock** → **Nouveau mouvement** : **Entrée**, **Sortie** (avec le projet à imputer) ou
 **Ajustement**. **Disponible** = stock moins **Réservé** par les [commandes](./ventes.md#stock-réservé).
+Le détail des réservations n'apparaît qu'avec le droit de modifier ou de réserver le stock ; le prix d'achat, le
+fournisseur et le coût unitaire, qu'avec `inventory.item.read_cost` ou
+`inventory.item.update`.
 
 ## Maintenance et incidents
 

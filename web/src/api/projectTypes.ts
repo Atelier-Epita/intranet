@@ -191,7 +191,8 @@ export interface InventoryCostLine {
   name?: string;
   unit: string;
   quantity: number;
-  cost_cents: number;
+  /** Absent without the right to see the cost of the item. */
+  cost_cents?: number;
 }
 
 export interface ProjectCosts {

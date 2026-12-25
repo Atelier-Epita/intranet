@@ -17,7 +17,7 @@ export function StatCard({ label, value, detail, icon, tone = 'gray', className 
   return (
     <div
       className={cx(
-        'atelier-stat flex min-w-0 items-start gap-4 rounded-xl p-4 shadow-xs ring-1 ring-secondary sm:p-5',
+        'atelier-stat ring-secondary flex min-w-0 items-start gap-4 rounded-xl p-4 shadow-xs ring-1 sm:p-5',
         className,
       )}
       data-ui
@@ -25,9 +25,9 @@ export function StatCard({ label, value, detail, icon, tone = 'gray', className 
     >
       {icon && <FeaturedIcon icon={icon} color={tone} theme="light" size="md" />}
       <dl className="min-w-0">
-        <dt className="truncate font-medium text-sm text-tertiary">{label}</dt>
-        <dd className="mt-1 font-semibold text-display-xs text-primary tabular-nums">{value}</dd>
-        {detail && <dd className="mt-1 text-sm text-tertiary">{detail}</dd>}
+        <dt className="text-tertiary truncate text-sm font-medium">{label}</dt>
+        <dd className="text-display-xs text-primary mt-1 font-semibold tabular-nums">{value}</dd>
+        {detail && <dd className="text-tertiary mt-1 text-sm">{detail}</dd>}
       </dl>
     </div>
   );

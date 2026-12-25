@@ -27,6 +27,7 @@ import (
 const (
 	PhotoRetention   = 24 * time.Hour
 	ArchiveRetention = 5 * 365 * 24 * time.Hour
+	SignedYears      = 5
 	MaxPhotoBytes    = 1 << 20
 	Bucket           = "atelier-identity"
 )
@@ -72,6 +73,7 @@ func New(t testing.TB) *Env {
 	sheets := &sheet.Service{
 		Store: st, Keys: keys, Persons: persons, Index: index, Log: testkit.Logger(), Now: clock.Now,
 		Inventory: clients.NewInventory(up.URL), Files: svcclient.NewFiles(up.URL, MaxPhotoBytes),
+		Members: clients.NewMembers(up.URL), Signed: clients.NewSignedFiles(up.URL, Signer(t)), SignedYears: SignedYears,
 		Vision: clients.NewVision(up.URL, Signer(t)), Signatures: signing.New(up.URL, "borrowing", Signer(t)),
 		SignedRedirect: "https://intranet.example.org/signed?sheet={id}",
 	}

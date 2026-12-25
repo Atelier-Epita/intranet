@@ -57,11 +57,11 @@ export function VariantPanel({
 
   return (
     <fieldset
-      className="m-0 flex min-w-0 flex-col gap-3 rounded-lg border-0 bg-secondary p-3"
+      className="bg-secondary m-0 flex min-w-0 flex-col gap-3 rounded-lg border-0 p-3"
       aria-label={t('sales.variants.selection')}
     >
       <div className="flex flex-wrap items-center gap-2">
-        <p role="status" className="mr-auto font-medium text-primary text-sm">
+        <p role="status" className="text-primary mr-auto text-sm font-medium">
           {t('sales.variants.selected', { count: selected.length + missing })}
         </p>
         {missing > 0 && (
@@ -87,7 +87,7 @@ export function VariantPanel({
       )}
       {selected.length > 0 && (
         <>
-          <div className="grid @2xl:grid-cols-3 @md:grid-cols-2 gap-3">
+          <div className="grid gap-3 @md:grid-cols-2 @2xl:grid-cols-3">
             <TextInput
               label={t('sales.variants.cost')}
               inputMode="decimal"
@@ -113,7 +113,7 @@ export function VariantPanel({
             />
           </div>
           {single && (
-            <div className="grid @md:grid-cols-2 gap-3">
+            <div className="grid gap-3 @md:grid-cols-2">
               <TextInput
                 label={t('sales.variants.sku')}
                 maxLength={40}

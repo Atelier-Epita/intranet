@@ -18,15 +18,15 @@ export function HorizontalBars({ rows }: { rows: BarRow[] }) {
       {rows.map((r) => (
         <li key={r.key} className="flex flex-col gap-1">
           <div className="flex items-baseline justify-between gap-3 text-sm">
-            <span className="min-w-0 truncate text-secondary">
+            <span className="text-secondary min-w-0 truncate">
               {r.label}
               {r.detail && <span className="text-tertiary"> · {r.detail}</span>}
             </span>
-            <span className="shrink-0 font-medium text-primary tabular-nums">
+            <span className="text-primary shrink-0 font-medium tabular-nums">
               {formatMoney(r.cents, i18n.language)}
             </span>
           </div>
-          <div className="h-2 w-full overflow-hidden rounded-full bg-quaternary" aria-hidden="true">
+          <div className="bg-quaternary h-2 w-full overflow-hidden rounded-full" aria-hidden="true">
             <span
               className="block h-full rounded-full"
               style={{

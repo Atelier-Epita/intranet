@@ -42,9 +42,9 @@ export function LocationSelect({
 
   return (
     <fieldset className={cx('flex min-w-0 flex-col gap-2', className)} data-ui>
-      <legend className="mb-1.5 font-medium text-secondary text-sm">{label}</legend>
-      {!site && <p className="text-sm text-tertiary">{t('inventory.locations.chooseSite')}</p>}
-      {site && resolved === null && <p className="text-sm text-tertiary">{t('common.loading')}</p>}
+      <legend className="text-secondary mb-1.5 text-sm font-medium">{label}</legend>
+      {!site && <p className="text-tertiary text-sm">{t('inventory.locations.chooseSite')}</p>}
+      {site && resolved === null && <p className="text-tertiary text-sm">{t('common.loading')}</p>}
       {site && resolved && (
         <div className="flex flex-wrap items-end gap-3 [&>*]:w-full sm:[&>*]:w-48">
           {['root', ...resolved].map((parent, level) => (
@@ -102,12 +102,12 @@ export function LocationBreadcrumb({ id }: { id: string | undefined }) {
         {nodes.map((n, i) => (
           <li key={n.id} className="flex min-w-0 items-center gap-1">
             {i > 0 && (
-              <ChevronRight className="size-4 shrink-0 text-fg-quaternary" aria-hidden="true" />
+              <ChevronRight className="text-fg-quaternary size-4 shrink-0" aria-hidden="true" />
             )}
             <Link
               to="/app/inventory"
               search={{ location: n.id, site: query.data.site_id }}
-              className="truncate font-medium text-brand-secondary hover:underline"
+              className="text-brand-secondary truncate font-medium hover:underline"
             >
               {n.name}
             </Link>

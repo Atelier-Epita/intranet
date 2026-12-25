@@ -73,11 +73,11 @@ func LineErrors(line int, err error) []csvx.LineError {
 	return out
 }
 
-// Finish answers 422 with every error, the summary of a dry run, or the result of write.
+// Finish answers 422 with the errors (see csvx.LimitErrors), the summary of a dry run, or the result of write.
 func Finish(c *gin.Context, valid int, errs []csvx.LineError, write func() []Line) {
 	if len(errs) > 0 {
 		slices.SortStableFunc(errs, func(a, b csvx.LineError) int { return a.Line - b.Line })
-		c.JSON(http.StatusUnprocessableEntity, report{DryRun: dryRun(c), Errors: errs})
+		c.JSON(http.StatusUnprocessableEntity, report{DryRun: dryRun(c), Errors: csvx.LimitErrors(errs)})
 		return
 	}
 	rep := report{DryRun: dryRun(c), Valid: valid, Errors: []csvx.LineError{}}

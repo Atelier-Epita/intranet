@@ -160,4 +160,60 @@ describe('GrantsEditor', () => {
     await user.click(screen.getByRole('button', { name: 'Retirer la sélection (2)' }));
     expect(onChange).toHaveBeenCalledWith([grants[0]]);
   });
+
+  it('grants wildcards, which cover their permissions and exclude a single resource', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    renderApp(
+      <GrantsEditor value={[]} onChange={onChange} permissions={catalog} sites={sites} wildcards />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Ajouter une permission' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Ajouter une permission' });
+    const box = (name: string) => within(dialog).getByRole('checkbox', { name });
+    await user.click(box('members.member.read'));
+    await user.click(box('inventory.item.read'));
+    await user.click(box('Tout : Membres'));
+    expect(box('members.member.read_private')).toBeChecked();
+    expect(box('members.member.read_private')).toBeDisabled();
+    expect(within(dialog).getByText(/prochaines versions/)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: /Portée/ }));
+    expect(await screen.findByRole('option', { name: 'Un site' })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'Une ressource' })).not.toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    await user.click(within(dialog).getByRole('button', { name: 'Ajouter' }));
+    expect(onChange).toHaveBeenCalledWith([
+      { permission: 'members.*', resource: 'atl:members:*:*/*' },
+      { permission: 'inventory.item.read', resource: 'atl:inventory:*:item/*' },
+    ]);
+  });
+
+  it('replaces every choice by all permissions and shows them as sensitive', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const all: Grant = { permission: '*', resource: 'atl:*:*:*/*' };
+    const { unmount } = renderApp(
+      <GrantsEditor value={[]} onChange={onChange} permissions={catalog} sites={sites} wildcards />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Ajouter une permission' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Ajouter une permission' });
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Tout : Membres' }));
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Toutes les permissions' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Ajouter' }));
+    expect(onChange).toHaveBeenCalledWith([all]);
+    unmount();
+
+    renderApp(
+      <GrantsEditor
+        value={[all]}
+        onChange={vi.fn()}
+        permissions={catalog}
+        sites={sites}
+        readOnly
+      />,
+    );
+    expect(screen.getByRole('region', { name: 'Toutes les permissions' })).toBeInTheDocument();
+    expect(screen.getByText('Sensible')).toBeInTheDocument();
+    expect(screen.getByText('Mode admin')).toBeInTheDocument();
+    expect(screen.getByText("Toute l'organisation")).toBeInTheDocument();
+  });
 });

@@ -63,7 +63,8 @@ func New(t testing.TB) *Env {
 	}
 	e.Members = &member.Service{
 		Store: st, Keys: e.Keys, Workspace: e.Workspace, Directory: e.Directory, Membership: e.Membership,
-		Domain: Domain, PurgeDelay: 15 * 24 * time.Hour, DefaultStatus: "active", Log: testkit.Logger(), Now: clock.Now,
+		Domain: Domain, PurgeDelay: 15 * 24 * time.Hour, ProvisioningTTL: 30 * 24 * time.Hour,
+		DefaultStatus: "active", Log: testkit.Logger(), Now: clock.Now,
 	}
 	e.Trainings = &training.Service{Store: st, Now: clock.Now}
 	e.Files, e.Signatures = NewFiles(t), signingtest.New(t)

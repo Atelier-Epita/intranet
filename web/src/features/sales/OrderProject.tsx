@@ -41,9 +41,9 @@ export function OrderProduction({ order }: { order: Order }) {
                 percent={p.percent}
                 label={t('sales.project.progress')}
               />
-              <span className="font-medium text-primary">{p.percent} %</span>
+              <span className="text-primary font-medium">{p.percent} %</span>
             </div>
-            <p className="flex flex-wrap gap-x-4 gap-y-1 text-secondary">
+            <p className="text-secondary flex flex-wrap gap-x-4 gap-y-1">
               <span>{t('sales.project.done', { done: p.done, items: p.items })}</span>
               {counts
                 .filter(([, count]) => count > 0)
@@ -69,7 +69,7 @@ export function OrderProduction({ order }: { order: Order }) {
           <Link
             to="/app/projects"
             search={{ panel: 'project', id: order.project_id, tab: 'production' }}
-            className="inline-flex min-h-9 items-center self-start rounded font-semibold text-brand-secondary outline-focus-ring hover:underline focus-visible:outline-2"
+            className="text-brand-secondary outline-focus-ring inline-flex min-h-9 items-center self-start rounded font-semibold hover:underline focus-visible:outline-2"
           >
             {t('sales.project.open')}
           </Link>
@@ -134,7 +134,7 @@ export function ProjectDialog({
           options={presets.map((p) => ({ id: p.id, label: p.name }))}
         />
       ) : (
-        <p className="text-sm text-tertiary" aria-busy={query.isPending}>
+        <p className="text-tertiary text-sm" aria-busy={query.isPending}>
           {t(query.isPending ? 'common.loading' : 'sales.project.defaultPreset')}
         </p>
       )}

@@ -35,6 +35,7 @@ class Settings:
         max_image_pixels: Decompression bomb guard (pixels per image).
         max_concurrency: Maximum number of concurrent CPU-heavy jobs.
         principal_public_key: Base64 Ed25519 public key of the gateway.
+        principal_service_keys: Public keys of the services, as "name=key,name=key".
         tesseract_cmd: Tesseract executable.
         tesseract_timeout: Timeout of a single Tesseract run, in seconds.
         mrz_lang: Tesseract language for the MRZ ("auto" picks mrz, ocrb, eng or fra).
@@ -50,6 +51,7 @@ class Settings:
     max_image_pixels: int = 40_000_000
     max_concurrency: int = 2
     principal_public_key: str = ""
+    principal_service_keys: str = ""
     tesseract_cmd: str = "tesseract"
     tesseract_timeout: int = 20
     mrz_lang: str = "auto"
@@ -70,8 +72,11 @@ def load() -> Settings:
         The validated settings.
 
     Raises:
-        ValueError: If a variable is malformed.
+        ValueError: If a variable is malformed, or missing in production.
     """
+    service_keys = _str("PRINCIPAL_SERVICE_KEYS", "")
+    if not service_keys and _str("APP_ENV", "") == "production":
+        raise ValueError("PRINCIPAL_SERVICE_KEYS is required in production")
     return Settings(
         port=_int("HTTP_PORT", 8090),
         host=_str("HTTP_HOST", "0.0.0.0"),  # noqa: S104
@@ -80,6 +85,7 @@ def load() -> Settings:
         max_image_pixels=_int("MAX_IMAGE_PIXELS", 40_000_000),
         max_concurrency=_int("MAX_CONCURRENCY", 2),
         principal_public_key=_str("PRINCIPAL_PUBLIC_KEY", ""),
+        principal_service_keys=service_keys,
         tesseract_cmd=_str("TESSERACT_CMD", "tesseract"),
         tesseract_timeout=_int("TESSERACT_TIMEOUT_SECONDS", 20),
         mrz_lang=_str("TESSERACT_MRZ_LANG", "auto"),

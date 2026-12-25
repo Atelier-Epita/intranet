@@ -106,7 +106,7 @@ export function InventoryFilters(props: {
       {more && (
         <section
           aria-label={t('inventory.filters.more')}
-          className="mb-4 flex flex-col gap-4 rounded-xl bg-secondary p-3 ring-1 ring-secondary sm:p-4"
+          className="bg-secondary ring-secondary mb-4 flex flex-col gap-4 rounded-xl p-3 ring-1 sm:p-4"
           data-ui
         >
           <div className="flex flex-wrap items-end gap-3 [&>*]:w-full sm:[&>*]:w-48">

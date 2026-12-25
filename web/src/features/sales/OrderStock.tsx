@@ -62,7 +62,7 @@ export function OrderStock({ order }: { order: Order }) {
             {view.items.map((r) => (
               <li
                 key={r.id}
-                className="flex flex-col gap-1 rounded-lg border border-secondary p-3 text-sm"
+                className="border-secondary flex flex-col gap-1 rounded-lg border p-3 text-sm"
               >
                 <span className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-medium">{names.get(r.line_id) ?? r.line_id}</span>

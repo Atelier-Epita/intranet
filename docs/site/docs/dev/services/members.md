@@ -20,15 +20,18 @@ OpenAPI: [members](/dev/api/members). CSV: [members](../csv-formats.md#members).
 | Private fields of someone else (`?private=true`) | `members.member.read_private`, audited |
 | Create, import, retry a creation, synchronise from Keycloak | `members.member.create` (sensitive) |
 | Update, ask for the onboarding form, set a status, terms and mandates | `members.member.update` |
-| Delete, restore, list deleted members | `members.member.delete` (sensitive) |
+| Delete, restore, list and read deleted members | `members.member.delete` (sensitive) |
 | Erase at once (`?force=true`) | `members.member.force_delete` (sensitive) |
 | CSV export | `members.member.export` (sensitive) |
 | Statuses | `members.status.manage` |
-| Training types | `members.training.manage` |
+| Training types | `members.training.manage`, on both sites to move one |
 | Validate, revoke a training; expiring trainings | `members.training.validate` |
 | Documents to sign, their versions and signatories | `members.document.manage` |
 | List and sign one's own documents | Signed-in user, never an API key |
 | Names and photos for pickers (`/v1/members/directory`) | Signed-in user; `members.member.read` for a key |
+
+Adding a site to a member needs `members.member.update` on that site too. Without `members.member.delete`, a deleted
+member is not found (404) until the erasure, which only leaves the pseudonym.
 
 ## Provisioning
 
@@ -44,6 +47,9 @@ The answer is 201 with `workspace_initial_password`, shown once. If a step fails
 (`workspace_failed`, `keycloak_failed`, `keycloak_link_failed`, `store_failed`);
 `POST /v1/members/provisionings/{id}/retry` continues from there. Without Google or Keycloak settings, fakes are used
 in development.
+
+A creation left without a retry for `MEMBER_PROVISIONING_TTL` is removed with its key. The Workspace and Keycloak
+accounts it had created stay: check them by hand.
 
 A profile is also created at the first login of an unknown user, or with `POST /v1/members/sync/{id}`.
 
@@ -80,9 +86,12 @@ Decision: `docs/specs/decisions/2026-12-23-signed-documents.md`.
   someone else never returns them.
 - A member changes their own profile, except the name, poles and sites.
 - An API key only gets the public profile of its owner, unless its scopes give more.
-- The photo is a file owned by `atl:members:*:member/<id>`. Any signed-in user can read files of this owner: never
-  attach anything confidential to it.
-- `GET /v1/members/me/export` gives a person their own data, audited.
+- The photo is a file owned by `atl:members:*:member/<id>`. Any signed-in user can read files of this owner, and
+  so can an API key with `members.member.read`: never attach anything confidential to it.
+- `GET /v1/members/me/export` gives a person their own data, audited. It asks the other services with the token of the
+  person. Each section of `services` has a `status`: `complete`, `partial` or `unavailable` (try again later).
+  `not_included` lists the data that no service gives to its owner yet, to complete by hand; it is empty today. When a
+  record of `finance_customer_record` has `has_notes`, the treasury gives the notes by hand.
 
 ## Life of a member
 
@@ -93,7 +102,7 @@ Decision: `docs/specs/decisions/2026-12-23-signed-documents.md`.
 | Mandate | Position with a start and an optional end |
 | Training | A type with a validity in days (0: no expiry) and one validation per member; validating again renews it |
 | Departure | Accounts suspended, member hidden, restorable for `MEMBER_PURGE_DELAY` |
-| Erasure | Keycloak user deleted, data key destroyed, pseudonym kept. See [the flow](../architecture/flows.md#member-erasure) |
+| Erasure | Keycloak user deleted, data key destroyed, unfinished creations removed, pseudonym kept. See [the flow](../architecture/flows.md#member-erasure) |
 
 The history of a member merges their events, terms, mandates, trainings and role assignments.
 
@@ -102,6 +111,9 @@ The history of a member merges their events, terms, mandates, trainings and role
 | Job | Period | Work |
 |---|---|---|
 | `members-purge` | `MEMBER_PURGE_INTERVAL` | Erases the members whose delay is over |
+| `members-provisioning-expiry` | `MEMBER_PURGE_INTERVAL` | Removes the abandoned creations |
+| `members-event-scrub` | `MEMBER_PURGE_INTERVAL` | Removes the clear Google account ID from the events stored before it was sealed |
+| `members-rewrap` | 1 h | Wraps the data keys with the [active KEK](../architecture/encryption.md#changing-the-kek) |
 | `members-renewal` | `MEMBERSHIP_RENEWAL_INTERVAL` | Opens the terms of the current year |
 
 ## Events and audit
@@ -130,8 +142,10 @@ Database `members`: `members`, `provisionings`, `statuses`, `membership_terms`, 
 | `KEYCLOAK_REALM`, `KEYCLOAK_GOOGLE_IDP_ALIAS` | `atelier`, `google` | Realm and identity provider |
 | `PRINCIPAL_SIGNING_KEY` | empty | Calls to files and signatures; documents cannot be signed without it |
 | `FILES_URL`, `SIGNATURES_URL` | localhost ports | Services |
+| `AUDIT_URL`, `BORROWING_URL`, `DEVICES_URL`, `DISCORD_URL`, `EVENTS_URL`, `FINANCE_URL`, `INVENTORY_URL`, `NOTIFICATIONS_URL`, `PROJECTS_URL`, `SALES_URL` | localhost ports | Services read by the personal data export, with `AUTHZ_URL` and `FILES_URL` |
 | `MEMBERS_SIGNED_REDIRECT_URL` | empty | Page shown after signing |
 | `MEMBER_PURGE_DELAY`, `MEMBER_PURGE_INTERVAL` | `360h`, `1h` | Departure to erasure; job period |
+| `MEMBER_PROVISIONING_TTL` | `720h` | Life of a failed creation without a retry |
 | `MEMBERSHIP_RENEWAL_INTERVAL` | `6h` | Renewal job |
 | `MEMBERSHIP_TERM_START_MONTH` | `9` | First month of the school year |
 | `MEMBER_DEFAULT_STATUS` | `active` | Status of a new member |

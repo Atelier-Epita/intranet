@@ -66,7 +66,7 @@ function SettingsSummary({ settings: s }: { settings: FinanceSettings }) {
   const { t } = useTranslation();
   const none = t('finance.notSet');
   return (
-    <div className="grid @2xl:grid-cols-2 gap-4">
+    <div className="grid gap-4 @2xl:grid-cols-2">
       <Card title={t('finance.settings.invoicing')} titleAs="h2">
         <DetailList
           items={[

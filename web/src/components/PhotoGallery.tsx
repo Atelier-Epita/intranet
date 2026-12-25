@@ -34,11 +34,11 @@ export function FileImage({
       <span
         className={cx(
           THUMB,
-          'flex flex-col items-center justify-center gap-1 p-2 text-center text-tertiary text-xs',
+          'text-tertiary flex flex-col items-center justify-center gap-1 p-2 text-center text-xs',
           className,
         )}
       >
-        <ImageX className="size-5 text-fg-quaternary" aria-hidden="true" />
+        <ImageX className="text-fg-quaternary size-5" aria-hidden="true" />
         {t('photos.unavailable')}
       </span>
     );
@@ -49,7 +49,7 @@ export function FileImage({
     <button
       type="button"
       className={cx(
-        'block w-full cursor-zoom-in rounded-lg outline-focus-ring focus-visible:outline-2 focus-visible:outline-offset-2',
+        'outline-focus-ring block w-full cursor-zoom-in rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2',
         className,
       )}
       onClick={openOriginal}
@@ -70,7 +70,7 @@ export interface PhotoGalleryProps {
 /** Grid of stored photos (never more than the given IDs; thumbnails only). */
 export function PhotoGallery({ fileIds, alt, onRemove }: PhotoGalleryProps) {
   const { t } = useTranslation();
-  if (fileIds.length === 0) return <p className="text-sm text-tertiary">{t('photos.none')}</p>;
+  if (fileIds.length === 0) return <p className="text-tertiary text-sm">{t('photos.none')}</p>;
   return (
     <ul className="grid grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-3" data-ui>
       {fileIds.map((id, i) => {
@@ -81,7 +81,7 @@ export function PhotoGallery({ fileIds, alt, onRemove }: PhotoGalleryProps) {
             {onRemove && (
               <button
                 type="button"
-                className="touch-target absolute top-1.5 right-1.5 inline-flex size-8 cursor-pointer items-center justify-center rounded-full bg-primary/90 text-fg-secondary shadow-sm ring-1 ring-secondary hover:text-fg-error-primary focus-visible:outline-2 focus-visible:outline-focus-ring"
+                className="touch-target bg-primary/90 text-fg-secondary ring-secondary hover:text-fg-error-primary focus-visible:outline-focus-ring absolute top-1.5 right-1.5 inline-flex size-8 cursor-pointer items-center justify-center rounded-full shadow-sm ring-1 focus-visible:outline-2"
                 aria-label={t('photos.removeOne', { label })}
                 title={t('photos.removeOne', { label })}
                 onClick={() => onRemove(id)}

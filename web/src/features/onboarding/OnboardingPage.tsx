@@ -160,7 +160,7 @@ function OnboardingForm({ member, needsLink, onDraft }: OnboardingFormProps) {
   return (
     <>
       <Card title={t('onboarding.identity')} description={t('onboarding.privacy')}>
-        <form id={FORM_ID} onSubmit={submit} noValidate className="grid @md:grid-cols-2 gap-4">
+        <form id={FORM_ID} onSubmit={submit} noValidate className="grid gap-4 @md:grid-cols-2">
           {input('first_name', { autoComplete: 'given-name', maxLength: 64 })}
           {input('last_name', { autoComplete: 'family-name', maxLength: 64 })}
           {input('personal_email', { type: 'email', autoComplete: 'email' })}

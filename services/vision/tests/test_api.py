@@ -1,8 +1,12 @@
+import threading
+import time
+
 import pytest
 from PIL import Image
 
 from tests.conftest import FakeTesseract, auth_headers
 from tests.fixtures import encode, qr_image, td1_lines
+from vision import images
 from vision.ocr import Line
 
 PNG = encode(Image.new("RGB", (300, 200), "white"))
@@ -235,3 +239,44 @@ def test_unhandled_error_is_500(make_client, monkeypatch):
     resp = client_no_raise.post("/v1/detect/qr", files=files, headers=auth_headers())
     assert resp.status_code == 500
     assert resp.json() == {"title": "Internal Server Error", "status": 500, "code": "internal"}
+
+
+@pytest.mark.parametrize("path", ["/v1/extract/identity", "/v1/detect/qr"])
+def test_decode_does_not_block_probes_and_is_bounded(make_client, monkeypatch, path):
+    lock, started, release = threading.Lock(), threading.Event(), threading.Event()
+    running, peak, real = 0, 0, images.decode
+
+    def slow_decode(*args):
+        nonlocal running, peak
+        with lock:
+            running += 1
+            peak = max(peak, running)
+        started.set()
+        release.wait(5)
+        with lock:
+            running -= 1
+        return real(*args)
+
+    monkeypatch.setattr(images, "decode", slow_decode)
+    client = make_client(max_concurrency=2)
+    field = "image" if path.endswith("identity") else "images"
+    statuses = []
+
+    def upload():
+        files = {field: ("a.png", PNG, "image/png")}
+        statuses.append(client.post(path, files=files, headers=auth_headers()).status_code)
+
+    uploads = [threading.Thread(target=upload) for _ in range(4)]
+    for t in uploads:
+        t.start()
+    assert started.wait(5)
+    begin = time.perf_counter()
+    assert client.get("/healthz").status_code == 200
+    elapsed = time.perf_counter() - begin
+    time.sleep(0.2)  # Lets the other uploads reach the limit.
+    release.set()
+    for t in uploads:
+        t.join(10)
+    assert elapsed < 2
+    assert statuses == [200] * 4
+    assert peak == 2

@@ -23,7 +23,7 @@ export function NotificationItem({ notification: n, onRead, compact }: Notificat
   return (
     <li
       className={cx(
-        'relative flex flex-col gap-1 border-secondary border-b py-3 last:border-b-0',
+        'border-secondary relative flex flex-col gap-1 border-b py-3 last:border-b-0',
         compact ? 'px-0' : 'px-4 sm:px-5',
         unread && 'bg-brand-primary/40',
       )}
@@ -31,13 +31,13 @@ export function NotificationItem({ notification: n, onRead, compact }: Notificat
       {unread && (
         <span
           aria-hidden="true"
-          className="absolute top-0 bottom-0 left-0 w-1 rounded-r bg-brand-solid"
+          className="bg-brand-solid absolute top-0 bottom-0 left-0 w-1 rounded-r"
         />
       )}
       <div className="flex flex-wrap items-start justify-between gap-2">
         <p
           className={cx(
-            'min-w-0 flex-1 break-words text-sm',
+            'min-w-0 flex-1 text-sm break-words',
             unread ? 'font-semibold' : 'font-medium',
             'text-primary',
           )}
@@ -57,7 +57,7 @@ export function NotificationItem({ notification: n, onRead, compact }: Notificat
         {unread && <StatusBadge tone="brand">{t('notifications.unreadBadge')}</StatusBadge>}
       </div>
       {!compact && n.body && (
-        <p className="whitespace-pre-line break-words text-sm text-tertiary">{n.body}</p>
+        <p className="text-tertiary text-sm break-words whitespace-pre-line">{n.body}</p>
       )}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <time dateTime={n.created_at} className="text-tertiary text-xs">

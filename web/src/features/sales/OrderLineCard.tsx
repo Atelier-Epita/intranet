@@ -68,8 +68,8 @@ export function OrderLineCard({ line, editing }: { line: LineValues; editing: Li
     <fieldset
       className={
         isOption
-          ? 'flex min-w-0 flex-col gap-3 border-secondary border-l-2 pl-3 outline-hidden'
-          : 'flex min-w-0 flex-col gap-3 rounded-xl bg-primary p-3 outline-hidden ring-1 ring-secondary'
+          ? 'border-secondary flex min-w-0 flex-col gap-3 border-l-2 pl-3 outline-hidden'
+          : 'bg-primary ring-secondary flex min-w-0 flex-col gap-3 rounded-xl p-3 ring-1 outline-hidden'
       }
       aria-label={t('sales.orders.lineN', { n })}
       data-line={line.key}
@@ -77,14 +77,14 @@ export function OrderLineCard({ line, editing }: { line: LineValues; editing: Li
     >
       {isOption && (
         <div className="flex items-center justify-between gap-2">
-          <p className="min-w-0 truncate font-semibold text-primary text-sm">
+          <p className="text-primary min-w-0 truncate text-sm font-semibold">
             {line.description || t('sales.orders.lineN', { n })}
           </p>
           <RemoveLine n={n} compact onRemove={() => editing.remove(line.key)} />
         </div>
       )}
       {!isOption && (
-        <div className="grid @md:grid-cols-2 gap-3">
+        <div className="grid gap-3 @md:grid-cols-2">
           {catalogue.allowed && (
             <ProductPicker
               bundles
@@ -124,7 +124,7 @@ export function OrderLineCard({ line, editing }: { line: LineValues; editing: Li
       )}
       {product && <VariantPictures product={product} sku={line.variant_sku} />}
       {schema.length > 0 && (
-        <div className="grid @md:grid-cols-2 gap-3">
+        <div className="grid gap-3 @md:grid-cols-2">
           {schema.map((a) => (
             <LineAttribute
               key={a.key}
@@ -148,7 +148,7 @@ export function OrderLineCard({ line, editing }: { line: LineValues; editing: Li
       />
       {twins > 0 && line.personalization.some(isFilled) && (
         <Button
-          className="self-start whitespace-normal text-left"
+          className="self-start text-left whitespace-normal"
           size="sm"
           color="link-color"
           onPress={() => editing.copyPersonalization(line)}
@@ -166,12 +166,12 @@ export function OrderLineCard({ line, editing }: { line: LineValues; editing: Li
       />
       <OrderLineOptions line={line} at={at} editing={editing} />
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="text-sm text-tertiary tabular-nums">
+        <div className="text-tertiary text-sm tabular-nums">
           {amount && (
             <p>{t('sales.orders.lineTotal', { amount: formatMoney(amount.net, lang) })}</p>
           )}
           {amount && hasOptions && (
-            <p className="font-medium text-primary">
+            <p className="text-primary font-medium">
               {t('sales.lines.withOptions', { amount: formatMoney(amount.total, lang) })}
             </p>
           )}

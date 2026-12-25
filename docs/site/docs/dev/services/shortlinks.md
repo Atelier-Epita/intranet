@@ -16,7 +16,7 @@ OpenAPI: [shortlinks](/dev/api/shortlinks). Decision: `docs/specs/decisions/2026
 - Only `/app…` paths are accepted (422 otherwise).
 - Sharing the same page again returns the same link and renews it.
 - IDs are random, `SHORTLINKS_MIN_LENGTH` characters, longer after 4 collisions. An expired ID can be used again.
-- Creations and renewals are audited. The creator is not stored with the link.
+- Creations and renewals are audited. The creator is not stored with the link: only the audit records tell who shared a page.
 
 ## Data
 

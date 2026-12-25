@@ -1,13 +1,13 @@
 module github.com/Atelier-Epita/intranet/services/search
 
-go 1.27.1
+go 1.27.5
 
 require (
 	github.com/gin-gonic/gin v1.12.0
-	github.com/opensearch-project/opensearch-go/v4 v4.8.0
+	github.com/opensearch-project/opensearch-go/v4 v4.8.3
 	github.com/testcontainers/testcontainers-go v0.45.0
-	go.mongodb.org/mongo-driver/v2 v2.9.1
-	golang.org/x/sync v0.23.0
+	go.mongodb.org/mongo-driver/v2 v2.11.0
+	golang.org/x/sync v0.25.0
 )
 
 require (

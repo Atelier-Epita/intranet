@@ -88,7 +88,7 @@ func (s *Store) EnsureIndexes(ctx context.Context) error {
 			mongox.WhenSet("parent_id"), mongox.WhenSet("host_id"), mongox.WhenSet("unit_id"), mongox.WhenSet("importing"),
 		},
 		s.Tasks: {
-			idx("project_id", "_id"), idx("item_id", "position"), idx("project_id", "assignee_id", "status"),
+			idx("project_id", "_id"), idx("item_id", "position"), idx("project_id", "assignee_id", "status"), idx("assignee_id", "_id"),
 			mongox.WhenSet("importing"),
 		},
 		s.ItemEvents: {idx("item_id", "_id"), idx("project_id", "_id")},

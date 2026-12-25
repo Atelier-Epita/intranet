@@ -13,6 +13,7 @@ import {
   restoreQuoteTemplate,
 } from '../../api/quoteTemplates';
 import { ProblemAlert } from '../../app/ProblemAlert';
+import { useStepUpRetry } from '../../app/stepUp';
 import { Card } from '../../components/Card';
 import { type Column, DataTable } from '../../components/data-table/DataTable';
 import { FileUpload } from '../../components/form/FileUpload';
@@ -37,6 +38,7 @@ export function QuoteTemplates() {
   const { t, i18n } = useTranslation();
   const client = useQueryClient();
   const confirm = useConfirm();
+  const retry = useStepUpRetry();
   const [publishing, setPublishing] = useState(false);
   const list = usePagedList(financeKeys.quoteTemplates(), {}, listQuoteTemplates);
   const save = useMutation({
@@ -44,7 +46,7 @@ export function QuoteTemplates() {
     onSuccess: saveDownload,
   });
   const restore = useMutation({
-    mutationFn: restoreQuoteTemplate,
+    mutationFn: (id: string) => retry(() => restoreQuoteTemplate(id)),
     onSuccess: async () => {
       await client.invalidateQueries({ queryKey: financeKeys.quoteTemplates() });
       toast.success(t('finance.templates.restored'));
@@ -141,6 +143,7 @@ export function QuoteTemplates() {
 
 function PublishTemplateModal({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
+  const retry = useStepUpRetry();
   const [v, set] = useFormValues({ file: null as File | null, note: '' });
   const { check, errors, modal } = useFormSave({
     validate: () => {
@@ -149,7 +152,7 @@ function PublishTemplateModal({ onClose }: { onClose: () => void }) {
       if (file.size > MAX_BYTES) return { errors: { file: 'file_size' } };
       return { input: { file, note: v.note.trim() } };
     },
-    save: ({ file, note }) => publishQuoteTemplate(file, note),
+    save: ({ file, note }) => retry(() => publishQuoteTemplate(file, note)),
     invalidate: [financeKeys.quoteTemplates()],
     success: t('finance.templates.published'),
     onSaved: onClose,

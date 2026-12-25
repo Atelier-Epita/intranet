@@ -21,7 +21,7 @@ export function usePurchaseRights(purchase: Purchase) {
   const due = (purchase.totals?.gross_cents ?? 0) - (purchase.paid_cents ?? 0);
   return {
     edit: may('edit', s === 'requested' && actor),
-    decide: may('approve', s === 'requested' && approver),
+    decide: may('approve', s === 'requested' && approver && purchase.requested_by !== me.id),
     order: may('order', s === 'approved' && actor),
     receive: may(
       'receive',

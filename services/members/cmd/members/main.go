@@ -20,6 +20,7 @@ import (
 	"github.com/Atelier-Epita/intranet/services/members/internal/login"
 	"github.com/Atelier-Epita/intranet/services/members/internal/member"
 	"github.com/Atelier-Epita/intranet/services/members/internal/membership"
+	"github.com/Atelier-Epita/intranet/services/members/internal/owndata"
 	"github.com/Atelier-Epita/intranet/services/members/internal/provision"
 	"github.com/Atelier-Epita/intranet/services/members/internal/store"
 	"github.com/Atelier-Epita/intranet/services/members/internal/training"
@@ -83,15 +84,18 @@ func run(ctx context.Context) error {
 	if err := ms.Seed(ctx); err != nil {
 		return err
 	}
+	keys := cryptox.NewKeyring(app.DB, kek)
 	mem := &member.Service{
-		Store: st, Keys: cryptox.NewKeyring(app.DB, kek), Workspace: ws, Directory: dir, Membership: ms,
-		Domain: cfg.Google.Domain, PurgeDelay: cfg.PurgeDelay, DefaultStatus: cfg.DefaultStatus, Log: log,
+		Store: st, Keys: keys, Workspace: ws, Directory: dir, Membership: ms,
+		Domain: cfg.Google.Domain, PurgeDelay: cfg.PurgeDelay, ProvisioningTTL: cfg.ProvisioningTTL,
+		DefaultStatus: cfg.DefaultStatus, Log: log,
 	}
 	docs := &agreement.Service{Store: st, Members: mem, Files: svcclient.NewFiles(cfg.FilesURL, agreement.MaxPDFBytes),
 		Signing: signing.New(cfg.SignaturesURL, store.Service, signer), Redirect: cfg.SignedRedirect, Log: log}
 	(&api.Handler{
 		Members: mem, Membership: ms, Trainings: &training.Service{Store: st}, Documents: docs,
 		History: &history.Service{Sources: history.Sources(st)}, Authz: authzclient.New(cfg.AuthzURL),
+		OwnData: owndata.New(cfg.OwnData, log),
 	}).Register(app.Server.Engine)
 
 	app.Consume("members", []string{history.AssignmentTopic}, history.Handler(st.RoleHistory, log))
@@ -100,6 +104,9 @@ func run(ctx context.Context) error {
 		signing.Handler(map[string]func(context.Context, signing.Envelope) error{agreement.EnvelopeKind: docs.Apply}, log))
 	app.Consume("members-documents", []string{agreement.MemberTopic}, agreement.ErasureHandler(docs, log))
 	app.Every("members-purge", cfg.PurgeInterval, "members purged", mem.PurgeDue)
+	app.Every("members-provisioning-expiry", cfg.PurgeInterval, "abandoned provisionings removed", mem.ExpireProvisionings)
+	app.Every("members-event-scrub", cfg.PurgeInterval, "account IDs removed from events", mem.ScrubEvents)
+	app.Every("members-rewrap", cryptox.RewrapInterval, "data keys rewrapped", keys.Rewrap)
 	app.Every("members-renewal", cfg.RenewalInterval, "membership terms renewed", ms.Renew)
 	return app.Run(ctx)
 }

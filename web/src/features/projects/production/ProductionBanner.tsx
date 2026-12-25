@@ -42,7 +42,7 @@ export function ProductionBanner({ project, data }: { project: string; data: Pro
           {canSync ? (
             <Button
               size="sm"
-              className="mt-2 max-w-full whitespace-normal text-left"
+              className="mt-2 max-w-full text-left whitespace-normal"
               iconLeading={RefreshCw01}
               isLoading={sync.isPending}
               showTextWhileLoading

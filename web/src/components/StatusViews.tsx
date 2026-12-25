@@ -13,7 +13,7 @@ export function NotFound() {
   return (
     <main id="main" tabIndex={-1} className={`${WRAP} outline-hidden`} data-ui>
       <FeaturedIcon icon={SearchLg} color="gray" theme="modern" size="lg" />
-      <h1 className="font-semibold text-display-xs text-primary">{t('common.notFoundTitle')}</h1>
+      <h1 className="text-display-xs text-primary font-semibold">{t('common.notFoundTitle')}</h1>
       <p className="text-md text-tertiary">{t('common.notFoundBody')}</p>
       <Link to="/" className={ACTION}>
         {t('common.backHome')}
@@ -28,7 +28,7 @@ export function ErrorView({ reset }: { reset?: () => void }) {
   return (
     <div role="alert" className={WRAP} data-ui>
       <FeaturedIcon icon={AlertCircle} color="error" theme="light" size="lg" />
-      <h1 className="font-semibold text-display-xs text-primary">{t('common.errorTitle')}</h1>
+      <h1 className="text-display-xs text-primary font-semibold">{t('common.errorTitle')}</h1>
       <p className="text-md text-tertiary">{t('common.errorBody')}</p>
       {reset && (
         <button type="button" className={ACTION} onClick={reset}>

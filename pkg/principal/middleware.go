@@ -1,11 +1,15 @@
 package principal
 
 import (
+	"errors"
+
 	"github.com/gin-gonic/gin"
 
 	"github.com/Atelier-Epita/intranet/pkg/httpx"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 )
+
+var errDelegated = errors.New("principal: delegated tokens are for authz lookups only")
 
 // Middleware verifies the principal header and stores the principal in the request context.
 // Requests without header are anonymous; invalid tokens are rejected.
@@ -14,7 +18,11 @@ func Middleware(v *Verifier) gin.HandlerFunc {
 		p := Anonymous(c.ClientIP(), c.GetHeader("X-Request-Id"))
 		if tok := c.GetHeader(Header); tok != "" {
 			var err error
-			if p, err = v.Verify(tok); err != nil {
+			p, err = v.Verify(tok)
+			if err == nil && p.Kind == KindDelegated {
+				err = errDelegated
+			}
+			if err != nil {
 				httpx.Fail(c, problem.Unauthorized("invalid principal token").Wrap(err))
 				return
 			}

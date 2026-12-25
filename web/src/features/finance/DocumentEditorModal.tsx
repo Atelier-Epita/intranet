@@ -100,7 +100,7 @@ function EditorForm({
         />
       }
     >
-      <div className="grid @md:grid-cols-2 gap-4">
+      <div className="grid gap-4 @md:grid-cols-2">
         {!doc && <SiteField defaultToMember {...field('site_id')} isRequired />}
         <PartyPicker
           party="customers"

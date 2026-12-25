@@ -109,7 +109,7 @@ function ApprovalSection({ sheet }: { sheet: Sheet }) {
           {t('borrowing.cancel')}
         </Button>
       </ActionBar>
-      {!canApprove && <p className="text-sm text-tertiary">{t('borrowing.approval.waiting')}</p>}
+      {!canApprove && <p className="text-tertiary text-sm">{t('borrowing.approval.waiting')}</p>}
       {approve.isError && <ProblemAlert error={approve.error} />}
       {cancel.isError && <ProblemAlert error={cancel.error} />}
     </PanelSection>

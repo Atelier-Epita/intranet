@@ -59,7 +59,7 @@ export function AssignModal({ roleId, onClose, onAssigned }: AssignModalProps) {
           {picked.map((m) => (
             <li
               key={m.id}
-              className="flex items-center gap-1 rounded-full bg-secondary py-1 pr-1 pl-3 text-primary text-sm ring-1 ring-secondary"
+              className="bg-secondary text-primary ring-secondary flex items-center gap-1 rounded-full py-1 pr-1 pl-3 text-sm ring-1"
             >
               {memberName(m)}
               <ButtonUtility

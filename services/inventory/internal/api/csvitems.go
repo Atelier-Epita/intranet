@@ -190,6 +190,10 @@ func (h *Handler) exportCSV(c *gin.Context, name string, cols []itemColumn, kind
 		httpx.Fail(c, problem.Validation(map[string]string{"kind": "oneof"}))
 		return
 	}
+	v, ok := h.sees(c)
+	if !ok {
+		return
+	}
 	ctx := c.Request.Context()
 	if err := h.auditExport(ctx, "inventory.item.export", item.ARN(arn.Wildcard, arn.Wildcard).String()); err != nil {
 		httpx.Fail(c, err)
@@ -201,7 +205,7 @@ func (h *Handler) exportCSV(c *gin.Context, name string, cols []itemColumn, kind
 	}
 	paths := map[string]string{}
 	err = h.Items.Each(ctx, f, func(it item.Item) error {
-		return out.Write(itemRow{Item: it, Place: h.locationNames(ctx, paths, it.LocationID)})
+		return out.Write(itemRow{Item: v.item(it), Place: h.locationNames(ctx, paths, it.LocationID)})
 	})
 	if err == nil {
 		err = out.Close()

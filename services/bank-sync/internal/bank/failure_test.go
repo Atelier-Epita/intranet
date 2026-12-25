@@ -21,18 +21,18 @@ type flakyKeys struct {
 	seal, open, shred bool
 }
 
-func (k flakyKeys) SealString(ctx context.Context, subject, s string) (string, error) {
+func (k flakyKeys) SealField(ctx context.Context, subject, field, s string) (string, error) {
 	if k.seal {
 		return "", errDown
 	}
-	return k.Keyring.SealString(ctx, subject, s)
+	return k.Keyring.SealField(ctx, subject, field, s)
 }
 
-func (k flakyKeys) OpenString(ctx context.Context, subject, sealed string) (string, error) {
+func (k flakyKeys) OpenField(ctx context.Context, subject, field, sealed string) (string, error) {
 	if k.open {
 		return "", errDown
 	}
-	return k.Keyring.OpenString(ctx, subject, sealed)
+	return k.Keyring.OpenField(ctx, subject, field, sealed)
 }
 
 func (k flakyKeys) Shred(ctx context.Context, subject string) error {

@@ -102,6 +102,9 @@ func (s *Service) Erase(ctx context.Context, id string, forced bool) (View, erro
 	if err := s.Keys.Shred(ctx, id); err != nil {
 		return View{}, problem.Unavailable("keyring unavailable").Wrap(err)
 	}
+	if err := s.eraseProvisionings(ctx, m); err != nil {
+		return View{}, unavailable(err)
+	}
 	now := s.Now.Now()
 	deleted := m.DeletedAt
 	if deleted == nil {

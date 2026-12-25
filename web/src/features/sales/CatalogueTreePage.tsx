@@ -220,7 +220,7 @@ export function CatalogueTreePage() {
                 <ProblemAlert error={found.error} onRetry={() => found.refetch()} />
               ) : null}
               {found.data?.next_cursor && (
-                <p className="mb-2 text-sm text-tertiary">
+                <p className="text-tertiary mb-2 text-sm">
                   {t('sales.catalogue.partial', { count: RESULTS })}
                 </p>
               )}
@@ -300,8 +300,8 @@ function CatalogueRow({ node }: { node: CatalogueNode }) {
   if (node.data.kind === 'product') return <ProductRow product={node.data.product} />;
   return (
     <>
-      <Folder className="size-4 shrink-0 text-fg-quaternary max-sm:hidden" aria-hidden="true" />
-      <span className="min-w-0 flex-1 truncate font-semibold text-primary text-sm">
+      <Folder className="text-fg-quaternary size-4 shrink-0 max-sm:hidden" aria-hidden="true" />
+      <span className="text-primary min-w-0 flex-1 truncate text-sm font-semibold">
         {node.label}
       </span>
     </>
@@ -313,10 +313,10 @@ function ProductRow({ product: p }: { product: Product }) {
   return (
     <>
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate font-medium text-primary text-sm">{p.name}</span>
-        {p.sku && <code className="truncate text-tertiary text-xs">{p.sku}</code>}
+        <span className="text-primary truncate text-sm font-medium">{p.name}</span>
+        {p.sku && <code className="text-tertiary truncate text-xs">{p.sku}</code>}
       </span>
-      <span className="shrink-0 text-secondary text-sm tabular-nums">
+      <span className="text-secondary shrink-0 text-sm tabular-nums">
         <ProductPrice product={p} />
       </span>
       <StatusBadge tone={p.active ? 'success' : 'gray'} className="shrink-0 max-sm:hidden">

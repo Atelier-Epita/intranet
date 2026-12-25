@@ -8,7 +8,7 @@ info:
 
     Providers: `wise` (Wise Platform API with a read-only API token), `enablebanking` (PSD2 aggregator
     covering LCL, consent redirect flow) and `mock` (deterministic fake data). Enabled providers come from
-    `BANK_PROVIDERS`.
+    `BANK_PROVIDERS`; `mock` is refused in production.
 
     Connection flow: token providers (`wise`, `mock` without institution) are `active` at once. Redirect
     providers (`enablebanking`, `mock` with an institution) answer `pending` with an `auth_url`; the bank
@@ -29,7 +29,7 @@ info:
     unreadable resources answer 404. Every read is audited.
 
     Events: `bank.transaction.v1` (`bank.transaction.imported` with `transaction_id`, `account_id`,
-    `site_id`, `amount_cents`, `currency`, `booking_date`, `counterparty`, `remittance`) and
+    `site_id`, `amount_cents`, `currency`, `booking_date` and `texts`, the encrypted counterparty and remittance) and
     `bank.connection.v1` (`created`, `authorized`, `consent_expiring` once `BANK_CONSENT_NOTICE` before the
     consent end, `consent_expired`, `deleted`; IDs, provider, status and expiry only).
 servers:

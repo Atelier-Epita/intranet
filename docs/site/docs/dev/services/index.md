@@ -10,7 +10,7 @@ description: Role, ports, storage and dependencies of every service.
 | [gateway](./gateway.md) | Public entry point: sessions, API keys, rate limits, routing | 8080 | 9090 | Valkey | authz, Keycloak, every routed service |
 | [authz](./authz.md) | Permissions, roles, API keys, second factors, settings | 8081 | 9090 | MongoDB, Permify | Keycloak |
 | [members](./members.md) | Profiles, account creation, terms, trainings | 8082 | 9090 | MongoDB | Google Workspace, Keycloak, files, signatures |
-| [audit](./audit.md) | Audit log and its query API | 8083 | 9090 | immudb | – |
+| [audit](./audit.md) | Audit log and its query API | 8083 | 9090 | immudb, MongoDB | – |
 | [files](./files.md) | Attachments of every module | 8084 | 9184 | MongoDB, S3 | the service owning each file |
 | [inventory](./inventory.md) | Items, stock, locations, maintenance, issues, labels | 8085 | 9185 | MongoDB | – |
 | [events](./events.md) | Calendar, public feeds, Google Calendar | 8086 | 9186 | MongoDB | Google Calendar |

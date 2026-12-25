@@ -30,7 +30,7 @@ export function OverviewTab({ project, onDeleted }: { project: Project; onDelete
   return (
     <div className="flex flex-col gap-6">
       {project.description && (
-        <p className="whitespace-pre-wrap text-secondary text-sm">{project.description}</p>
+        <p className="text-secondary text-sm whitespace-pre-wrap">{project.description}</p>
       )}
       <Provisioning project={project} />
       <Columns
@@ -41,7 +41,7 @@ export function OverviewTab({ project, onDeleted }: { project: Project; onDelete
           </>
         }
       >
-        <dl className="divide-y divide-secondary">
+        <dl className="divide-secondary divide-y">
           <Row label={t('projects.fields.site')}>{siteName(project.site_id)}</Row>
           <Row label={t('projects.fields.owner')}>
             <MemberName id={project.owner_id} erased={project.owner_erased} />
@@ -95,7 +95,7 @@ function Provisioning({ project }: { project: Project }) {
   return (
     <div
       role="status"
-      className="flex flex-col gap-3 rounded-xl bg-warning-primary p-4 text-sm text-warning-primary ring-1 ring-warning-secondary"
+      className="bg-warning-primary text-warning-primary ring-warning-secondary flex flex-col gap-3 rounded-xl p-4 text-sm ring-1"
     >
       <p>{t('projects.provisioning.pending')}</p>
       {capable(project, 'update') && (
@@ -140,7 +140,7 @@ function StatusActions({ project }: { project: Project }) {
 
   return (
     <section aria-labelledby="project-status-title" className="flex flex-col gap-3">
-      <h3 id="project-status-title" className="font-semibold text-md text-primary">
+      <h3 id="project-status-title" className="text-md text-primary font-semibold">
         {t('projects.statusTitle')}
       </h3>
       <ActionRow>
@@ -189,7 +189,7 @@ function Admin({ project, onDeleted }: { project: Project; onDeleted: () => void
   }
 
   return (
-    <div className="flex flex-col gap-3 border-secondary border-t pt-4">
+    <div className="border-secondary flex flex-col gap-3 border-t pt-4">
       <ActionBar>
         {capable(project, 'update') && (
           <Button

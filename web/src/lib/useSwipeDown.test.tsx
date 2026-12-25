@@ -38,7 +38,7 @@ describe('useSwipeDown', () => {
     const onClose = vi.fn();
     render(<Sheet onClose={onClose} />);
     swipe(screen.getByText('Text'), [5, 200], false);
-    expect(screen.getByTestId('sheet').style.translate).toBe('0 200px');
+    expect(screen.getByTestId('sheet').style.translate).toBe('0px 200px');
     expect(onClose).not.toHaveBeenCalled();
     fireEvent.touchEnd(screen.getByText('Text'), { touches: [] });
     expect(onClose).toHaveBeenCalledOnce();

@@ -26,7 +26,7 @@ type testAPI struct {
 }
 
 // newAPI grants every permission to admin. The user suffix "+" adds a recent passkey validation to
-// the testkit ones.
+// the testkit ones; "svc:<name>" is a service.
 func newAPI(t *testing.T) *testAPI {
 	t.Helper()
 	x := &testAPI{t: t, env: testenv.New(t), authz: testkit.NewAuthz(PermReadAll)}
@@ -43,6 +43,9 @@ func newAPI(t *testing.T) *testAPI {
 		MaxPhotoBytes: testenv.MaxPhotoBytes, Now: x.env.Clock.Now}
 	x.API = testkit.NewAPI(t, h.Register)
 	x.User = func(user string) principal.Principal {
+		if name, ok := strings.CutPrefix(user, "svc:"); ok {
+			return principal.Principal{ID: name, Kind: principal.KindService}
+		}
 		id, steppedUp := strings.CutSuffix(user, "+")
 		p := testkit.User(id)
 		if steppedUp {

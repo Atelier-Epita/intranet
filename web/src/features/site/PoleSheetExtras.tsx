@@ -13,7 +13,7 @@ export function PoleActions({ pole }: { pole: Pole }) {
   const actions = t(`site.can.${pole}`, { returnObjects: true }) as string[];
   return (
     <div className="sheet-actions lg:hidden">
-      <h3 className="font-bold text-ink text-sm">{t('site.canTitle')}</h3>
+      <h3 className="text-ink text-sm font-bold">{t('site.canTitle')}</h3>
       <ul>
         {actions.map((action) => (
           <li key={action}>{action}</li>

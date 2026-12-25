@@ -22,28 +22,44 @@ type Request struct {
 	Owner arn.ARN
 	// Parents are the parents given by the uploader, unverified.
 	Parents []string
-	Write   bool
+	// Write is set for uploads and deletions.
+	Write bool
+	// Delete is the file to delete, nil for the other actions.
+	Delete *File
+}
+
+// File is a file about to be deleted.
+type File struct {
+	ID         string `json:"id"`
+	Purpose    string `json:"purpose"`
+	UploadedBy string `json:"uploaded_by"`
 }
 
 // Register mounts POST /internal/v1/attachments/authorize (never routed by the gateway), which
 // answers 204 when authorize returns nil. Owners that are not a top-level resource of service are
-// refused before authorize is called.
+// refused before authorize is called. The files service only asks about deletions for the owner types that
+// decide them; an authorize ignoring Delete handles them as writes.
 func Register(r gin.IRouter, service string, authorize func(ctx context.Context, req Request) error) {
 	r.POST("/internal/v1/attachments/authorize", principal.RequireAuth(), func(c *gin.Context) {
 		var in struct {
 			Owner   string   `json:"owner" binding:"required,max=256"`
 			Parents []string `json:"parents" binding:"max=8"`
-			Action  string   `json:"action" binding:"required,oneof=read write"`
+			Action  string   `json:"action" binding:"required,oneof=read write delete"`
+			File    *File    `json:"file" binding:"required_if=Action delete"`
 		}
 		if !httpx.BindJSON(c, &in) {
 			return
 		}
-		o, err := arn.Parse(in.Owner)
-		if err != nil || o.Service != service || len(o.Path) != 1 {
+		owner, err := arn.Parse(in.Owner)
+		if err != nil || owner.Service != service || len(owner.Path) != 1 {
 			httpx.Fail(c, ErrUnknownOwner)
 			return
 		}
-		httpx.NoContent(c, authorize(c.Request.Context(), Request{Owner: o, Parents: in.Parents, Write: in.Action == "write"}))
+		req := Request{Owner: owner, Parents: in.Parents, Write: in.Action != "read"}
+		if in.Action == "delete" {
+			req.Delete = in.File
+		}
+		httpx.NoContent(c, authorize(c.Request.Context(), req))
 	})
 }
 

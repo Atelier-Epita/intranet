@@ -1,8 +1,10 @@
 package api
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 
@@ -138,6 +140,27 @@ func TestAccountsAndTransactions(t *testing.T) {
 	x.authz.Fail = true
 	x.Expect(x.Call(http.MethodGet, "/v1/bank/transactions", reader, nil), http.StatusServiceUnavailable, nil)
 	x.Expect(x.Call(http.MethodGet, "/v1/bank/accounts", reader, nil), http.StatusServiceUnavailable, nil)
+}
+
+// TestListAuditHoldsNoFreeText: any member may call the lists, so their filters must not reach the audit log.
+func TestListAuditHoldsNoFreeText(t *testing.T) {
+	x := newHarness(t)
+	const text = "forged%20entry"
+	id := "01M4B54TZCHB99WWN4Z6EG29Y4"
+	for _, q := range []string{"accounts?connection=" + text, "accounts?connection=" + id, "transactions?account=" + text,
+		"connections?status=" + text} {
+		x.Expect(x.Call(http.MethodGet, "/v1/bank/"+q, stranger, nil), http.StatusOK, nil)
+	}
+	x.authz.Grant(reader, PermRead, all)
+	x.Expect(x.Call(http.MethodGet, "/v1/bank/accounts?site="+text, reader, nil), http.StatusOK, nil)
+	recs := slices.Concat(x.env.Audits(t, "bank.account.list"), x.env.Audits(t, "bank.transaction.list"), x.env.Audits(t, "bank.connection.list"))
+	if len(recs) != 5 {
+		t.Fatalf("%d records", len(recs))
+	}
+	raw, err := json.Marshal(recs)
+	if err != nil || strings.Contains(string(raw), "forged") || !strings.Contains(string(raw), id) {
+		t.Fatalf("audit %s %v", raw, err)
+	}
 }
 
 func TestStoreDown(t *testing.T) {

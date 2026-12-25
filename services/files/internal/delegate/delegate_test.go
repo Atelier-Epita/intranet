@@ -33,13 +33,13 @@ func TestAuthorize(t *testing.T) {
 	}))
 	defer srv.Close()
 	c := New(map[string]string{"borrowing": srv.URL}, time.Second)
-	if err := c.Authorize(ctx(), "borrowing", owner, nil, true); err != nil {
+	if err := c.Authorize(ctx(), "borrowing", owner, nil, ActionWrite, &File{Purpose: "photo"}); err != nil {
 		t.Fatal(err)
 	}
 	if got.Owner != owner || got.Action != ActionWrite {
 		t.Fatalf("request: %+v", got)
 	}
-	if err := c.Authorize(ctx(), "borrowing", owner, []string{"p"}, false); err != nil || got.Action != ActionRead || got.Parents[0] != "p" {
+	if err := c.Authorize(ctx(), "borrowing", owner, []string{"p"}, ActionRead, nil); err != nil || got.Action != ActionRead || got.Parents[0] != "p" {
 		t.Fatalf("read: %v %+v", err, got)
 	}
 	for s, want := range map[int]int{
@@ -47,11 +47,11 @@ func TestAuthorize(t *testing.T) {
 		http.StatusInternalServerError: 503, http.StatusOK: 503, http.StatusBadRequest: 503,
 	} {
 		status = s
-		if err := c.Authorize(ctx(), "borrowing", owner, nil, false); problem.From(err).Status != want {
+		if err := c.Authorize(ctx(), "borrowing", owner, nil, ActionRead, nil); problem.From(err).Status != want {
 			t.Fatalf("status %d: %v", s, err)
 		}
 	}
-	if err := c.Authorize(ctx(), "inventory", owner, nil, false); problem.From(err).Status != 403 {
+	if err := c.Authorize(ctx(), "inventory", owner, nil, ActionRead, nil); problem.From(err).Status != 403 {
 		t.Fatalf("unconfigured: %v", err)
 	}
 }
@@ -62,11 +62,11 @@ func TestAuthorizeUnavailable(t *testing.T) {
 	defer srv.Close()
 	defer close(block)
 	c := New(map[string]string{"borrowing": srv.URL}, 50*time.Millisecond)
-	if err := c.Authorize(ctx(), "borrowing", owner, nil, false); problem.From(err).Status != 503 {
+	if err := c.Authorize(ctx(), "borrowing", owner, nil, ActionRead, nil); problem.From(err).Status != 503 {
 		t.Fatalf("timeout: %v", err)
 	}
 	c = New(map[string]string{"borrowing": "http://bad host"}, time.Second)
-	if err := c.Authorize(ctx(), "borrowing", owner, nil, false); problem.From(err).Status != 500 {
+	if err := c.Authorize(ctx(), "borrowing", owner, nil, ActionRead, nil); problem.From(err).Status != 500 {
 		t.Fatalf("bad url: %v", err)
 	}
 }

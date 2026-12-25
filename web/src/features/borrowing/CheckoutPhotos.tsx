@@ -60,7 +60,7 @@ export function DetectionList({
   const { t } = useTranslation();
   if (detection.suggestions.length === 0 && detection.unresolved.length === 0) {
     return (
-      <p className="text-sm text-tertiary" role="status">
+      <p className="text-tertiary text-sm" role="status">
         {t('borrowing.detect.none')}
       </p>
     );
@@ -68,7 +68,7 @@ export function DetectionList({
   return (
     <div role="status" className="flex flex-col gap-2">
       <ul
-        className="divide-y divide-secondary overflow-hidden rounded-xl ring-1 ring-secondary"
+        className="divide-secondary ring-secondary divide-y overflow-hidden rounded-xl ring-1"
         aria-label={t('borrowing.detect.title')}
       >
         {detection.suggestions.map((s) => (
@@ -77,7 +77,7 @@ export function DetectionList({
             className="flex flex-wrap items-center gap-2 px-3 py-2"
           >
             <span className="min-w-0 flex-1 text-sm">
-              <span className="font-medium text-primary">{s.name}</span>{' '}
+              <span className="text-primary font-medium">{s.name}</span>{' '}
               {s.short_code && <code className="text-tertiary text-xs">{s.short_code}</code>}
             </span>
             {!s.available && !s.on_sheet && (
@@ -93,7 +93,7 @@ export function DetectionList({
         ))}
       </ul>
       {detection.unresolved.length > 0 && (
-        <p className="text-sm text-tertiary">
+        <p className="text-tertiary text-sm">
           {t('borrowing.detect.unresolved', { codes: detection.unresolved.join(', ') })}
         </p>
       )}
@@ -109,7 +109,7 @@ export function CheckoutPhotos({ sheet, flow }: { sheet: Sheet; flow: CheckoutFl
 
   return (
     <PanelSection title={t('borrowing.photos.checkout')}>
-      <p className="text-sm text-tertiary">{t('borrowing.photos.checkoutHint')}</p>
+      <p className="text-tertiary text-sm">{t('borrowing.photos.checkoutHint')}</p>
       <PhotoGallery
         fileIds={ids}
         alt={t('borrowing.photos.checkoutAlt')}
@@ -126,7 +126,7 @@ export function CheckoutPhotos({ sheet, flow }: { sheet: Sheet; flow: CheckoutFl
         onCapture={flow.capture}
       />
       {(upload.isPending || detect.isPending) && (
-        <p role="status" className="text-sm text-tertiary">
+        <p role="status" className="text-tertiary text-sm">
           {t('borrowing.photos.processing')}
         </p>
       )}

@@ -95,7 +95,7 @@ export function ResizeHandle({
     >
       <span
         aria-hidden="true"
-        className="h-10 w-1 rounded-full bg-quaternary transition-colors group-hover/resize:bg-brand-500 group-focus-visible/resize:bg-brand-500 group-focus-visible/resize:outline-2 group-focus-visible/resize:outline-focus-ring group-active/resize:bg-brand-500"
+        className="bg-quaternary group-hover/resize:bg-brand-500 group-focus-visible/resize:bg-brand-500 group-focus-visible/resize:outline-focus-ring group-active/resize:bg-brand-500 h-10 w-1 rounded-full transition-colors group-focus-visible/resize:outline-2"
       />
     </div>
   );

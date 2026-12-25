@@ -248,7 +248,7 @@ paths:
         The zip archive holds `main.typ` and the files it uses (images, fonts): 5 MB at most, 20 MB unpacked, 100 files.
         It is checked on sample quotes first; 422 `template_invalid` gives the Typst error in `detail`. New quotes
         use it at once; a sent quote keeps the version it was sent with.
-      x-permission: finance.template.manage
+      x-permission: finance.template.manage (sensitive)
       requestBody:
         required: true
         content:
@@ -306,7 +306,7 @@ paths:
       tags: [quote-templates]
       operationId: restoreQuoteTemplate
       summary: Use a version again for new quotes
-      x-permission: finance.template.manage
+      x-permission: finance.template.manage (sensitive)
       responses:
         '200': {description: Current version, content: {application/json: {schema: {$ref: '#/components/schemas/QuoteTemplate'}}}}
         default: {$ref: '#/components/responses/Problem'}
@@ -490,8 +490,9 @@ paths:
       tags: [invoices]
       operationId: issueInvoice
       summary: Issue a draft (gap-free number, frozen identities, sales entry, PDF archiving)
-      description: '409 `seller_incomplete` when the organisation legal name, SIRET, address or, to charge VAT, the finance VAT number is missing; 409 `credit_exceeds_invoice` for a credit note above what is left to credit; 422 with the codes of the blocking checks of the buyer (see `checks`).'
+      description: '409 `seller_incomplete` when the organisation legal name, SIRET, address or, to charge VAT, the finance VAT number is missing; 409 `credit_exceeds_invoice` for a credit note above what is left to credit; 422 with the codes of the blocking checks of the buyer (see `checks`); 409 `concurrent_modification` when the draft is no longer the version sent; 409 `fiscal_year_closed`.'
       x-permission: finance.invoice.issue (sensitive)
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [version], properties: {version: {type: integer, format: int64, description: Version of the draft the caller reviewed}}}}}}
       responses:
         '200': {$ref: '#/components/responses/Invoice'}
         default: {$ref: '#/components/responses/Problem'}
@@ -792,7 +793,7 @@ paths:
       tags: [purchases]
       operationId: approvePurchase
       summary: Approve a purchase request
-      x-permission: finance.purchase.approve (sensitive)
+      x-permission: finance.purchase.approve, not the requester
       requestBody: {$ref: '#/components/requestBodies/Decision'}
       responses:
         '200': {$ref: '#/components/responses/Purchase'}
@@ -803,7 +804,7 @@ paths:
       tags: [purchases]
       operationId: refusePurchase
       summary: Refuse a purchase request
-      x-permission: finance.purchase.approve (sensitive)
+      x-permission: finance.purchase.approve, not the requester
       requestBody: {$ref: '#/components/requestBodies/Decision'}
       responses:
         '200': {$ref: '#/components/responses/Purchase'}
@@ -1041,12 +1042,32 @@ paths:
       responses:
         '200': {description: Page of entries, content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/JournalEntry'}}, next_cursor: {type: string}}}}}}
         default: {$ref: '#/components/responses/Problem'}
+  /v1/finance/journal/closing:
+    get:
+      tags: [accounting]
+      operationId: getJournalClosing
+      summary: State of a fiscal year of a site
+      x-permission: finance.export.run (site)
+      parameters: [{$ref: '#/components/parameters/siteRequired'}, {$ref: '#/components/parameters/year'}]
+      responses:
+        '200': {description: State of the year, content: {application/json: {schema: {$ref: '#/components/schemas/JournalClosing'}}}}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      tags: [accounting]
+      operationId: closeJournal
+      summary: Close a fiscal year for good
+      description: The year must have ended (409 `fiscal_year_not_ended`). A closed year takes no more entries, 409 `fiscal_year_closed` on every write dated in it.
+      x-permission: finance.journal.close (site, sensitive)
+      parameters: [{$ref: '#/components/parameters/siteRequired'}, {$ref: '#/components/parameters/year'}]
+      responses:
+        '200': {description: Closed year, content: {application/json: {schema: {$ref: '#/components/schemas/JournalClosing'}}}}
+        default: {$ref: '#/components/responses/Problem'}
   /v1/finance/exports/fec:
     get:
       tags: [accounting]
       operationId: exportFEC
       summary: FEC file of a site and fiscal year (audited)
-      description: 18 columns, tab separated, CRLF records, ISO-8859-15, file name `<SIREN>FEC<closing date>.txt`. Header `X-Entry-Count` gives the number of entries.
+      description: 18 columns, tab separated, CRLF records, ISO-8859-15, file name `<SIREN>FEC<closing date>.txt`. Header `X-Entry-Count` gives the number of entries. `ValidDate` is the day an entry was posted.
       x-permission: finance.export.run (site, sensitive)
       parameters: [{$ref: '#/components/parameters/siteRequired'}, {$ref: '#/components/parameters/year'}]
       responses:
@@ -1061,10 +1082,58 @@ paths:
         Called by the files service. Expense claims (`atl:finance:<site>:expense/<id>`): read = requester or
         `finance.expense.approve`; write = requester while the claim is draft or submitted, otherwise an
         approver. Purchases (`atl:finance:<site>:purchase/<id>`): read = requester or `finance.purchase.read`;
-        write = requester until paid or cancelled, otherwise `finance.purchase.approve`.
-      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [owner, action], properties: {owner: {type: string}, parents: {type: array, items: {type: string}}, action: {type: string, enum: [read, write]}}}}}}
+        write = requester until paid or cancelled, otherwise `finance.purchase.approve`. Quotes and invoices: read
+        and update permissions on their project. Once a document is final (quote sent, invoice issued, claim
+        approved, purchase invoiced), only services delete its files or add one with an archive purpose; a write
+        without `file.purpose` counts as one.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [owner, action], properties: {owner: {type: string}, parents: {type: array, items: {type: string}}, action: {type: string, enum: [read, write, delete]}, file: {type: object, properties: {id: {type: string}, purpose: {type: string}, uploaded_by: {type: string}}}}}}}}
       responses:
         '204': {description: Allowed}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/finance/me/customers:
+    get:
+      tags: [customers]
+      operationId: listMyCustomers
+      summary: List the customer records linked to the caller, ascending by ID
+      description: |
+        Signed-in users only (no permission), never an API key. Deleted records are listed until they are erased. The notes are not given, only
+        `has_notes`; `emails` and `phone` are absent for a company or a public body.
+      security:
+        - session: []
+      parameters:
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/cursor'
+      responses:
+        '200':
+          description: A page
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, kind, name, address, has_notes, created_at, updated_at]
+                      properties:
+                        id: {type: string}
+                        kind: {type: string, enum: [company, individual, public_body]}
+                        name: {type: string}
+                        siren: {type: string}
+                        siret: {type: string}
+                        vat_number: {type: string}
+                        address: {$ref: '#/components/schemas/Address'}
+                        emails: {type: array, items: {type: string}}
+                        phone: {type: string}
+                        payment_terms_days: {type: integer}
+                        has_notes: {type: boolean}
+                        created_at: {type: string, format: date-time}
+                        updated_at: {type: string, format: date-time}
+                        deleted_at: {type: string, format: date-time}
+                  next_cursor: {type: string}
+        '403': {$ref: '#/components/responses/Problem'}
         default: {$ref: '#/components/responses/Problem'}
 components:
   securitySchemes:
@@ -1098,7 +1167,7 @@ components:
     PurchaseInput: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/PurchaseInput'}}}}
     ExpenseInput: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ExpenseInput'}}}}
     BudgetInput: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/BudgetInput'}}}}
-    Decision: {required: false, content: {application/json: {schema: {type: object, properties: {comment: {type: string, maxLength: 1000}}}}}}
+    Decision: {required: true, content: {application/json: {schema: {type: object, required: [version], properties: {version: {type: integer, format: int64, description: Version of the document the caller reviewed (409 `concurrent_modification` when it changed)}, comment: {type: string, maxLength: 1000}}}}}}
   responses:
     Problem:
       description: Error (RFC 9457)
@@ -1649,6 +1718,15 @@ components:
               type: object
               description: Amounts excluding VAT
               properties: {committed_cents: {type: integer}, paid_cents: {type: integer}, revenue_cents: {type: integer}, remaining_cents: {type: integer}}
+    JournalClosing:
+      type: object
+      required: [fiscal_year, end_date, closable]
+      properties:
+        fiscal_year: {type: integer}
+        end_date: {type: string, format: date}
+        closable: {type: boolean, description: The year has ended and is not closed}
+        closed_at: {type: string, format: date-time}
+        closed_by: {type: string}
     JournalEntry:
       type: object
       properties:

@@ -70,6 +70,12 @@ func (rr roleRoutes) load(c *gin.Context, perm string) (model.Role, bool) {
 	return r, true
 }
 
+// loadOwn is load for a change of the role or of its members: the caller must hold all the role gives.
+func (rr roleRoutes) loadOwn(c *gin.Context, perm string) (model.Role, bool) {
+	r, ok := rr.load(c, perm)
+	return r, ok && rr.h.mayGive(c, r.Grants)
+}
+
 func (rr roleRoutes) list(c *gin.Context) {
 	limit, after, ok := httpx.PageParams(c)
 	if !ok || !rr.gate(c, "authz.role.read", rolesARN) {
@@ -85,7 +91,7 @@ func (rr roleRoutes) list(c *gin.Context) {
 
 func (rr roleRoutes) create(c *gin.Context) {
 	var in roles.Input
-	if !rr.gate(c, "authz.role.create", rolesARN) || !httpx.BindJSON(c, &in) {
+	if !rr.gate(c, "authz.role.create", rolesARN) || !httpx.BindJSON(c, &in) || !rr.h.mayGive(c, in.Grants) {
 		return
 	}
 	in.Scope, in.ProjectID = model.ScopeGlobal, ""
@@ -104,7 +110,7 @@ func (rr roleRoutes) get(c *gin.Context) {
 
 func (rr roleRoutes) update(c *gin.Context) {
 	var p roles.Patch
-	r, ok := rr.load(c, "authz.role.update")
+	r, ok := rr.loadOwn(c, "authz.role.update")
 	if !ok || !httpx.BindJSON(c, &p) {
 		return
 	}
@@ -116,7 +122,7 @@ func (rr roleRoutes) update(c *gin.Context) {
 }
 
 func (rr roleRoutes) remove(c *gin.Context) {
-	r, ok := rr.load(c, "authz.role.delete")
+	r, ok := rr.loadOwn(c, "authz.role.delete")
 	if !ok {
 		return
 	}
@@ -129,8 +135,8 @@ type grantsBody struct {
 
 func (rr roleRoutes) grants(c *gin.Context) {
 	var b grantsBody
-	r, ok := rr.load(c, "authz.role.update")
-	if !ok || !httpx.BindJSON(c, &b) {
+	r, ok := rr.loadOwn(c, "authz.role.update")
+	if !ok || !httpx.BindJSON(c, &b) || !rr.h.mayGive(c, b.Grants) {
 		return
 	}
 	r, err := rr.h.Roles.ReplaceGrants(c.Request.Context(), r.ID, b.Grants)
@@ -156,7 +162,7 @@ type subjectsBody struct {
 
 func (rr roleRoutes) assign(c *gin.Context) {
 	var b subjectsBody
-	r, ok := rr.load(c, "authz.role.assign")
+	r, ok := rr.loadOwn(c, "authz.role.assign")
 	if !ok || !httpx.BindJSON(c, &b) {
 		return
 	}
@@ -166,7 +172,7 @@ func (rr roleRoutes) assign(c *gin.Context) {
 
 func (rr roleRoutes) unassign(c *gin.Context) {
 	var b subjectsBody
-	r, ok := rr.load(c, "authz.role.assign")
+	r, ok := rr.loadOwn(c, "authz.role.assign")
 	if !ok || !httpx.BindJSON(c, &b) {
 		return
 	}

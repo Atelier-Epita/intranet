@@ -1,8 +1,8 @@
 module github.com/Atelier-Epita/intranet/services/inventory
 
-go 1.27.1
+go 1.27.5
 
 require (
 	github.com/gin-gonic/gin v1.12.0
-	go.mongodb.org/mongo-driver/v2 v2.9.1
+	go.mongodb.org/mongo-driver/v2 v2.11.0
 )

@@ -16,6 +16,8 @@ const (
 )
 
 // ImportedData is the payload of bank.transaction.imported (finance contract: exactly these fields).
+// Texts holds the counterparty and the remittance, which may name people: JSON sealed with the KEK,
+// as "<KEK ID>:<base64>".
 type ImportedData struct {
 	TransactionID string `json:"transaction_id"`
 	AccountID     string `json:"account_id"`
@@ -23,13 +25,12 @@ type ImportedData struct {
 	AmountCents   int64  `json:"amount_cents"`
 	Currency      string `json:"currency"`
 	BookingDate   string `json:"booking_date"`
-	Counterparty  string `json:"counterparty"`
-	Remittance    string `json:"remittance"`
+	Texts         string `json:"texts"`
 }
 
-func imported(t Transaction) ImportedData {
+func imported(t Transaction, texts string) ImportedData {
 	return ImportedData{TransactionID: t.ID, AccountID: t.AccountID, SiteID: t.SiteID, AmountCents: t.AmountCents,
-		Currency: t.Currency, BookingDate: t.BookingDate, Counterparty: t.Counterparty, Remittance: t.Remittance}
+		Currency: t.Currency, BookingDate: t.BookingDate, Texts: texts}
 }
 
 // ConnectionData is the payload of bank.connection.* events (no credentials).

@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"log/slog"
 
 	"golang.org/x/sync/errgroup"
 
@@ -13,6 +14,7 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/service"
 	"github.com/Atelier-Epita/intranet/pkg/telemetry"
+	"github.com/Atelier-Epita/intranet/pkg/tlsx"
 	"github.com/Atelier-Epita/intranet/services/gateway/internal/api"
 	"github.com/Atelier-Epita/intranet/services/gateway/internal/apikey"
 	"github.com/Atelier-Epita/intranet/services/gateway/internal/config"
@@ -27,6 +29,16 @@ import (
 
 func main() { service.Main("gateway", run) }
 
+// warnInsecure logs the settings that weaken a production gateway without preventing it to work.
+func warnInsecure(cfg config.Config, log *slog.Logger) {
+	if len(cfg.TrustedProxies) == 0 {
+		log.Warn("TRUSTED_PROXIES is empty: every visitor has the address of the proxy in the rate limits, the audit and the API key allow-lists")
+	}
+	if !cfg.ValkeyTLS.Enabled {
+		log.Warn("VALKEY_TLS is not set: sessions cross the network in clear")
+	}
+}
+
 // run wires the gateway from env vars and serves until ctx is cancelled.
 func run(ctx context.Context) error {
 	cfg, err := config.Load()
@@ -35,6 +47,12 @@ func run(ctx context.Context) error {
 	}
 	log := logging.New(cfg.Service, cfg.LogLevel)
 
+	if err := service.Prepare(cfg.Common, log); err != nil {
+		return err
+	}
+	if cfg.IsProduction() {
+		warnInsecure(cfg, log)
+	}
 	shutdown, err := telemetry.Setup(ctx, cfg.Common)
 	if err != nil {
 		return err
@@ -45,10 +63,17 @@ func run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	store := kv.Connect(ctx, kv.Options{Addr: cfg.ValkeyAddr, Password: cfg.ValkeyPassword}, log)
+	valkeyTLS, err := tlsx.Client(cfg.ValkeyTLS)
+	if err != nil {
+		return err
+	}
+	store := kv.Connect(ctx, kv.Options{Addr: cfg.ValkeyAddr, Password: cfg.ValkeyPassword, TLS: valkeyTLS}, log)
 	defer store.Close()
 
-	kcfg := kafkax.Config{Brokers: cfg.KafkaBrokers, ClientID: cfg.Service}
+	kcfg, err := kafkax.FromConfig(cfg.Kafka, cfg.Service)
+	if err != nil {
+		return err
+	}
 	producer, err := kafkax.NewProducer(kcfg)
 	if err != nil {
 		return err

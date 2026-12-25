@@ -53,17 +53,17 @@ export function LinesTree<L extends TreeLine>(props: LinesTreeProps<L>) {
             )}
           >
             <span className="flex min-w-0 flex-1 flex-col">
-              <span className={cx('truncate text-primary', current && 'font-semibold')}>
+              <span className={cx('text-primary truncate', current && 'font-semibold')}>
                 {node.label}
                 {current && <span className="sr-only">{` (${t('sales.lines.editing')}) `}</span>}
               </span>
-              <span className="flex flex-wrap items-center gap-x-2 text-tertiary text-xs tabular-nums">
+              <span className="text-tertiary flex flex-wrap items-center gap-x-2 text-xs tabular-nums">
                 {quantity}
                 {state === 'missing' && (
                   <StatusBadge tone="warning">{t('sales.lines.incomplete')}</StatusBadge>
                 )}
                 {state === 'error' && (
-                  <span className="flex items-center gap-1 text-error-primary">
+                  <span className="text-error-primary flex items-center gap-1">
                     <AlertCircle className="size-3.5" aria-hidden="true" />
                     {t('sales.lines.toFix')}
                   </span>
@@ -71,7 +71,7 @@ export function LinesTree<L extends TreeLine>(props: LinesTreeProps<L>) {
               </span>
             </span>
             {amount && (
-              <span className="shrink-0 text-right text-primary tabular-nums">{amount}</span>
+              <span className="text-primary shrink-0 text-right tabular-nums">{amount}</span>
             )}
           </span>
         );

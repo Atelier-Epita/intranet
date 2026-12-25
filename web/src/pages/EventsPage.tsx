@@ -30,12 +30,12 @@ export function EventsPage(props: PublicCalendarProps & { now?: string }) {
         {...props}
         siteName={(id) => settings?.sites.find((site) => site.id === id)?.name}
       />
-      <section className="mt-10 border-paper-line border-t pt-8" aria-labelledby="subscribe-title">
+      <section className="border-paper-line mt-10 border-t pt-8" aria-labelledby="subscribe-title">
         <p className={EYEBROW}>{t('site.subscribeEyebrow')}</p>
-        <h2 id="subscribe-title" className="mt-3 mb-2 font-bold text-2xl text-ink">
+        <h2 id="subscribe-title" className="text-ink mt-3 mb-2 text-2xl font-bold">
           {t('events.subscribeTitle')}
         </h2>
-        <p className="mb-4 max-w-[60ch] text-ink-muted text-sm">{t('events.subscribeLead')}</p>
+        <p className="text-ink-muted mb-4 max-w-[60ch] text-sm">{t('events.subscribeLead')}</p>
         <CalendarSubscribe url={publicCalendarUrl()} />
       </section>
     </div>

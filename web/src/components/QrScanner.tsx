@@ -20,7 +20,7 @@ function CameraViewer({
 }) {
   const { t } = useTranslation();
   return (
-    <div className="flex flex-col gap-3 rounded-xl bg-secondary p-3 ring-1 ring-secondary" data-ui>
+    <div className="bg-secondary ring-secondary flex flex-col gap-3 rounded-xl p-3 ring-1" data-ui>
       <video
         ref={videoRef}
         className="aspect-video max-h-[60vh] w-full rounded-lg bg-black object-contain"
@@ -32,7 +32,7 @@ function CameraViewer({
         <p
           role="status"
           aria-live="polite"
-          className={tone === 'warning' ? 'text-sm text-warning-primary' : 'text-sm text-tertiary'}
+          className={tone === 'warning' ? 'text-warning-primary text-sm' : 'text-tertiary text-sm'}
         >
           {message}
         </p>
@@ -92,7 +92,7 @@ export function QrScanner({ onCode, onPhoto, disabled }: QrScannerProps) {
           </Button>
         </CameraViewer>
       )}
-      {!live && <p className="text-sm text-tertiary">{t('camera.noLiveScan')}</p>}
+      {!live && <p className="text-tertiary text-sm">{t('camera.noLiveScan')}</p>}
       {onPhoto && (!live || failed) && (
         <FilePickButton
           label={t('camera.scanPhoto')}

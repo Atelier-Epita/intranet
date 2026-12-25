@@ -19,13 +19,13 @@ export function LabelPreview({ item, template }: { item: ProductionItem; templat
   const url = useObjectUrl(query.data?.blob);
   if (query.isError) return <ProductionProblem error={query.error} />;
   if (!url) {
-    return <span className="block h-48 w-full animate-pulse rounded-lg bg-secondary" aria-busy />;
+    return <span className="bg-secondary block h-48 w-full animate-pulse rounded-lg" aria-busy />;
   }
   return (
     <img
       src={url}
       alt={t('projects.production.labels.of', { name: itemTitle(item), code: item.code })}
-      className="mx-auto max-h-96 w-auto max-w-full rounded-lg ring-1 ring-secondary"
+      className="ring-secondary mx-auto max-h-96 w-auto max-w-full rounded-lg ring-1"
     />
   );
 }

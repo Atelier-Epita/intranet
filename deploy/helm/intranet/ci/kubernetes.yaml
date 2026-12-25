@@ -1,0 +1,12 @@
+# Cluster without Cilium.
+trustedProxies:
+  public: [10.0.10.0/24]
+  pods: [10.244.0.0/16]
+networkPolicy:
+  cilium:
+    enabled: false
+  kubernetes:
+    enabled: true
+monitoring:
+  serviceMonitor:
+    enabled: true

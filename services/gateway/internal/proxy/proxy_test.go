@@ -1,10 +1,14 @@
 package proxy_test
 
 import (
+	"bytes"
 	"context"
+	"crypto/tls"
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -14,6 +18,8 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/pkg/testkit"
+	"github.com/Atelier-Epita/intranet/pkg/tlsx"
+	"github.com/Atelier-Epita/intranet/pkg/tlsx/tlstest"
 	"github.com/Atelier-Epita/intranet/services/gateway/internal/config"
 	"github.com/Atelier-Epita/intranet/services/gateway/internal/proxy"
 	"github.com/Atelier-Epita/intranet/services/gateway/internal/testutil"
@@ -102,5 +108,59 @@ func TestErrors(t *testing.T) {
 		if w.Code != want || p.Status != want || w.Header().Get("Content-Type") != "application/problem+json" {
 			t.Fatalf("%s: %d %s", path, w.Code, w.Body)
 		}
+	}
+}
+
+// TestErrorLogHidesTokens: the token of a personal calendar never reaches the logs.
+func TestErrorLogHidesTokens(t *testing.T) {
+	down := httptest.NewServer(http.NotFoundHandler())
+	down.Close()
+	routes, err := config.ParseRoutes("/v1/public/calendar=" + down.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var logs bytes.Buffer
+	e := gin.New()
+	e.NoRoute(proxy.New(routes, time.Second, slog.New(slog.NewTextHandler(&logs, nil))).Handler)
+	if w, _ := call(e, "/v1/public/calendar/s3cret.ics"); w.Code != http.StatusBadGateway {
+		t.Fatalf("status %d", w.Code)
+	}
+	if out := logs.String(); strings.Contains(out, "s3cret") || !strings.Contains(out, "/v1/public/calendar/*") {
+		t.Fatalf("logs: %s", out)
+	}
+}
+
+// TestUpstreamCA: https upstreams are verified with INTERNAL_CA_FILE.
+func TestUpstreamCA(t *testing.T) {
+	old := http.DefaultTransport
+	t.Cleanup(func() { http.DefaultTransport = old })
+	http.DefaultTransport = old.(*http.Transport).Clone()
+	f := tlstest.Issue(t, "127.0.0.1")
+	cert, err := tls.LoadX509KeyPair(f.Cert, f.Key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	up := httptest.NewUnstartedServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	up.TLS = &tls.Config{Certificates: []tls.Certificate{cert}}
+	up.StartTLS()
+	defer up.Close()
+	routes, err := config.ParseRoutes("/v1/a=" + up.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	status := func() int {
+		e := gin.New()
+		e.NoRoute(proxy.New(routes, time.Second, testkit.Logger()).Handler)
+		w, _ := call(e, "/v1/a")
+		return w.Code
+	}
+	if got := status(); got != http.StatusBadGateway {
+		t.Fatalf("unknown authority: %d", got)
+	}
+	if err := tlsx.TrustCA(f.CA); err != nil {
+		t.Fatal(err)
+	}
+	if got := status(); got != http.StatusOK {
+		t.Fatalf("trusted authority: %d", got)
 	}
 }

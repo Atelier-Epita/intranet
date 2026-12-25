@@ -60,20 +60,20 @@ export function ProjectRoleCard({ project, role }: { project: Project; role: Rol
   }
 
   return (
-    <details className="group rounded-xl bg-primary shadow-xs ring-1 ring-secondary" data-ui>
-      <summary className="flex cursor-pointer list-none items-center gap-3 rounded-xl px-4 py-3 outline-focus-ring hover:bg-primary_hover focus-visible:outline-2 [&::-webkit-details-marker]:hidden">
+    <details className="group bg-primary ring-secondary rounded-xl shadow-xs ring-1" data-ui>
+      <summary className="outline-focus-ring hover:bg-primary_hover flex cursor-pointer list-none items-center gap-3 rounded-xl px-4 py-3 focus-visible:outline-2 [&::-webkit-details-marker]:hidden">
         <span className="min-w-0 flex-1">
-          <span className="block truncate font-semibold text-primary text-sm">{role.name}</span>
+          <span className="text-primary block truncate text-sm font-semibold">{role.name}</span>
           {role.description && (
-            <span className="block truncate text-sm text-tertiary">{role.description}</span>
+            <span className="text-tertiary block truncate text-sm">{role.description}</span>
           )}
         </span>
         <ChevronDown
-          className="size-5 shrink-0 text-fg-quaternary transition-transform group-open:rotate-180"
+          className="text-fg-quaternary size-5 shrink-0 transition-transform group-open:rotate-180"
           aria-hidden="true"
         />
       </summary>
-      <div className="flex flex-col gap-4 border-secondary border-t px-4 py-4">
+      <div className="border-secondary flex flex-col gap-4 border-t px-4 py-4">
         <ProjectPermissions
           project={project}
           value={perms}
@@ -128,7 +128,7 @@ function RoleMembers({ project, role }: { project: Project; role: Role }) {
 
   return (
     <div className="flex flex-col gap-3">
-      <h4 className="font-semibold text-primary text-sm">{t('projects.members.roleMembers')}</h4>
+      <h4 className="text-primary text-sm font-semibold">{t('projects.members.roleMembers')}</h4>
       {can(Permissions.membersRead) ? (
         <AsyncPicker<Member>
           // Remounted after each assignment so the search field empties.
@@ -145,7 +145,7 @@ function RoleMembers({ project, role }: { project: Project; role: Role }) {
           getDescription={(m) => m.workspace_email}
         />
       ) : (
-        <p className="text-sm text-tertiary">{t('projects.members.noDirectory')}</p>
+        <p className="text-tertiary text-sm">{t('projects.members.noDirectory')}</p>
       )}
       <DataTable
         label={t('projects.members.roleMembers')}

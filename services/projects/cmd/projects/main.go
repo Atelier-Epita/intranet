@@ -57,6 +57,7 @@ func run(ctx context.Context) error {
 
 	app.Consume(consumer.Group, consumer.Topics, consumer.Handler(projects, prod, app.Log))
 	app.Every("projects-provision", cfg.ProvisionInterval, "project roles provisioned", projects.ProvisionDue)
+	app.Every("projects-keys", cfg.ProvisionInterval, "keys of deleted projects revoked", projects.RevokeKeysDue)
 	app.Every("projects-purge", cfg.PurgeInterval, "projects purged", projects.PurgeDue)
 	app.Every("projects-production-import", cfg.ImportInterval, "production imported from sales", importer.Run)
 	return app.Run(ctx)

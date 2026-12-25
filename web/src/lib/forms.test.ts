@@ -1,11 +1,36 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../api/client';
-import { grantResource, parseGrantResource, permissionParts, validateScope } from './arn';
+import {
+  covers,
+  grantResource,
+  isWildcard,
+  parseGrantResource,
+  permissionParts,
+  validateScope,
+} from './arn';
 import { formatDate, formatDateTime } from './dates';
 import { saveDownload } from './download';
 import { compact, PATTERNS, pastDate, problemCode, serverFieldErrors, text } from './forms';
 
 describe('arn', () => {
+  it('handles wildcard permissions', () => {
+    expect(['*', 'finance.*', 'finance.invoice.*'].every(isWildcard)).toBe(true);
+    expect(isWildcard('finance.invoice.read')).toBe(false);
+    expect(covers('*', 'finance.invoice.read')).toBe(true);
+    expect(covers('finance.*', 'finance.invoice.read')).toBe(true);
+    expect(covers('finance.*', 'files.file.read')).toBe(false);
+    expect(covers('finance.invoice.read', 'finance.invoice.read_all')).toBe(false);
+    expect(grantResource('*', { level: 'organization' })).toBe('atl:*:*:*/*');
+    expect(grantResource('finance.*', { level: 'site', site: 'paris' })).toBe(
+      'atl:finance:paris:*/*',
+    );
+    expect(grantResource('finance.invoice.*', { level: 'organization' })).toBe(
+      'atl:finance:*:invoice/*',
+    );
+    expect(parseGrantResource('atl:*:*:*/*')).toEqual({ level: 'organization' });
+    expect(parseGrantResource('atl:finance:paris:*/*')).toEqual({ level: 'site', site: 'paris' });
+  });
+
   it('splits permission names', () => {
     expect(permissionParts('members.member.read')).toEqual({
       service: 'members',

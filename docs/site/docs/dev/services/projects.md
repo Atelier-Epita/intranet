@@ -26,6 +26,7 @@ OpenAPI: [projects](/dev/api/projects).
 | Read one preset, create, change, delete | `projects.preset.manage` (global) |
 | Read items, tasks, designs, history, progress | `projects.item.read` |
 | Update from the order | `projects.item.update`, and `sales.order.read` checked by sales |
+| Tasks assigned to oneself (`/v1/projects/me/tasks`) | Signed-in user, never an API key; without their text |
 | Notes, groups, designs | `projects.item.update` |
 | Tasks, status of items | `projects.item.update_task` |
 | Report a failure | `projects.item.report_failure`; the purchase need also needs the right to edit needs |
@@ -55,7 +56,8 @@ A project starts as `draft`, or `in_progress` when it comes from an order.
 | Cost entry | Label, amount in cents (negative for a refund), date |
 
 The total cost adds the manual entries and the stock used, read from inventory with the rights of the caller. When
-inventory refuses or is down, that part is marked `available: false`.
+inventory refuses or is down, that part is marked `available: false`. The cost of each line needs the right to see the
+[unit cost](./inventory.md#permissions).
 
 ## Modules and presets
 
@@ -93,6 +95,7 @@ plan of the order and creates the items.
 | Design | Attaches a file to the order, a line, chosen items, or a mapping of codes |
 | History | Append-only |
 
+- **First update**: nothing about the order is stored or shown before a caller who may read it asks for it.
 - **Update**: when the order changes, `outdated` is true until the next sync. It adds the missing items and updates those
   not done.
   - Quantity lowered: the done items keep their place first, then the started ones. Of the others, those nobody started
@@ -146,8 +149,9 @@ If authz is down, the project is saved with `roles.state = pending` and the job 
 
 Database `projects`: `projects`, `project_presets`, `needs`, `products`, `cost_entries`, `project_roles`, `memberships`,
 `production` (order and lines of each project), `production_items`, `production_tasks`, `production_events`,
-`production_designs`, `markers` (seed and import done), `events`, `outbox`, `locks`. The job `projects-purge` removes a
-deleted project with its roles and production; the log is kept.
+`production_designs`, `markers` (seed and import done), `events`, `outbox`, `locks`. The API keys of a
+project are revoked when it is deleted, by the job `projects-keys` if authz does not answer, and again when the job
+`projects-purge` removes it with its roles and production; the log is kept.
 
 ## Configuration
 
@@ -158,5 +162,5 @@ deleted project with its roles and production; the log is kept.
 | `SALES_URL` | `http://localhost:8095` | Plan of the orders, import |
 | `PROJECTS_PUBLIC_URL` | `https://atelier-maker.fr` | Base of the QR codes |
 | `PROJECTS_IMPORT_INTERVAL` | `1m` | Retry of the import from sales |
-| `PROJECTS_PROVISION_INTERVAL` | `30s` | Retry of the roles |
+| `PROJECTS_PROVISION_INTERVAL` | `30s` | Retry of the roles, and of the revocation of keys |
 | `PROJECTS_PURGE_DELAY`, `PROJECTS_PURGE_INTERVAL` | `720h`, `1h` | Purge |

@@ -71,7 +71,7 @@ export function NeedsTab({ project }: { project: Project }) {
       id: 'description',
       header: t('projects.needs.description'),
       isRowHeader: true,
-      cell: (n) => <span className="whitespace-normal break-words">{n.description}</span>,
+      cell: (n) => <span className="break-words whitespace-normal">{n.description}</span>,
     },
     {
       id: 'kind',
@@ -131,7 +131,7 @@ export function NeedsTab({ project }: { project: Project }) {
               error={errors.description}
               isRequired
             />
-            <div className="grid @md:grid-cols-2 gap-4">
+            <div className="grid gap-4 @md:grid-cols-2">
               <TextInput
                 label={t('projects.needs.quantity')}
                 inputMode="decimal"

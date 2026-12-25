@@ -46,7 +46,7 @@ def test_http_round_trip(make_client):
         "/v1/extract/identity",
         files={"image": ("cni.jpg", encode(img, "JPEG"), "image/jpeg")},
         data={"kind": "fr_id_card"},
-        headers=auth_headers(kind="service"),
+        headers=auth_headers(kind="service", kid="borrowing", sub="borrowing"),
     )
     assert resp.status_code == 200
     assert resp.json()["last_name"] == "DUPONT"

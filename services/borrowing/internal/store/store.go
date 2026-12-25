@@ -29,6 +29,7 @@ type Store struct {
 	Persons *mongo.Collection
 	// Erasures holds member erasures deferred while the member still holds items.
 	Erasures *mongo.Collection
+	events   *mongo.Collection
 }
 
 // New returns a store on db.
@@ -36,6 +37,7 @@ func New(client *mongo.Client, db *mongo.Database) *Store {
 	return &Store{
 		Store: docstore.New(client, db, Service), Events: eventstore.New(client, db, Service),
 		Sheets: db.Collection("sheets"), Persons: db.Collection("persons"), Erasures: db.Collection("member_erasures"),
+		events: db.Collection(eventstore.Collection),
 	}
 }
 
@@ -47,6 +49,7 @@ func (s *Store) EnsureIndexes(ctx context.Context) error {
 			mongox.Index("created_by", "_id"), mongox.Index("borrower.member_id", "_id"),
 			mongox.Index("borrower.person_id", "status"), mongox.Index("item_ids", "_id"),
 			mongox.Index("search_terms", "_id"), mongox.Index("status", "due_at"),
+			mongox.WhenSet("borrower.erased"), mongox.WhenSet("returned_at"), mongox.WhenSet("cancelled_at"),
 		},
 		s.Persons: {
 			mongox.Index("search_terms", "_id"), mongox.Index("status", "_id"), mongox.Index("site_ids", "_id"),
@@ -65,6 +68,24 @@ func (s *Store) Audit(ctx context.Context, rec audit.Record) error {
 		return problem.Unavailable("audit unavailable").Wrap(err)
 	}
 	return nil
+}
+
+// DropEventContacts removes the contact older versions stored in the events of a person, or of everybody
+// when personID is empty: it would stay readable until the key of the person is destroyed. It returns the
+// number of events changed.
+func (s *Store) DropEventContacts(ctx context.Context, personID string) (int64, error) {
+	set := bson.D{{Key: "$exists", Value: true}}
+	filter := bson.D{{Key: "aggregate_type", Value: "person"},
+		{Key: "$or", Value: bson.A{bson.D{{Key: "data.pii.email", Value: set}}, bson.D{{Key: "data.pii.phone", Value: set}}}}}
+	if personID != "" {
+		filter = append(filter, bson.E{Key: "aggregate_id", Value: personID})
+	}
+	res, err := s.events.UpdateMany(ctx, filter,
+		bson.D{{Key: "$unset", Value: bson.D{{Key: "data.pii.email", Value: ""}, {Key: "data.pii.phone", Value: ""}}}})
+	if err != nil {
+		return 0, err
+	}
+	return res.ModifiedCount, nil
 }
 
 // Batch runs fn on every item, even after a failure, and returns how many were done.

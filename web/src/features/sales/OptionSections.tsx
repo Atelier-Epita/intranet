@@ -61,7 +61,7 @@ export function OptionGroupsSection({
           <div
             // biome-ignore lint/suspicious/noArrayIndexKey: rows have no identity before saving
             key={i}
-            className="flex flex-wrap items-end gap-3 rounded-lg bg-secondary p-3"
+            className="bg-secondary flex flex-wrap items-end gap-3 rounded-lg p-3"
           >
             <SelectField
               className="min-w-48 flex-[2]"
@@ -138,9 +138,9 @@ export function PersonalizationSection({
           <div
             // biome-ignore lint/suspicious/noArrayIndexKey: rows have no identity before saving
             key={i}
-            className="flex flex-col gap-3 rounded-lg bg-secondary p-3"
+            className="bg-secondary flex flex-col gap-3 rounded-lg p-3"
           >
-            <div className="grid @md:grid-cols-2 gap-3">
+            <div className="grid gap-3 @md:grid-cols-2">
               <TextInput
                 label={t('sales.options.fieldLabel', { n })}
                 value={field.label}

@@ -96,7 +96,7 @@ export function ProductBulkModal({
           ]}
         />
       )}
-      {action === 'delete' && <p className="text-sm text-tertiary">{t('sales.trashHint')}</p>}
+      {action === 'delete' && <p className="text-tertiary text-sm">{t('sales.trashHint')}</p>}
       {failures.length > 0 && (
         <Notice tone="warning" role="alert">
           <p className="font-semibold">{t('sales.bulk.failed', { count: failures.length })}</p>

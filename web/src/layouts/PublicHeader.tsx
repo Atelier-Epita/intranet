@@ -13,16 +13,16 @@ export function PublicHeader() {
   return (
     <header data-ui>
       <div
-        className={`${PUBLIC_WRAP} flex flex-wrap items-center gap-x-6 gap-y-2 border-paper-line border-b py-3`}
+        className={`${PUBLIC_WRAP} border-paper-line flex flex-wrap items-center gap-x-6 gap-y-2 border-b py-3`}
       >
         <Link
           to="/"
-          className="inline-flex shrink-0 text-ink outline-focus-ring outline-offset-4 focus-visible:outline-2"
+          className="text-ink outline-focus-ring inline-flex shrink-0 outline-offset-4 focus-visible:outline-2"
           aria-label={t('nav.home')}
         >
           <Logo className="block h-auto w-24 lg:w-28" title={t('common.logoAlt')} />
         </Link>
-        <span className="hidden max-w-[7.5rem] text-ink-muted text-xs xl:block">
+        <span className="text-ink-muted hidden max-w-[7.5rem] text-xs xl:block">
           {t('site.association')}
         </span>
         <PublicNav />

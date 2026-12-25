@@ -20,7 +20,27 @@ connection group listed in the service's "uses". Context: (dict "root" $ "name" 
 {{- end -}}
 
 {{- define "intranet.env.kafka" -}}
-{{- list (dict "name" "KAFKA_BROKERS" "value" (include "intranet.hostPorts" .root.Values.connections.kafka.brokers)) | toJson -}}
+{{- $k := .root.Values.connections.kafka -}}
+{{- $cred := mergeOverwrite (deepCopy $k.credentials) ((.cfg.kafka | default dict).credentials | default dict) -}}
+{{- $out := list (dict "name" "KAFKA_BROKERS" "value" (include "intranet.hostPorts" $k.brokers)) -}}
+{{- $out = concat $out (include "intranet.env.tls" (dict "conn" "kafka" "tls" $k.tls) | fromJsonArray) -}}
+{{- if and $cred.usernameKey $cred.passwordKey -}}
+{{- $out = concat $out (include "intranet.secretEntry" (dict "root" .root "env" "KAFKA_SASL_USERNAME" "ref" (dict "secret" $cred.secret "key" $cred.usernameKey) "suffix" "kafka") | fromJsonArray) -}}
+{{- $out = concat $out (include "intranet.secretEntry" (dict "root" .root "env" "KAFKA_SASL_PASSWORD" "ref" (dict "secret" $cred.secret "key" $cred.passwordKey) "suffix" "kafka") | fromJsonArray) -}}
+{{- end -}}
+{{- toJson $out -}}
+{{- end -}}
+
+{{/* <CONN>_TLS and <CONN>_CA_FILE of a connection; the CA is mounted by "intranet.secretFiles". */}}
+{{- define "intranet.env.tls" -}}
+{{- $out := list -}}
+{{- if .tls.enabled -}}
+{{- $out = append $out (dict "name" (printf "%s_TLS" (upper .conn)) "value" "true") -}}
+{{- if or .tls.ca.secret .tls.ca.configMap -}}
+{{- $out = append $out (dict "name" (printf "%s_CA_FILE" (upper .conn)) "value" (printf "/etc/atelier/ca/%s/%s" .conn .tls.ca.key)) -}}
+{{- end -}}
+{{- end -}}
+{{- toJson $out -}}
 {{- end -}}
 
 {{- define "intranet.env.mongodb" -}}
@@ -52,6 +72,7 @@ connection group listed in the service's "uses". Context: (dict "root" $ "name" 
 {{- define "intranet.env.valkey" -}}
 {{- $v := .root.Values.connections.valkey -}}
 {{- $out := list (dict "name" "VALKEY_ADDR" "value" (printf "%s:%d" $v.host (int $v.port))) -}}
+{{- $out = concat $out (include "intranet.env.tls" (dict "conn" "valkey" "tls" $v.tls) | fromJsonArray) -}}
 {{- $out = concat $out (include "intranet.secretEntry" (dict "root" .root "env" "VALKEY_PASSWORD" "ref" $v.credentials "suffix" "valkey") | fromJsonArray) -}}
 {{- toJson $out -}}
 {{- end -}}
@@ -59,6 +80,8 @@ connection group listed in the service's "uses". Context: (dict "root" $ "name" 
 {{- define "intranet.env.immudb" -}}
 {{- $i := .root.Values.connections.immudb -}}
 {{- $out := list (dict "name" "IMMUDB_ADDRESS" "value" $i.host) (dict "name" "IMMUDB_PORT" "value" (printf "%d" (int $i.port))) (dict "name" "IMMUDB_DATABASE" "value" $i.database) -}}
+{{- $out = concat $out (include "intranet.env.tls" (dict "conn" "immudb" "tls" $i.tls) | fromJsonArray) -}}
+{{- $out = concat $out (include "intranet.secretEntry" (dict "root" .root "env" "IMMUDB_SERVER_PUBLIC_KEY" "ref" $i.serverPublicKey "suffix" "immudb") | fromJsonArray) -}}
 {{- $out = concat $out (include "intranet.secretEntry" (dict "root" .root "env" "IMMUDB_USER" "ref" (dict "secret" $i.credentials.secret "key" $i.credentials.usernameKey) "suffix" "immudb") | fromJsonArray) -}}
 {{- $out = concat $out (include "intranet.secretEntry" (dict "root" .root "env" "IMMUDB_PASSWORD" "ref" (dict "secret" $i.credentials.secret "key" $i.credentials.passwordKey) "suffix" "immudb") | fromJsonArray) -}}
 {{- toJson $out -}}
@@ -105,18 +128,24 @@ connection group listed in the service's "uses". Context: (dict "root" $ "name" 
 {{- $p := .root.Values.connections.permify -}}
 {{- $addr := default (printf "%s:%d" (include "intranet.svcName" (dict "root" .root "name" "permify")) (int (index .root.Values.services "permify").extraPorts.grpc)) $p.addr -}}
 {{- $out := list (dict "name" "PERMIFY_ADDR" "value" $addr) (dict "name" "PERMIFY_TENANT" "value" $p.tenant) -}}
+{{- $out = concat $out (include "intranet.env.tls" (dict "conn" "permify" "tls" $p.tls) | fromJsonArray) -}}
 {{- $out = concat $out (include "intranet.secretEntry" (dict "root" .root "env" "PERMIFY_API_KEY" "ref" $p.apiKey "suffix" "permify") | fromJsonArray) -}}
 {{- toJson $out -}}
 {{- end -}}
 
+{{/* Private key of the service itself: only the key of the gateway can assert users. */}}
 {{- define "intranet.env.principalSigningKey" -}}
 {{- $p := .root.Values.secrets.principal -}}
-{{- include "intranet.secretEntry" (dict "root" .root "env" "PRINCIPAL_SIGNING_KEY" "ref" (dict "secret" $p.secret "key" $p.signingKey) "suffix" "principal") -}}
+{{- $key := ternary $p.signingKey (printf "%s-%s" .name $p.signingKey) (eq .name "gateway") -}}
+{{- include "intranet.secretEntry" (dict "root" .root "env" "PRINCIPAL_SIGNING_KEY" "ref" (dict "secret" $p.secret "key" $key) "suffix" "principal") -}}
 {{- end -}}
 
+{{/* Public keys: the one of the gateway, then "name=key,..." for the services that sign their own calls. */}}
 {{- define "intranet.env.principalPublicKey" -}}
 {{- $p := .root.Values.secrets.principal -}}
-{{- include "intranet.secretEntry" (dict "root" .root "env" "PRINCIPAL_PUBLIC_KEY" "ref" (dict "secret" $p.secret "key" $p.publicKey) "suffix" "principal") -}}
+{{- $out := include "intranet.secretEntry" (dict "root" .root "env" "PRINCIPAL_PUBLIC_KEY" "ref" (dict "secret" $p.secret "key" $p.publicKey) "suffix" "principal") | fromJsonArray -}}
+{{- $out = concat $out (include "intranet.secretEntry" (dict "root" .root "env" "PRINCIPAL_SERVICE_KEYS" "ref" (dict "secret" $p.secret "key" $p.serviceKeys) "suffix" "principal") | fromJsonArray) -}}
+{{- toJson $out -}}
 {{- end -}}
 
 {{- define "intranet.env.kek" -}}
@@ -124,6 +153,9 @@ connection group listed in the service's "uses". Context: (dict "root" $ "name" 
 {{- $out := list (dict "name" "CRYPTO_KEK_SOURCE" "value" $k.source) -}}
 {{- if eq $k.source "env" -}}
 {{- $out = concat $out (include "intranet.secretEntry" (dict "root" .root "env" "CRYPTO_KEK" "ref" (dict "secret" $k.secret "key" $k.key) "suffix" "crypto") | fromJsonArray) -}}
+{{- $out = concat $out (include "intranet.secretEntry" (dict "root" .root "env" "CRYPTO_KEK_DECRYPT" "ref" (dict "secret" $k.secret "key" $k.decryptKey) "suffix" "crypto") | fromJsonArray) -}}
+{{- else if and (eq $k.source "barbican") $k.barbicanDecryptSecretIds -}}
+{{- $out = append $out (dict "name" "CRYPTO_KEK_BARBICAN_DECRYPT_SECRET_IDS" "value" (join "," $k.barbicanDecryptSecretIds)) -}}
 {{- end -}}
 {{- toJson $out -}}
 {{- end -}}
@@ -181,10 +213,15 @@ postgres://{{ if $p.credentials.usernameKey }}$(DB_USERNAME):$(DB_PASSWORD)@{{ e
 {{- $out = append $out (dict "name" "NEXT_PRIVATE_DATABASE_URL" "value" (printf "postgres://%s%s:%d/%s?sslmode=%s" $userinfo $p.host (int $p.port) $db.database $p.sslmode)) -}}
 {{- end -}}
 {{- $out = append $out (dict "name" "NEXT_PRIVATE_DIRECT_DATABASE_URL" "value" "$(NEXT_PRIVATE_DATABASE_URL)") -}}
+{{- $v := $c.valkey.documenso -}}
 {{- $redisAuth := "" -}}
-{{- if $c.valkey.credentials.key -}}
-{{- $out = concat $out (include "intranet.secretEntry" (dict "root" $root "env" "REDIS_PASSWORD" "ref" $c.valkey.credentials "suffix" "valkey") | fromJsonArray) -}}
-{{- $redisAuth = ":$(REDIS_PASSWORD)@" -}}
+{{- if $v.credentials.passwordKey -}}
+{{- $out = concat $out (include "intranet.secretEntry" (dict "root" $root "env" "REDIS_USERNAME" "ref" (dict "secret" $v.credentials.secret "key" $v.credentials.usernameKey) "suffix" "documenso-valkey") | fromJsonArray) -}}
+{{- $out = concat $out (include "intranet.secretEntry" (dict "root" $root "env" "REDIS_PASSWORD" "ref" (dict "secret" $v.credentials.secret "key" $v.credentials.passwordKey) "suffix" "documenso-valkey") | fromJsonArray) -}}
+{{- $redisAuth = printf "%s:$(REDIS_PASSWORD)@" (ternary "$(REDIS_USERNAME)" "" (ne $v.credentials.usernameKey "")) -}}
+{{- end -}}
+{{- if and $c.valkey.tls.enabled (or $c.valkey.tls.ca.secret $c.valkey.tls.ca.configMap) -}}
+{{- $out = append $out (dict "name" "NODE_EXTRA_CA_CERTS" "value" (printf "/etc/atelier/ca/valkey/%s" $c.valkey.tls.ca.key)) -}}
 {{- end -}}
 {{- $out = concat $out (list
   (dict "name" "NEXT_PUBLIC_WEBAPP_URL" "value" (include "intranet.url.sign" $root))
@@ -194,7 +231,7 @@ postgres://{{ if $p.credentials.usernameKey }}$(DB_USERNAME):$(DB_PASSWORD)@{{ e
   (dict "name" "NEXT_PRIVATE_UPLOAD_REGION" "value" $c.s3.region)
   (dict "name" "NEXT_PRIVATE_UPLOAD_FORCE_PATH_STYLE" "value" "true")
   (dict "name" "NEXT_PRIVATE_JOBS_PROVIDER" "value" "bullmq")
-  (dict "name" "NEXT_PRIVATE_REDIS_URL" "value" (printf "redis://%s%s:%d" $redisAuth $c.valkey.host (int $c.valkey.port)))
+  (dict "name" "NEXT_PRIVATE_REDIS_URL" "value" (printf "%s://%s%s:%d" (ternary "rediss" "redis" $c.valkey.tls.enabled) $redisAuth (default $c.valkey.host $v.host) (int (default $c.valkey.port $v.port))))
   (dict "name" "NEXT_PRIVATE_SMTP_TRANSPORT" "value" "smtp-auth")
   (dict "name" "NEXT_PRIVATE_SMTP_HOST" "value" $c.smtp.host)
   (dict "name" "NEXT_PRIVATE_SMTP_PORT" "value" (printf "%d" (int $c.smtp.port)))
@@ -205,8 +242,8 @@ postgres://{{ if $p.credentials.usernameKey }}$(DB_USERNAME):$(DB_PASSWORD)@{{ e
 {{- $refs := list
   (list "NEXT_PRIVATE_SMTP_USERNAME" $c.smtp.credentials.secret $c.smtp.credentials.usernameKey "smtp")
   (list "NEXT_PRIVATE_SMTP_PASSWORD" $c.smtp.credentials.secret $c.smtp.credentials.passwordKey "smtp")
-  (list "NEXT_PRIVATE_UPLOAD_ACCESS_KEY_ID" $c.s3.credentials.secret $c.s3.credentials.accessKeyKey "s3")
-  (list "NEXT_PRIVATE_UPLOAD_SECRET_ACCESS_KEY" $c.s3.credentials.secret $c.s3.credentials.secretKeyKey "s3")
+  (list "NEXT_PRIVATE_UPLOAD_ACCESS_KEY_ID" $c.s3.documenso.credentials.secret $c.s3.documenso.credentials.accessKeyKey "documenso-s3")
+  (list "NEXT_PRIVATE_UPLOAD_SECRET_ACCESS_KEY" $c.s3.documenso.credentials.secret $c.s3.documenso.credentials.secretKeyKey "documenso-s3")
   (list "NEXT_PRIVATE_OIDC_CLIENT_SECRET" $d.secret $d.oidcClientSecretKey "documenso")
   (list "NEXTAUTH_SECRET" $d.secret $d.nextauthSecretKey "documenso")
   (list "NEXT_PRIVATE_ENCRYPTION_KEY" $d.secret $d.encryptionKeyKey "documenso")
@@ -257,6 +294,10 @@ postgres://{{ if $p.credentials.usernameKey }}$(DB_USERNAME):$(DB_PASSWORD)@{{ e
 {{- $out := list -}}
 {{- if $cfg.commonEnv -}}
 {{- $out = concat $out (list (dict "name" "APP_ENV" "value" $root.Values.app.env) (dict "name" "LOG_LEVEL" "value" $root.Values.app.logLevel)) -}}
+{{- if $root.Values.app.allowInsecureInternal -}}{{- $out = append $out (dict "name" "ALLOW_INSECURE_INTERNAL" "value" "true") -}}{{- end -}}
+{{- with $root.Values.app.internalCA -}}
+{{- if or .secret .configMap -}}{{- $out = append $out (dict "name" "INTERNAL_CA_FILE" "value" (printf "/etc/atelier/ca/internal/%s" .key)) -}}{{- end -}}
+{{- end -}}
 {{- if $root.Values.app.otlpEndpoint -}}{{- $out = append $out (dict "name" "OTEL_EXPORTER_OTLP_ENDPOINT" "value" $root.Values.app.otlpEndpoint) -}}{{- end -}}
 {{- end -}}
 {{- with $cfg.listenEnv -}}

@@ -15,6 +15,7 @@ import (
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/wait"
 
+	"github.com/Atelier-Epita/intranet/pkg/mongox/mongotest"
 	"github.com/Atelier-Epita/intranet/services/audit/internal/store"
 )
 
@@ -33,7 +34,8 @@ func freeAddr(t *testing.T) string {
 func startImmudb(t *testing.T) store.Options {
 	t.Helper()
 	ctx := context.Background()
-	o := store.Options{User: "immudb", Password: "immudb", Database: "defaultdb", StateDir: t.TempDir()}
+	o := store.Options{User: "immudb", Password: "immudb", Database: "defaultdb", IPRetention: time.Hour}
+	_, o.DB = mongotest.Start(t)
 	if addr := os.Getenv("IMMUDB_TEST_ADDRESS"); addr != "" {
 		o.Address, o.Password = addr, os.Getenv("IMMUDB_TEST_PASSWORD")
 		o.Port, _ = strconv.Atoi(os.Getenv("IMMUDB_TEST_PORT"))
@@ -87,7 +89,7 @@ func TestRun(t *testing.T) {
 		"APP_ENV": "test", "HTTP_ADDR": addr, "METRICS_ADDR": freeAddr(t), "KAFKA_BROKERS": "127.0.0.1:1",
 		"PRINCIPAL_PUBLIC_KEY": base64.StdEncoding.EncodeToString(pub), "IMMUDB_ADDRESS": o.Address,
 		"IMMUDB_PORT": strconv.Itoa(o.Port), "IMMUDB_USER": o.User, "IMMUDB_PASSWORD": o.Password,
-		"IMMUDB_DATABASE": o.Database, "IMMUDB_STATE_DIR": t.TempDir(),
+		"IMMUDB_DATABASE": o.Database, "MONGO_URI": mongotest.URI(t), "MONGO_DATABASE": o.DB.Name(),
 	} {
 		t.Setenv(k, v)
 	}

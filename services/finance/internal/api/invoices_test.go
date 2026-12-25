@@ -45,6 +45,7 @@ func TestSettingsAndParties(t *testing.T) {
 
 func TestInvoiceAPI(t *testing.T) {
 	x := newHarness(t)
+	x.authz.Grant(member, "finance.customer.read", authzclient.Scope{All: true})
 	cust := x.customer()
 	body := map[string]any{"site_id": "paris", "project_id": project, "customer_id": cust, "lines": lines()}
 	// Project members draft invoices of their project, but cannot issue them.
@@ -52,7 +53,7 @@ func TestInvoiceAPI(t *testing.T) {
 	id := inv["id"].(string)
 	x.do(http.MethodPost, "/v1/finance/invoices", member, map[string]any{"site_id": "paris", "lines": lines()}, http.StatusForbidden)
 	x.do(http.MethodGet, "/v1/finance/invoices/"+id, stranger, nil, http.StatusNotFound)
-	x.do(http.MethodPost, "/v1/finance/invoices/"+id+"/issue", member, nil, http.StatusForbidden)
+	x.do(http.MethodPost, "/v1/finance/invoices/"+id+"/issue", member, x.reviewed("/v1/finance/invoices/"+id), http.StatusForbidden)
 	w := x.Call(http.MethodGet, "/v1/finance/invoices/"+id+"/pdf", member, nil)
 	if w.Code != http.StatusOK || !bytes.HasPrefix(w.Body.Bytes(), []byte("%PDF")) {
 		t.Fatalf("preview %d", w.Code)
@@ -60,7 +61,7 @@ func TestInvoiceAPI(t *testing.T) {
 	x.do(http.MethodGet, "/v1/finance/invoices/"+id+"/facturx.xml", member, nil, http.StatusConflict)
 	x.do(http.MethodPatch, "/v1/finance/invoices/"+id, treasurer, map[string]any{"customer_id": cust, "project_id": project,
 		"lines": lines(), "notes": "Merci"}, http.StatusOK)
-	inv = x.do(http.MethodPost, "/v1/finance/invoices/"+id+"/issue", treasurer, nil, http.StatusOK)
+	inv = x.do(http.MethodPost, "/v1/finance/invoices/"+id+"/issue", treasurer, x.reviewed("/v1/finance/invoices/"+id), http.StatusOK)
 	if inv["number"] != "F-PARIS-2026-0001" || inv["status"] != "issued" {
 		t.Fatalf("issued %v", inv)
 	}
@@ -86,7 +87,7 @@ func TestInvoiceAPI(t *testing.T) {
 	}
 	x.do(http.MethodPost, "/v1/finance/invoices/"+id+"/archive", treasurer, nil, http.StatusOK)
 	cn := x.do(http.MethodPost, "/v1/finance/invoices/"+id+"/credit-notes", treasurer, map[string]any{"reason": "Erreur"}, http.StatusCreated)
-	x.do(http.MethodPost, "/v1/finance/invoices/"+cn["id"].(string)+"/issue", treasurer, nil, http.StatusOK)
+	x.do(http.MethodPost, "/v1/finance/invoices/"+cn["id"].(string)+"/issue", treasurer, x.reviewed("/v1/finance/invoices/"+cn["id"].(string)), http.StatusOK)
 	page = listPage[map[string]any]{}
 	x.Expect(x.Call(http.MethodGet, "/v1/finance/invoices?kind=credit_note", member, nil), http.StatusOK, &page)
 	if len(page.Items) != 1 || page.Items[0]["number"] != "A-PARIS-2026-0001" {

@@ -48,7 +48,7 @@ export function SignatureSection({ doc }: SignatureProps) {
         )
       }
     >
-      {canRequest && <p className="text-sm text-tertiary">{t('finance.signature.lead')}</p>}
+      {canRequest && <p className="text-tertiary text-sm">{t('finance.signature.lead')}</p>}
       {signing &&
         (capable(doc, 'sign', false) ? (
           <PendingSignature doc={doc} />
@@ -143,7 +143,7 @@ function PendingSignature({ doc }: SignatureProps) {
       <QueryState query={status} lines={4}>
         {(s) => <Signers status={s} onOutcome={onOutcome} />}
       </QueryState>
-      <p className="text-sm text-tertiary" aria-live="polite">
+      <p className="text-tertiary text-sm" aria-live="polite">
         {t('finance.signature.waiting')}
       </p>
       <div className="flex flex-wrap gap-2">

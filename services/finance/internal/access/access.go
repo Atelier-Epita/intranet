@@ -15,6 +15,7 @@ import (
 
 // Permissions (see pkg/catalog).
 const (
+	CustomerRead    = "finance.customer.read"
 	QuoteRead       = "finance.quote.read"
 	QuoteCreate     = "finance.quote.create"
 	QuoteUpdate     = "finance.quote.update"
@@ -36,6 +37,7 @@ const (
 	ExpenseApprove  = "finance.expense.approve"
 	BudgetManage    = "finance.budget.manage"
 	ExportRun       = "finance.export.run"
+	JournalClose    = "finance.journal.close"
 	ReceivedRead    = "finance.received_invoice.read"
 	ReceivedProcess = "finance.received_invoice.process"
 	TemplateManage  = "finance.template.manage"
@@ -44,6 +46,7 @@ const (
 
 // Resource types.
 const (
+	TypeCustomer = "customer"
 	TypeQuote    = "quote"
 	TypeInvoice  = "invoice"
 	TypePayment  = "payment"

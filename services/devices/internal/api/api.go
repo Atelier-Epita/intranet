@@ -68,6 +68,7 @@ func (h *Handler) Register(r gin.IRouter) {
 	u.POST("/jobs/:id/cancel", h.cancelJob)
 	u.POST("/jobs/:id/retry", h.retryJob)
 	u.POST("/jobs/:id/consume", h.consumeJob)
+	u.GET("/me/prints", principal.RequireUser(), h.myPrints)
 	u.GET("/prints/:id", h.getPrint)
 	u.PUT("/prints/:id/attribution", h.attribute)
 	u.POST("/prints/:id/consume", h.consumePrint)

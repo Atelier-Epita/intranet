@@ -128,7 +128,7 @@ function StatusFormModal({ status, onClose }: { status?: Status; onClose: () => 
         isDisabled={Boolean(status)}
         isRequired
       />
-      <div className="grid @md:grid-cols-2 gap-4">
+      <div className="grid gap-4 @md:grid-cols-2">
         <TextInput label={t('statuses.labelFr')} {...field('label')} isRequired />
         <TextInput
           label={t('statuses.labelEn')}

@@ -5,14 +5,14 @@ import (
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 
+	"github.com/Atelier-Epita/intranet/pkg/catalog"
 	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/services/authz/internal/model"
 )
 
-// RolesGranting returns the non-deleted roles with at least one grant of permission.
+// RolesGranting returns the non-deleted roles with at least one grant of permission, itself or by a wildcard.
 func (s *Store) RolesGranting(ctx context.Context, permission string) ([]model.Role, error) {
-	return mongox.Find[model.Role](ctx, mongox.Primary(s.Roles),
-		mongox.NotDeleted(bson.D{{Key: "grants.permission", Value: permission}}))
+	return s.RolesGrantingAny(ctx, catalog.Covering(permission))
 }
 
 // RoleUserIDs returns the distinct users actively assigned to any of the roles.

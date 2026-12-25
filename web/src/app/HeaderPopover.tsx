@@ -38,7 +38,7 @@ export function HeaderPopover({
         placement="bottom end"
         offset={8}
         className={cx(
-          'z-40 w-[min(22rem,calc(100vw-1rem))] overflow-hidden rounded-xl bg-primary shadow-lg ring-1 ring-secondary',
+          'bg-primary ring-secondary z-40 w-[min(22rem,calc(100vw-1rem))] overflow-hidden rounded-xl shadow-lg ring-1',
           'entering:fade-in entering:zoom-in-95 exiting:fade-out exiting:zoom-out-95 entering:animate-in exiting:animate-out',
         )}
       >

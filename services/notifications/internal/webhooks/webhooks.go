@@ -120,15 +120,21 @@ func (s *Service) Create(ctx context.Context, in Input, owner string) (View, err
 	return v, err
 }
 
+// Names the values are sealed with; they must not change.
+const (
+	fieldURL    = "url"
+	fieldSecret = "secret"
+)
+
 func (s *Service) seal(ctx context.Context, w *model.Webhook, url, secret string) error {
 	var err error
 	if url != "" {
-		if w.URL, err = s.Keys.SealString(ctx, w.ID, url); err != nil {
+		if w.URL, err = s.Keys.SealField(ctx, w.ID, fieldURL, url); err != nil {
 			return problem.Unavailable("keyring unavailable").Wrap(err)
 		}
 	}
 	if secret != "" {
-		if w.Secret, err = s.Keys.SealString(ctx, w.ID, secret); err != nil {
+		if w.Secret, err = s.Keys.SealField(ctx, w.ID, fieldSecret, secret); err != nil {
 			return problem.Unavailable("keyring unavailable").Wrap(err)
 		}
 	}
@@ -160,11 +166,11 @@ func (s *Service) List(ctx context.Context, scope, owner, before string, limit i
 
 // Open returns the clear URL and secret of w.
 func (s *Service) Open(ctx context.Context, w model.Webhook) (url, secret string, err error) {
-	if url, err = s.Keys.OpenString(ctx, w.ID, w.URL); err != nil {
+	if url, err = s.Keys.OpenField(ctx, w.ID, fieldURL, w.URL); err != nil {
 		return "", "", err
 	}
 	if w.Secret != "" {
-		secret, err = s.Keys.OpenString(ctx, w.ID, w.Secret)
+		secret, err = s.Keys.OpenField(ctx, w.ID, fieldSecret, w.Secret)
 	}
 	return url, secret, err
 }

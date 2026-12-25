@@ -20,7 +20,7 @@ OpenAPI: [events](/dev/api/events).
 | Update, delete | Creator, or `events.event.update`, `events.event.delete`, or `events.event.manage_all` (elevated) |
 | Move to another site or project | Also `events.event.create` there |
 | Read a private event | See below |
-| Personal calendar link | Signed-in user |
+| Personal calendar link, own invitations by name (`/v1/events/me/*`) | Signed-in user |
 | Google resynchronisation | `events.calendar.manage` |
 
 `events.event.read` only shows the menu in the web app; the service never checks it.
@@ -41,10 +41,12 @@ location and items only. The rule is the same in lists, feeds and the public API
 | Field | Rule |
 |---|---|
 | Dates | One occurrence lasts 92 days at most; `timezone` defaults to `DEFAULT_TIMEZONE` |
-| `recurrence` | RFC 5545 `rrule`, up to 500 exceptions |
+| `recurrence` | RFC 5545 `rrule`, once a day at most, `COUNT` up to 10000, up to 500 exceptions |
 | `invitees` | 500 users, 50 global roles, 50 project roles |
 | `item_ids` | Up to 50. Items, project and site are not checked against their services |
 | `version` | Optional on a write (body, `If-Match` or `?version=`): 409 `version_conflict` when it is old |
+
+Expanding a series starts near the requested period, whatever its age, and stops after 10000 occurrences.
 
 A period covers 62 days at most in the public API, 366 for a signed-in user.
 
@@ -55,7 +57,7 @@ A period covers 62 days at most in the public API, 366 for a signed-in user.
 | `/v1/public/calendar.ics` | Public events and busy slots, 31 days back and 12 months ahead |
 | `/v1/public/calendar/{token}.ics` | What the owner of the token may read, without admin mode |
 
-A user has one token, shown once and stored hashed. It is suspended while the member is deleted, works again if they
+A user has one token, shown once and stored hashed; traces and logs hold the route, never the token. It is suspended while the member is deleted, works again if they
 are restored, and is removed on erasure.
 
 ## Google Calendar
@@ -82,7 +84,7 @@ Database `events`: `calendar_events` (state), `calendar_tokens`, `google_events`
 
 | Variable | Default | Description |
 |---|---|---|
-| `PRINCIPAL_SIGNING_KEY` | required | Signs the owner of a personal feed |
+| `PRINCIPAL_SIGNING_KEY` | required | Asks authz what the owner of a personal feed may read |
 | `EVENTS_PUBLIC_URL` | `http://localhost:8080` | API address in the feed links |
 | `EVENTS_CALENDAR_NAME` | `Atelier` | Name of the calendars |
 | `DEFAULT_TIMEZONE` | `Europe/Paris` | Time zone |

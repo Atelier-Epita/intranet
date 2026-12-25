@@ -104,7 +104,7 @@ function OrganizationFormModal({ org, onClose }: { org: Organization; onClose: (
 
   return (
     <FormModal {...modal} onClose={onClose} title={t('organization.legal')} size="lg">
-      <div className="grid @md:grid-cols-2 gap-4">
+      <div className="grid gap-4 @md:grid-cols-2">
         {FIELDS.map((f) =>
           f.multiline ? (
             <AddressField

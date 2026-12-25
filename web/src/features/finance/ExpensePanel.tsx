@@ -163,7 +163,7 @@ function ExpenseDetails({ expense, onDeleted }: { expense: Expense; onDeleted: (
       />
       <PanelSection title={t('finance.expenses.receipts')}>
         {receipts.length === 0 ? (
-          <p className="text-sm text-tertiary">{t('finance.expenses.noReceipt')}</p>
+          <p className="text-tertiary text-sm">{t('finance.expenses.noReceipt')}</p>
         ) : (
           <ActionRow>
             {receipts.map((f, i) => (
@@ -176,7 +176,10 @@ function ExpenseDetails({ expense, onDeleted }: { expense: Expense; onDeleted: (
       {canDecide && decision.isOpen && (
         <DecisionModal
           title={t('finance.purchases.decision')}
-          decide={async (action, comment) => store(await moveExpense(expense.id, action, comment))}
+          version={expense.version}
+          decide={async (action, decision) =>
+            store(await moveExpense(expense.id, action, decision))
+          }
           onClose={decision.close}
         />
       )}

@@ -154,6 +154,23 @@ func TestSync(t *testing.T) {
 		t.Fatalf("watermark: %v", mark)
 	}
 
+	// The seeded super administrator role is missing from an older realm: the other roles still follow Keycloak.
+	if _, err := e.Roles.Create(ctx, roles.Input{Name: "Absent", KeycloakRole: "unknown"}, false); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"Second", "Third"} {
+		r, err := e.Roles.Create(ctx, roles.Input{Name: name, KeycloakRole: "intranet-admin"}, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := s.SyncRoles(ctx); err == nil {
+			t.Fatal("the missing role must be reported")
+		}
+		if as, err := e.Store.FindAssignments(ctx, store.AssignmentFilter{RoleID: r.ID}); err != nil || len(as) != 250 {
+			t.Fatalf("%s: %d members, %v", name, len(as), err)
+		}
+	}
+
 	missing := "missing"
 	if _, err := e.Roles.Update(ctx, mapped.ID, roles.Patch{KeycloakRole: &missing}); err != nil {
 		t.Fatal(err)

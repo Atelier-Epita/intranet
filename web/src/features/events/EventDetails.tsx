@@ -42,7 +42,7 @@ function ProjectLink({ id }: { id: string }) {
     <Link
       to="/app/projects"
       search={{ panel: 'project', id }}
-      className="font-medium text-brand-secondary underline-offset-4 hover:underline"
+      className="text-brand-secondary font-medium underline-offset-4 hover:underline"
     >
       {query.data?.name ?? <code>{id}</code>}
     </Link>
@@ -59,7 +59,7 @@ export function EventDetails({ event: e }: { event: CalEvent }) {
   const hasInvitees = user_ids.length + role_ids.length + project_role_ids.length > 0;
 
   return (
-    <dl className="divide-y divide-secondary" data-ui>
+    <dl className="divide-secondary divide-y" data-ui>
       <Row label={t('eventsApp.fields.when')}>
         {eventPeriod(e, locale)} <span className="text-tertiary">({e.timezone})</span>
       </Row>

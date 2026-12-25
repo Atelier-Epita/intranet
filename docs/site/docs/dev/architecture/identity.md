@@ -16,7 +16,8 @@ external persons of the [borrowing](../services/borrowing.md) service.
 | Browser | `atl_session` cookie; OAuth tokens stay on the server | `user` |
 | AI assistant | Keycloak access token accepted by `OAUTH_AUDIENCES` | `user`, marked `bearer` |
 | Script or device | `Authorization: Bearer atl_<prefix>_<secret>` | `api_key`, owned by a user, a project or a device |
-| Service | Token signed with `PRINCIPAL_SIGNING_KEY` | `service` |
+| Service | Token signed with its own `PRINCIPAL_SIGNING_KEY` | `service` |
+| Personal calendar feed | Token signed by events for the absent owner | `delegated` |
 | Nobody | none | `anonymous` |
 
 ## Principal token
@@ -24,6 +25,19 @@ external persons of the [borrowing](../services/borrowing.md) service.
 The gateway removes every `X-Atl-*` header sent by the client, authenticates the caller and signs
 `X-Atl-Principal`: an Ed25519 JWT, issuer `atl-gateway`, audience `atl-internal`, valid 2 minutes. Services verify it
 and trust no other identity header. They forward the same token to authz.
+
+The header `kid` names the signer: `gateway` (also when it is absent) or a service. Each has its own key, and a
+key only proves what its holder may say:
+
+| Signer | Key | May assert |
+|---|---|---|
+| gateway | `PRINCIPAL_PUBLIC_KEY` | Users, API keys, anonymous callers, admin mode, step-up, and the service `gateway` |
+| a service | its entry of `PRINCIPAL_SERVICE_KEYS` (`name=key,…`) | Itself, with none of the claims of a user |
+| events | the same | Also `delegated`: only the authz lookups that hide events accept it, without step-up nor admin mode |
+
+An unknown signer is refused. Production needs `PRINCIPAL_SERVICE_KEYS`, and a service refuses to start when two keys are
+equal or when its own does not match its entry. In development the list may be empty: one key then signs everything,
+under the same rules.
 
 | Claim | Meaning |
 |---|---|
@@ -33,6 +47,7 @@ and trust no other identity header. They forward the same token to authz.
 | `bearer` | User authenticated by a bearer token, not by a session |
 | `acr`, `auth_time` | Last step-up |
 | `ip`, `rid` | Client address and request ID |
+| `dlg` | Service acting for a `delegated` user |
 
 :::caution A key is not its owner
 Rights a person has without a permission (own profile, inbox, documents they created) are for signed-in users.
@@ -47,6 +62,8 @@ apps and WebAuthn keys registered in the intranet; Keycloak only does the Google
 1. The web app calls `POST /v1/auth/step-up/challenge`; the gateway asks authz for the factors of the user.
 2. It sends the code or the assertion to `POST /v1/auth/step-up/verify`.
 3. The gateway renews the session with the ACR `passkey` and the new time.
+
+A login never counts as a step-up: the `acr` and `auth_time` of Keycloak are ignored.
 
 Five failures in 5 minutes lock the verification. API keys and bearer tokens never carry a step-up, and bearer
 tokens cannot register a factor. The rules are in [authz](../services/authz.md#second-factors).

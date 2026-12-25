@@ -98,8 +98,8 @@ export function JobsTable({ filters, label, showDevice }: JobsTableProps) {
       isRowHeader: true,
       cell: (j) => (
         <span className="flex min-w-0 flex-col gap-1">
-          <span className="font-medium text-primary">{t(`devices.jobTypes.${j.type}`)}</span>
-          <span className="block max-w-[max(12rem,30cqi)] truncate text-tertiary">
+          <span className="text-primary font-medium">{t(`devices.jobTypes.${j.type}`)}</span>
+          <span className="text-tertiary block max-w-[max(12rem,30cqi)] truncate">
             {jobSummary(j, t)}
           </span>
           {(j.consumables ?? []).map((c) => (
@@ -124,7 +124,7 @@ export function JobsTable({ filters, label, showDevice }: JobsTableProps) {
                 <Link
                   to="/app/devices"
                   search={{ panel: 'device', id: j.device_id }}
-                  className="font-semibold text-brand-secondary hover:underline"
+                  className="text-brand-secondary font-semibold hover:underline"
                 >
                   {t('devices.jobs.openDevice')}
                 </Link>

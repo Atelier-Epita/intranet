@@ -75,7 +75,7 @@ export function AttributesSection({
   if (shown.length === 0) return null;
   return (
     <Section title={t('sales.products.attributes')} hint={t('sales.products.attributesHint')}>
-      <div className="grid @md:grid-cols-2 gap-4">
+      <div className="grid gap-4 @md:grid-cols-2">
         {shown.map((a) => (
           <AttributeInput
             key={a.key}

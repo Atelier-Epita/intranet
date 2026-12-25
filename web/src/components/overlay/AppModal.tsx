@@ -92,7 +92,7 @@ export function ModalShell({
       onOpenChange={(open) => !open && onClose()}
       isDismissable={isDismissable}
       // Hung from the top: the header and the tabs stay put when the content changes height.
-      className="app-overlay max-sm:h-(--visual-viewport-height) max-sm:min-h-0 max-sm:px-0 sm:items-start max-sm:[--modal-pb:0px] max-sm:[--modal-pt:0.5rem] sm:[--modal-pb:1rem] sm:[--modal-pt:clamp(1rem,8vh,7rem)] [.app-overlay~&]:bg-overlay/40 [.app-overlay~&]:backdrop-blur-none"
+      className="app-overlay [.app-overlay~&]:bg-overlay/40 max-sm:h-(--visual-viewport-height) max-sm:min-h-0 max-sm:px-0 max-sm:[--modal-pb:0px] max-sm:[--modal-pt:0.5rem] sm:items-start sm:[--modal-pb:1rem] sm:[--modal-pt:clamp(1rem,8vh,7rem)] [.app-overlay~&]:backdrop-blur-none"
     >
       <Modal
         ref={swipe}
@@ -134,10 +134,10 @@ export function ModalFrame(props: ModalFrameProps) {
         <SwipeHandle />
         <header data-swipe-handle className="flex items-start gap-4 px-4 pt-3 pb-4 sm:px-6 sm:pt-6">
           <div className="min-w-0 flex-1">
-            <AriaHeading slot="title" className="font-semibold text-lg text-primary">
+            <AriaHeading slot="title" className="text-primary text-lg font-semibold">
               {title}
             </AriaHeading>
-            {description && <div className="mt-1 text-sm text-tertiary">{description}</div>}
+            {description && <div className="text-tertiary mt-1 text-sm">{description}</div>}
           </div>
           <div className="-mt-2 -mr-2 flex shrink-0 items-center">
             {shareable && <ShareButton label={t('share.window')} className={SHARE} />}
@@ -147,19 +147,19 @@ export function ModalFrame(props: ModalFrameProps) {
         <div
           key={bodyKey}
           className={cx(
-            '@container min-h-0 flex-auto overflow-y-auto overscroll-contain px-4 pb-5 text-secondary sm:px-6',
+            'text-secondary @container min-h-0 flex-auto overflow-y-auto overscroll-contain px-4 pb-5 sm:px-6',
           )}
         >
           {children}
         </div>
         {footer && (
-          <footer className="action-line flex justify-end gap-3 border-secondary border-t px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] empty:hidden sm:px-6">
+          <footer className="action-line border-secondary flex justify-end gap-3 border-t px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] empty:hidden sm:px-6">
             {footer}
           </footer>
         )}
         <div
           ref={setSlot}
-          className="flex gap-3 border-secondary border-t px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] empty:hidden sm:hidden"
+          className="border-secondary flex gap-3 border-t px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] empty:hidden sm:hidden"
         />
       </div>
     </ActionBarSlot>

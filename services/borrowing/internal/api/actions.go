@@ -28,10 +28,16 @@ func (h *Handler) submit(c *gin.Context) {
 }
 
 // signing returns the signing session (bearer token of the borrower) of a sheet awaiting
-// signature, to embed the signing page or show it as a QR code.
+// signature, to embed the signing page or show it as a QR code. Whoever holds it can sign: having
+// created the sheet of a member is not enough, only the member and the staff running the counter get it.
 func (h *Handler) signing(c *gin.Context) {
 	sh, ok := h.loadSheet(c, PermUpdate)
 	if !ok {
+		return
+	}
+	member := sh.Borrower.Kind == sheet.KindMember
+	if member && sh.Borrower.MemberID != principal.FromContext(c.Request.Context()).SessionUserID() &&
+		!h.check(c, PermUpdate, sh.ARN(), sh.Parents()...) {
 		return
 	}
 	s, err := h.Sheets.Session(c.Request.Context(), sh)

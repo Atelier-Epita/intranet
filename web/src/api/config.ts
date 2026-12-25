@@ -1,4 +1,5 @@
 const DEFAULT_API_URL = 'http://localhost:8080';
+const DEFAULT_ADDRESS_URL = 'https://data.geopf.fr/geocodage/completion/';
 
 declare global {
   interface Window {
@@ -45,6 +46,11 @@ export function publicWebUrl(): string {
   const runtime =
     typeof window === 'undefined' ? serverEnv()?.PUBLIC_WEB_URL : window.__ATELIER_WEB_URL__;
   return trimSlash(runtime ?? '');
+}
+
+/** Address completion API called by the browser (IGN Géoplateforme), chosen at build time. */
+export function addressCompletionUrl(): string {
+  return import.meta.env.VITE_ADDRESS_COMPLETION_URL || DEFAULT_ADDRESS_URL;
 }
 
 const literal = (value: string) => JSON.stringify(value).replaceAll('<', '\\u003c');

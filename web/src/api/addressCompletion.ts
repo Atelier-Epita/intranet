@@ -1,4 +1,5 @@
 import { AddressRateLimit } from './addressRateLimit';
+import { addressCompletionUrl } from './config';
 
 /** Postal suggestion from IGN (the API's `country` field is a result type, not an ISO code). */
 export interface AddressSuggestion {
@@ -23,7 +24,6 @@ export function normalizeAddressHints(hints: AddressHints = {}) {
   };
 }
 
-const DEFAULT_URL = 'https://data.geopf.fr/geocodage/completion/';
 const CACHE_TTL = 5 * 60_000;
 const CACHE_SIZE = 100;
 
@@ -101,7 +101,7 @@ export function createAddressCompletionClient() {
     signal.addEventListener('abort', abort, { once: true });
     const timeout = setTimeout(abort, 5000);
     try {
-      const url = new URL(import.meta.env.VITE_ADDRESS_COMPLETION_URL || DEFAULT_URL);
+      const url = new URL(addressCompletionUrl());
       url.searchParams.set('text', text);
       url.searchParams.set('type', 'StreetAddress');
       url.searchParams.set('maximumResponses', '5');

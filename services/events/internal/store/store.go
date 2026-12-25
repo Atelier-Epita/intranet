@@ -47,6 +47,7 @@ func (s *Store) EnsureIndexes(ctx context.Context) error {
 			idx("site_id", "_id"), idx("project_id", "_id"), idx("created_by", "_id"),
 			// Visibility clauses (show as busy, invitations).
 			idx("show_as_busy", "first_start"), idx("invitees.user_ids", "first_start"),
+			idx("invitees.user_ids", "_id"),
 			idx("invitees.role_ids", "first_start"), idx("invitees.project_role_ids", "first_start"),
 		},
 		s.Tokens: {mongox.Unique("hash")},

@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Atelier-Epita/intranet/pkg/authzclient"
 	"github.com/Atelier-Epita/intranet/pkg/cryptox"
 	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/pkg/mongox/mongotest"
@@ -41,7 +42,9 @@ type Env struct {
 	Prints    *printing.Service
 	Keys      *Keys
 	Inventory *Inventory
-	Clock     *testkit.Clock
+	// Authz decides on the stock; New lets everyone adjust it.
+	Authz *testkit.Authz
+	Clock *testkit.Clock
 	testkit.Outbox
 }
 
@@ -62,13 +65,15 @@ func New(t testing.TB) *Env {
 	}
 	clock := testkit.NewClock(time.Date(2026, 10, 7, 10, 0, 0, 0, time.UTC))
 	keys, inv := NewKeys(), NewInventory()
-	poster := &stock.Poster{Inventory: inv, DB: db}
+	authz := testkit.NewAuthz()
+	authz.Grant("*", stock.PermAdjust, authzclient.Scope{All: true})
+	poster := &stock.Poster{Inventory: inv, Authz: authz, DB: db}
 	devs := &device.Service{Store: st, Keys: keys, Keyring: cryptox.NewKeyring(db, kek), OfflineAfter: OfflineAfter,
 		Log: testkit.Logger(), Clock: clock.Now}
 	mr := moonraker.New(time.Second, true)
 	mr.Backoff = time.Millisecond
 	return &Env{
-		Store: st, Keys: keys, Inventory: inv, Clock: clock, Outbox: testkit.Outbox{DB: db}, Devices: devs,
+		Store: st, Keys: keys, Inventory: inv, Authz: authz, Clock: clock, Outbox: testkit.Outbox{DB: db}, Devices: devs,
 		Jobs: &job.Service{Store: st, Poster: poster, AckTimeout: time.Minute, MaxAttempts: 2,
 			RunTimeout: time.Hour, OfflineAfter: OfflineAfter, Clock: clock.Now},
 		Prints: &printing.Service{Store: st, Devices: devs, Moonraker: mr, Poster: poster, Log: testkit.Logger(), Clock: clock.Now},

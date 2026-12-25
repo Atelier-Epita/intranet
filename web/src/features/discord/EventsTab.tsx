@@ -37,7 +37,7 @@ export function EventsTab({ guildId }: { guildId: string }) {
   ];
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-sm text-tertiary">{t('discord.events.lead')}</p>
+      <p className="text-tertiary text-sm">{t('discord.events.lead')}</p>
       <DataTable
         label={t('discord.tabs.events')}
         columns={columns}

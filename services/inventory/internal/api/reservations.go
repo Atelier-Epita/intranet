@@ -11,27 +11,27 @@ import (
 
 func (h *Handler) registerReservations(g *gin.RouterGroup) {
 	g.GET("/items/:id/reservations", func(c *gin.Context) {
-		if it, ok := h.loadItem(c, PermRead); ok {
-			c.JSON(http.StatusOK, gin.H{"items": append([]item.Reservation{}, it.Reservations...), "quantity": it.Quantity,
+		if it, v, ok := h.readItem(c); ok {
+			c.JSON(http.StatusOK, gin.H{"items": append([]item.Reservation{}, v.item(it).Reservations...), "quantity": it.Quantity,
 				"reserved": it.Reserved, "available": it.Available()})
 		}
 	})
 	g.POST("/items/:id/reservations", func(c *gin.Context) {
 		var in item.ReserveInput
 		if h.canReserve(c, &in) {
-			reply[item.Reserved](c, http.StatusOK)(h.Items.Reserve(c.Request.Context(), c.Param("id"), in))
+			h.replyReserved(c, http.StatusOK)(h.Items.Reserve(c.Request.Context(), c.Param("id"), in))
 		}
 	})
 	g.POST("/items/:id/reservations/release", func(c *gin.Context) {
 		var in item.KeyInput
 		if h.canReserve(c, &in) {
-			reply[item.Item](c, http.StatusOK)(h.Items.Release(c.Request.Context(), c.Param("id"), in))
+			h.replyItem(c, http.StatusOK)(h.Items.Release(c.Request.Context(), c.Param("id"), in))
 		}
 	})
 	g.POST("/items/:id/reservations/consume", func(c *gin.Context) {
 		var in item.KeyInput
 		if h.canReserve(c, &in) {
-			reply[item.Moved](c, http.StatusOK)(h.Items.Consume(c.Request.Context(), c.Param("id"), in))
+			h.replyMoved(c, http.StatusOK)(h.Items.Consume(c.Request.Context(), c.Param("id"), in))
 		}
 	})
 }

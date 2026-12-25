@@ -17,6 +17,7 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/access"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/settings"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/store"
 )
 
@@ -26,7 +27,13 @@ type Service struct {
 	Keys  *cryptox.Keyring
 	Role  string
 	Clock clock.Func
+	// Settings and Retention (years) tell when a deleted individual may be erased, see PurgeDeleted.
+	Settings  *settings.Service
+	Retention int
 }
+
+// notesField names the notes in the keyring.
+const notesField = "notes"
 
 func (s *Service) coll() *mongo.Collection {
 	if s.Role == RoleSupplier {
@@ -97,35 +104,48 @@ func (s *Service) save(ctx context.Context, p Party, action string) error {
 	return store.Problem(s.Store.Save(ctx, s.coll(), p.ID, p.Version, sealed, eff), s.Role)
 }
 
+// identityField is an identity field with its name in the keyring.
+type identityField struct {
+	name  string
+	value *string
+}
+
 // fields returns the identity fields encrypted for individuals.
-func fields(p *Party) []*string {
-	out := []*string{&p.Name, &p.Phone, &p.Address.Line1, &p.Address.Line2, &p.Address.PostalCode, &p.Address.City}
+func fields(p *Party) []identityField {
+	a := &p.Address
+	out := []identityField{{"name", &p.Name}, {"phone", &p.Phone}, {"address.line1", &a.Line1}, {"address.line2", &a.Line2},
+		{"address.postal_code", &a.PostalCode}, {"address.city", &a.City}, {notesField, &p.Notes}}
 	for i := range p.Emails {
-		out = append(out, &p.Emails[i])
+		out = append(out, identityField{"email", &p.Emails[i]})
 	}
 	return out
 }
 
 func (s *Service) seal(ctx context.Context, p Party) (Party, error) {
-	return s.convert(ctx, p, s.Keys.SealString, "encryption unavailable")
+	return s.convert(ctx, p, s.Keys.SealField, "encryption unavailable")
 }
 
 func (s *Service) open(ctx context.Context, p Party) (Party, error) {
-	return s.convert(ctx, p, s.Keys.OpenString, "decryption unavailable")
+	return s.convert(ctx, p, func(ctx context.Context, subject, field, v string) (string, error) {
+		if !cryptox.Sealed(v) {
+			return v, nil // empty, or notes stored in clear by an older version
+		}
+		return s.Keys.OpenField(ctx, subject, field, v)
+	}, "decryption unavailable")
 }
 
 // convert applies fn to the identity fields of an individual.
-func (s *Service) convert(ctx context.Context, p Party, fn func(ctx context.Context, subject, s string) (string, error), failure string) (Party, error) {
+func (s *Service) convert(ctx context.Context, p Party, fn func(ctx context.Context, subject, field, s string) (string, error), failure string) (Party, error) {
 	if !p.Sealed {
 		return p, nil
 	}
 	p.Emails = append([]string{}, p.Emails...)
 	for _, f := range fields(&p) {
-		v, err := fn(ctx, p.ID, *f)
+		v, err := fn(ctx, p.ID, f.name, *f.value)
 		if err != nil {
 			return p, problem.Unavailable(failure).Wrap(err)
 		}
-		*f = v
+		*f.value = v
 	}
 	return p, nil
 }

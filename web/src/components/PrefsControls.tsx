@@ -22,7 +22,7 @@ export function LanguageSwitcher({ className }: { className?: string }) {
       </label>
       <select
         id={id}
-        className="h-9 pointer-coarse:h-11 cursor-pointer rounded bg-paper pr-2.5 pl-10 text-ink text-sm outline-focus-ring ring-1 ring-paper-line ring-inset hover:ring-ink focus-visible:outline-2"
+        className="bg-paper text-ink outline-focus-ring ring-paper-line hover:ring-ink h-9 cursor-pointer rounded pr-2.5 pl-10 text-sm ring-1 ring-inset focus-visible:outline-2 pointer-coarse:h-11"
         value={lang}
         onChange={(e) => setLang(e.target.value as Lang)}
       >
@@ -46,7 +46,7 @@ export function ThemeToggle({ className }: { className?: string }) {
     <button
       type="button"
       className={cx(
-        'touch-target relative inline-flex size-9 cursor-pointer items-center justify-center rounded bg-paper text-ink outline-focus-ring ring-1 ring-paper-line ring-inset hover:ring-ink focus-visible:outline-2',
+        'touch-target bg-paper text-ink outline-focus-ring ring-paper-line hover:ring-ink relative inline-flex size-9 cursor-pointer items-center justify-center rounded ring-1 ring-inset focus-visible:outline-2',
         className,
       )}
       aria-pressed={dark}

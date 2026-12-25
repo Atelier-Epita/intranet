@@ -13,6 +13,7 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/gen/authz/v1/authzv1connect"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/service"
+	"github.com/Atelier-Epita/intranet/pkg/tlsx"
 	"github.com/Atelier-Epita/intranet/services/authz/internal/api"
 	"github.com/Atelier-Epita/intranet/services/authz/internal/apikeys"
 	"github.com/Atelier-Epita/intranet/services/authz/internal/authorizer"
@@ -35,7 +36,11 @@ func main() { service.Main("authz", run) }
 
 // openPermify connects to Permify, creates the tenant and writes the generated schema.
 func openPermify(ctx context.Context, cfg config.Config) (*permify.Client, error) {
-	pc, err := permify.Dial(permify.Config{Endpoint: cfg.PermifyAddr, Tenant: cfg.PermifyTenant, APIKey: cfg.PermifyAPIKey})
+	tlsCfg, err := tlsx.Client(cfg.PermifyTLS)
+	if err != nil {
+		return nil, err
+	}
+	pc, err := permify.Dial(permify.Config{Endpoint: cfg.PermifyAddr, Tenant: cfg.PermifyTenant, APIKey: cfg.PermifyAPIKey, TLS: tlsCfg})
 	if err != nil {
 		return nil, err
 	}
@@ -60,10 +65,6 @@ func run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	verifier, err := principal.NewVerifier(cfg.PrincipalKey)
-	if err != nil {
-		return err
-	}
 	kek, err := barbican.Load(ctx, cfg.KEK)
 	if err != nil {
 		return err
@@ -79,6 +80,9 @@ func run(ctx context.Context) error {
 	if err := st.EnsureIndexes(ctx); err != nil {
 		return err
 	}
+	if cfg.IsProduction() && (!cfg.PermifyTLS.Enabled || cfg.PermifyAPIKey == "") {
+		log.Warn("Permify is reached without TLS or API key: whoever reaches it can grant permissions")
+	}
 	pc, err := openPermify(ctx, cfg)
 	if err != nil {
 		return err
@@ -88,7 +92,8 @@ func run(ctx context.Context) error {
 	syncer := tuples.New(pc, st, log)
 	roleSvc := roles.New(st, syncer)
 	keySvc := apikeys.New(st, syncer, roleSvc, cfg.APIKeyPepper)
-	mfaSvc, err := mfa.New(st, cryptox.NewKeyring(app.DB, kek), mfa.Config{
+	keys := cryptox.NewKeyring(app.DB, kek)
+	mfaSvc, err := mfa.New(st, keys, mfa.Config{
 		RPID: cfg.WebAuthn.RPID, RPName: cfg.WebAuthn.RPName, Origins: cfg.WebAuthn.Origins,
 	})
 	if err != nil {
@@ -115,11 +120,15 @@ func run(ctx context.Context) error {
 		Authz: authz, Roles: roleSvc, Keys: keySvc, Store: st, MFA: mfaSvc,
 		StepUp: api.StepUp{ACR: cfg.StepUpACR, MaxAge: cfg.StepUpMaxAge},
 	}).Register(app.Server.Engine)
-	path, h := authzv1connect.NewAuthzServiceHandler(&rpc.Handler{Decider: authz, Keys: keySvc, Verifier: verifier, MFA: mfaSvc})
+	path, h := authzv1connect.NewAuthzServiceHandler(&rpc.Handler{Decider: authz, Keys: keySvc, Verifier: app.Verifier, MFA: mfaSvc})
 	app.Server.Engine.POST(path+"*method", gin.WrapH(h))
 
 	members := consumer.Lifecycle{Keys: keySvc, Roles: roleSvc, Store: st, MFA: mfaSvc}
 	app.Consume(cfg.Service, consumer.Topics, consumer.Handler(st, members, log))
+	app.Every("authz-rewrap", cryptox.RewrapInterval, "data keys rewrapped", keys.Rewrap)
+	app.Every("authz-login-retention", time.Hour, "old logins deleted", func(ctx context.Context) (int, error) {
+		return st.PurgeLogins(ctx, time.Now().Add(-cfg.LoginRetention))
+	})
 	app.Go(func(ctx context.Context) error { return syncer.Run(ctx, cfg.ReconcileEvery) })
 	if k := cfg.Keycloak; k.Enabled() {
 		ks := &keycloak.Sync{

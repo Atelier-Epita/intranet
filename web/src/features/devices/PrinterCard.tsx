@@ -83,7 +83,7 @@ export function PrinterCard({ device }: { device: Device }) {
       }
     >
       {p ? (
-        <dl className="divide-y divide-secondary">
+        <dl className="divide-secondary divide-y">
           <DetailRow label={t('devices.printer.state')}>
             {t(
               `devices.printer.states.${p.state ?? 'unknown'}` as 'devices.printer.states.unknown',
@@ -99,7 +99,7 @@ export function PrinterCard({ device }: { device: Device }) {
                 <progress
                   max={100}
                   value={progress}
-                  className="h-2 w-full max-w-48 overflow-hidden rounded-full accent-brand-500"
+                  className="accent-brand-500 h-2 w-full max-w-48 overflow-hidden rounded-full"
                   aria-label={t('devices.printer.progress')}
                 />
                 <span className="tabular-nums">{progress} %</span>
@@ -112,7 +112,7 @@ export function PrinterCard({ device }: { device: Device }) {
           <DetailRow label={t('devices.printer.bed')}>{temp(p.bed_temp, p.bed_target)}</DetailRow>
         </dl>
       ) : (
-        <p className="text-sm text-tertiary">{t('devices.printer.noState')}</p>
+        <p className="text-tertiary text-sm">{t('devices.printer.noState')}</p>
       )}
       {sync.isError && <ProblemAlert error={sync.error} />}
     </Card>

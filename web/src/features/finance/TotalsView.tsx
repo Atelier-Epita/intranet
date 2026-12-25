@@ -17,12 +17,12 @@ export function TotalsView({ totals, title, live }: TotalsViewProps) {
   const row = 'flex items-baseline justify-between gap-4';
   return (
     <section
-      className="ml-auto w-full max-w-sm rounded-xl bg-primary p-4 ring-1 ring-secondary"
+      className="bg-primary ring-secondary ml-auto w-full max-w-sm rounded-xl p-4 ring-1"
       aria-label={title}
       aria-live={live ? 'polite' : undefined}
       data-ui
     >
-      <h3 className="mb-2 font-medium text-sm text-tertiary">{title}</h3>
+      <h3 className="text-tertiary mb-2 text-sm font-medium">{title}</h3>
       <dl className="flex flex-col gap-1.5 text-sm">
         <div className={row}>
           <dt className="text-secondary">{t('finance.totals.net')}</dt>
@@ -43,7 +43,7 @@ export function TotalsView({ totals, title, live }: TotalsViewProps) {
           <dt className="text-secondary">{t('finance.totals.vat')}</dt>
           <dd className="text-primary tabular-nums">{money(totals.vat_cents)}</dd>
         </div>
-        <div className={`${row} border-secondary border-t pt-2 font-semibold text-md`}>
+        <div className={`${row} border-secondary text-md border-t pt-2 font-semibold`}>
           <dt className="text-primary">{t('finance.totals.gross')}</dt>
           <dd className="text-primary tabular-nums">{money(totals.gross_cents)}</dd>
         </div>

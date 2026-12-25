@@ -58,6 +58,7 @@ var permissions = join(
 	crud("inventory.location", Global),
 	[]Permission{
 		{Name: "inventory.item.read_all", Scope: Global, Elevated: true},
+		{Name: "inventory.item.read_cost", Scope: Project},
 		{Name: "inventory.stock.adjust", Scope: Project},
 		{Name: "inventory.stock.reserve", Scope: Project},
 		{Name: "inventory.maintenance.manage", Scope: Global},
@@ -121,7 +122,8 @@ var permissions = join(
 		{Name: "finance.account.read", Scope: Global},
 		{Name: "finance.account.manage", Scope: Global, Sensitive: true},
 		{Name: "finance.export.run", Scope: Global},
-		{Name: "finance.template.manage", Scope: Global},
+		{Name: "finance.journal.close", Scope: Global, Sensitive: true},
+		{Name: "finance.template.manage", Scope: Global, Sensitive: true}, // the template can show other bank details
 	},
 	// Sales (the catalogue is organisation-wide: categories use the product permissions).
 	crud("sales.product", Global),

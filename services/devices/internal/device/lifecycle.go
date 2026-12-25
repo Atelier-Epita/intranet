@@ -165,7 +165,7 @@ func (s *Service) SetMoonraker(ctx context.Context, d model.Device, in Moonraker
 	if in.APIKey != nil {
 		m.APIKey = ""
 		if *in.APIKey != "" {
-			sealed, err := s.Keyring.SealString(ctx, d.ID, *in.APIKey)
+			sealed, err := s.Keyring.SealField(ctx, d.ID, moonrakerField, *in.APIKey)
 			if err != nil {
 				return d, unavailable(err)
 			}
@@ -177,10 +177,13 @@ func (s *Service) SetMoonraker(ctx context.Context, d model.Device, in Moonraker
 	return d, err
 }
 
+// moonrakerField names the Moonraker API key of a device in the keyring.
+const moonrakerField = "moonraker_api_key"
+
 // MoonrakerKey opens the sealed Moonraker API key of d ("" when none).
 func (s *Service) MoonrakerKey(ctx context.Context, d model.Device) (string, error) {
 	if d.Moonraker == nil || d.Moonraker.APIKey == "" {
 		return "", nil
 	}
-	return s.Keyring.OpenString(ctx, d.ID, d.Moonraker.APIKey)
+	return s.Keyring.OpenField(ctx, d.ID, moonrakerField, d.Moonraker.APIKey)
 }

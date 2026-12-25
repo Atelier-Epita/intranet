@@ -85,10 +85,11 @@ type Signing struct {
 }
 
 // Signature is the electronic signature of the sheet: the signed PDF and its signing
-// certificate are files of the sheet. SignerName is sealed.
+// certificate, which name the borrower, are deleted (empty IDs) by PurgeSigned.
+// SignerName is sealed.
 type Signature struct {
 	EnvelopeID        string    `bson:"envelope_id,omitempty"`
-	FileID            string    `bson:"file_id"`
+	FileID            string    `bson:"file_id,omitempty"`
 	CertificateFileID string    `bson:"certificate_file_id,omitempty"`
 	SignerName        string    `bson:"signer_name"`
 	SignedAt          time.Time `bson:"signed_at"`
@@ -171,10 +172,20 @@ func Parents(site, project string) []arn.ARN {
 // Parents returns the authz parents of s.
 func (s Sheet) Parents() []arn.ARN { return Parents(s.SiteID, s.ProjectID) }
 
-// IDOf returns the ID of the sheet named by a; ok is false for other resources.
-func IDOf(a arn.ARN) (id string, ok bool) {
-	id = a.Leaf().ID
-	return id, a.Service == "borrowing" && len(a.Path) == 1 && a.Leaf().Type == "sheet" && ids.Valid(id)
+// signatureARN returns a new owner for the signed copies of s. A sub-resource has no permission in the
+// catalogue: the files service always asks borrowing about it.
+func (s Sheet) signatureARN() arn.ARN {
+	return arn.New("borrowing", s.SiteID, "sheet", s.ID, "signature", ids.New())
+}
+
+// OwnerOf returns the ID of the sheet a file owner belongs to: the sheet itself (photos, and the signed
+// copies of older sheets) or, when signed is set, one of its signatures. ok is false for other resources.
+func OwnerOf(a arn.ARN) (id string, signed, ok bool) {
+	if a.Service != "borrowing" || len(a.Path) == 0 || len(a.Path) > 2 || a.Path[0].Type != "sheet" || !ids.Valid(a.Path[0].ID) {
+		return "", false, false
+	}
+	signed = len(a.Path) == 2
+	return a.Path[0].ID, signed, !signed || a.Path[1].Type == "signature" && ids.Valid(a.Path[1].ID)
 }
 
 // Filters on the statuses of the sheets not checked out yet and of those holding items.
@@ -212,8 +223,6 @@ func validDue(due, now time.Time) bool {
 }
 
 func validText(s string, maxLen int) bool { return len([]rune(s)) <= maxLen }
-
-func validName(s string) bool { s = strings.TrimSpace(s); return s != "" && len([]rune(s)) <= 128 }
 
 // shortID returns the pseudonymous suffix shown after erasure.
 func shortID(id string) string {

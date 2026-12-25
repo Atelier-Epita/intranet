@@ -7,6 +7,7 @@ package kv
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"log/slog"
 	"net"
@@ -26,6 +27,8 @@ var ErrUnavailable = errors.New("kv: valkey unavailable")
 type Options struct {
 	Addr     string
 	Password string
+	// TLS is nil for a clear connection.
+	TLS *tls.Config
 }
 
 // Client is a lazily connected Valkey client.
@@ -66,7 +69,7 @@ func Connect(ctx context.Context, o Options, log *slog.Logger) *Client {
 func ClientOption(o Options) valkey.ClientOption {
 	return valkey.ClientOption{
 		InitAddress: []string{o.Addr}, Password: o.Password, DisableCache: true, DisableRetry: true,
-		Dialer: net.Dialer{Timeout: time.Second}, ConnWriteTimeout: 2 * time.Second,
+		Dialer: net.Dialer{Timeout: time.Second}, ConnWriteTimeout: 2 * time.Second, TLSConfig: o.TLS,
 	}
 }
 

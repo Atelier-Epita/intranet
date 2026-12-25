@@ -2,7 +2,8 @@
 //
 // The gateway authenticates the caller and forwards a short-lived Ed25519-signed
 // token in the X-Atl-Principal header. Services verify it and never trust any
-// other client-provided identity header.
+// other client-provided identity header. A service signs its own calls with its own
+// key, which only proves its own identity: see Verifier.
 package principal
 
 import (
@@ -22,6 +23,9 @@ const (
 	KindUser      Kind = "user"
 	KindAPIKey    Kind = "api_key"
 	KindService   Kind = "service"
+	// KindDelegated is a user a service reads for in their absence, without step-up nor admin mode (see
+	// Delegated). Only the authz lookups accept it.
+	KindDelegated Kind = "delegated"
 )
 
 // OwnerKind is the type of an API key owner.
@@ -49,6 +53,13 @@ type Principal struct {
 	AuthTime  time.Time `json:"auth_time,omitzero"`
 	IP        string    `json:"ip,omitempty"`
 	RequestID string    `json:"rid,omitempty"`
+	// Delegate is the service acting for the user of a delegated principal.
+	Delegate string `json:"dlg,omitempty"`
+}
+
+// Delegated returns the principal with which service asks authz what a user may read.
+func Delegated(service, userID, requestID string) Principal {
+	return Principal{ID: userID, Kind: KindDelegated, Delegate: service, RequestID: requestID}
 }
 
 // Anonymous returns an unauthenticated principal.

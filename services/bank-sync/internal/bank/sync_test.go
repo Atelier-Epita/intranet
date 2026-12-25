@@ -35,12 +35,12 @@ func TestSyncMock(t *testing.T) {
 	if err := json.Unmarshal(evs[0].Data, &data); err != nil {
 		t.Fatal(err)
 	}
-	for _, k := range []string{"transaction_id", "account_id", "site_id", "amount_cents", "currency", "booking_date", "counterparty", "remittance"} {
+	for _, k := range []string{"transaction_id", "account_id", "site_id", "amount_cents", "currency", "booking_date", "texts"} {
 		if _, ok := data[k]; !ok {
 			t.Fatalf("missing %s in %v", k, data)
 		}
 	}
-	if len(data) != 8 || evs[0].Site != "paris" || evs[0].Subject != data["transaction_id"] {
+	if len(data) != 7 || evs[0].Site != "paris" || evs[0].Subject != data["transaction_id"] {
 		t.Fatalf("payload %v", data)
 	}
 	again, err := e.Bank.Sync(ctx, c)

@@ -82,7 +82,7 @@ export function TrainingsTab({ memberId }: { memberId: string }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-sm text-tertiary">{t('members.trainings.indicative')}</p>
+      <p className="text-tertiary text-sm">{t('members.trainings.indicative')}</p>
       {canValidate && (
         <div>
           <Button size="sm" iconLeading={Plus} onPress={() => form.open({ sub: 'new' })}>

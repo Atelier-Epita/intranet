@@ -63,6 +63,7 @@ func (h *Handler) Register(r gin.IRouter) {
 	h.registerProducts(g.Group("/products"))
 	h.registerPromotions(g.Group("/promotions"))
 	h.registerOrders(g.Group("/orders"))
+	g.GET("/me/orders", principal.RequireUser(), h.myOrders)
 	g.POST("/catalogue/arrange", bind(h.arrange))
 	h.registerPurchasing(g)
 	h.registerDashboard(g)

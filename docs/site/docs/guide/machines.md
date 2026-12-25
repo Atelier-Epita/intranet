@@ -28,7 +28,8 @@ Menu **Machines** : étiqueteuses, imprimantes 3D, découpeuses, brodeuses et Ra
 - **Réglages** Moonraker : adresse, clé, bobine de l'inventaire et poids au mètre. L'état est relu toutes les
   30 secondes, ou avec **Synchroniser**.
 - Onglet **Impressions** → **Attribuer** : indiquez la personne ou le projet (`devices.job.submit`). Cochez le
-  déstockage du filament pour le retirer de l'inventaire. S'il échoue, **Relancer le déstockage**.
+  déstockage du filament pour le retirer de l'inventaire. S'il échoue, **Relancer le déstockage** : il faut pouvoir
+  modifier le stock. Changer l'attribution faite à une autre personne demande `devices.device.update`.
 
 ## Découpeuses et brodeuses
 

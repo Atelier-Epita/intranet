@@ -97,7 +97,7 @@ func TestLoadBackend(t *testing.T) {
 	var l Loader
 	c := LoadBackend(&l, "svc", ":8088", ":9188")
 	if l.Err() != nil || c.Service != "svc" || c.HTTPAddr != ":8088" || c.MetricsAddr != ":9001" || c.MongoDatabase != "svc" ||
-		c.PrincipalKey != "pk" || len(c.KafkaBrokers) != 2 || c.AuthzURL != "http://localhost:8081" {
+		c.PrincipalKey != "pk" || len(c.Kafka.Brokers) != 2 || c.AuthzURL != "http://localhost:8081" {
 		t.Fatalf("unexpected %+v %v", c, l.Err())
 	}
 	t.Setenv("PRINCIPAL_PUBLIC_KEY", "")

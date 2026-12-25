@@ -11,12 +11,22 @@
       "!**/.output",
       "!**/playwright-report",
       "!**/test-results",
-      "!**/.impeccable"
+      "!**/.impeccable",
+      "!**/*.md"
     ]
   },
-  "formatter": { "enabled": true, "indentStyle": "space", "indentWidth": 2, "lineWidth": 100 },
+  "formatter": {
+    "enabled": true,
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 100
+  },
   "javascript": {
-    "formatter": { "quoteStyle": "single", "semicolons": "always", "trailingCommas": "all" }
+    "formatter": {
+      "quoteStyle": "single",
+      "semicolons": "always",
+      "trailingCommas": "all"
+    }
   },
   "css": { "parser": { "cssModules": true, "tailwindDirectives": true } },
   "linter": {
@@ -25,22 +35,28 @@
       "preset": "recommended",
       "complexity": { "noImportantStyles": "off" },
       "style": { "noNonNullAssertion": "error" },
-      "correctness": { "noUnusedImports": "error", "noUnusedVariables": "error" },
+      "correctness": {
+        "noUnusedImports": "error",
+        "noUnusedVariables": "error"
+      },
       "nursery": {
-        "useSortedClasses": {
+        "useTailwindSortedClasses": {
           "level": "error",
-          "fix": "safe",
-          "options": { "functions": ["cx", "clsx"] }
+          "fix": "safe"
         }
       }
     }
   },
   "overrides": [
     {
+      "includes": ["**/*.test.tsx", "src/test/**"],
+      "linter": { "rules": { "correctness": { "noComponentHookFactories": "off" } } }
+    },
+    {
       "includes": ["src/components/ui/**", "src/styles/untitled-theme.css"],
       "linter": {
         "rules": {
-          "nursery": { "useSortedClasses": "off" },
+          "nursery": { "useTailwindSortedClasses": "off" },
           "a11y": "off",
           "suspicious": { "noArrayIndexKey": "off", "noExplicitAny": "off" },
           "style": { "noNonNullAssertion": "off" },
@@ -50,5 +66,6 @@
       }
     }
   ],
-  "assist": { "actions": { "source": { "organizeImports": "on" } } }
+  "assist": { "actions": { "source": { "organizeImports": "on" } } },
+  "tailwind": { "mergeFunctions": ["cx", "clsx"] }
 }

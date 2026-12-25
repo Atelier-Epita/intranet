@@ -39,7 +39,7 @@ function Charts({ charts: c }: { charts: FinanceCharts }) {
   const hasFlow = c.cashflow?.some((m) => m.in_cents > 0 || m.out_cents > 0);
   const aging = c.aging?.filter((b) => b.total_cents > 0) ?? [];
   return (
-    <div className="grid @2xl:grid-cols-2 gap-6">
+    <div className="grid gap-6 @2xl:grid-cols-2">
       {c.cashflow && (
         <Card
           className="@2xl:col-span-2"

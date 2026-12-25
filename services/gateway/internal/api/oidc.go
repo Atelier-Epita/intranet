@@ -4,7 +4,6 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
-	"time"
 
 	"github.com/gin-gonic/gin"
 	"golang.org/x/oauth2"
@@ -90,13 +89,11 @@ func (g *Gateway) callback(c *gin.Context) {
 		g.loginFailed(c, "exchange_failed")
 		return
 	}
-	authTime := id.AuthTime
-	if authTime.IsZero() {
-		authTime = time.Now().UTC()
-	}
+	// The ACR and the time of the provider are left out: only the step-up of the gateway sets them, whatever
+	// the names the realm gives to its own levels.
 	s := &session.Session{
 		UserID: id.Subject, DisplayName: id.Name, Email: id.Email, AvatarURL: id.Picture, Locale: id.Locale,
-		Method: session.MethodOIDC, ACR: id.ACR, AuthTime: authTime,
+		Method:      session.MethodOIDC,
 		AccessToken: id.Tokens.Access, RefreshToken: id.Tokens.Refresh, IDToken: id.Tokens.ID, TokenExpiry: id.Tokens.Expiry,
 	}
 	if !g.startSession(c, s) {

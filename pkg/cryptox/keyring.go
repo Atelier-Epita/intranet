@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"maps"
 	"strings"
 	"sync"
 	"time"
@@ -20,9 +21,20 @@ import (
 var ErrShredded = errors.New("cryptox: subject key destroyed")
 
 const (
+	// sealedPrefix marks values bound to their subject, fieldPrefix those also bound to their field.
 	sealedPrefix = "v1:"
-	cacheTTL     = 5 * time.Minute
+	fieldPrefix  = "v2:"
+	// cacheTTL bounds how long another replica still opens the values of a shredded subject.
+	cacheTTL = 30 * time.Second
 )
+
+// ClearPattern matches, as a MongoDB regular expression with the option "s", the values stored in clear.
+const ClearPattern = "^(?!v[12]:)."
+
+// Sealed reports whether v is a value sealed by a keyring.
+func Sealed(v string) bool {
+	return strings.HasPrefix(v, sealedPrefix) || strings.HasPrefix(v, fieldPrefix)
+}
 
 type dataKey struct {
 	Subject   string    `bson:"_id"`
@@ -51,6 +63,10 @@ func NewKeyring(db *mongo.Database, kek KEK) *Keyring {
 
 // Seal encrypts plaintext for subject, creating its key if needed.
 func (k *Keyring) Seal(ctx context.Context, subject string, plaintext []byte) (string, error) {
+	return k.seal(ctx, subject, sealedPrefix, []byte(subject), plaintext)
+}
+
+func (k *Keyring) seal(ctx context.Context, subject, prefix string, aad, plaintext []byte) (string, error) {
 	dek, err := k.dek(ctx, subject, true)
 	if err != nil {
 		return "", err
@@ -59,11 +75,33 @@ func (k *Keyring) Seal(ctx context.Context, subject string, plaintext []byte) (s
 	if err != nil {
 		return "", err
 	}
-	ct, err := seal(aead, plaintext, []byte(subject))
+	ct, err := seal(aead, plaintext, aad)
 	if err != nil {
 		return "", err
 	}
-	return sealedPrefix + base64.RawStdEncoding.EncodeToString(ct), nil
+	return prefix + base64.RawStdEncoding.EncodeToString(ct), nil
+}
+
+// fieldAAD is unambiguous: the length keeps ("a", "bc") and ("ab", "c") apart.
+func fieldAAD(subject, field string) []byte {
+	return fmt.Appendf(nil, "%d:%s:%s", len(subject), subject, field)
+}
+
+// SealField is SealString binding the value to its field too: it only opens with OpenField.
+func (k *Keyring) SealField(ctx context.Context, subject, field, s string) (string, error) {
+	if s == "" {
+		return "", nil
+	}
+	return k.seal(ctx, subject, fieldPrefix, fieldAAD(subject, field), []byte(s))
+}
+
+// OpenField decrypts a value of SealField, or an older one of SealString.
+func (k *Keyring) OpenField(ctx context.Context, subject, field, sealed string) (string, error) {
+	if !strings.HasPrefix(sealed, fieldPrefix) {
+		return k.OpenString(ctx, subject, sealed)
+	}
+	b, err := k.open(ctx, subject, fieldPrefix, fieldAAD(subject, field), sealed)
+	return string(b), err
 }
 
 // SealString is Seal for strings; empty strings stay empty.
@@ -76,7 +114,11 @@ func (k *Keyring) SealString(ctx context.Context, subject, s string) (string, er
 
 // Open decrypts a value sealed for subject.
 func (k *Keyring) Open(ctx context.Context, subject, sealed string) ([]byte, error) {
-	raw, ok := strings.CutPrefix(sealed, sealedPrefix)
+	return k.open(ctx, subject, sealedPrefix, []byte(subject), sealed)
+}
+
+func (k *Keyring) open(ctx context.Context, subject, prefix string, aad []byte, sealed string) ([]byte, error) {
+	raw, ok := strings.CutPrefix(sealed, prefix)
 	if !ok {
 		return nil, ErrCorrupted
 	}
@@ -92,7 +134,7 @@ func (k *Keyring) Open(ctx context.Context, subject, sealed string) ([]byte, err
 	if err != nil {
 		return nil, err
 	}
-	return open(aead, ct, []byte(subject))
+	return open(aead, ct, aad)
 }
 
 // OpenString is Open for strings; empty strings stay empty.
@@ -104,14 +146,14 @@ func (k *Keyring) OpenString(ctx context.Context, subject, sealed string) (strin
 	return string(b), err
 }
 
-// Shred destroys the subject key; its data becomes unreadable.
+// Shred destroys the subject key; its data becomes unreadable, on the other replicas after cacheTTL.
 func (k *Keyring) Shred(ctx context.Context, subject string) error {
-	k.mu.Lock()
-	delete(k.cache, subject)
-	k.mu.Unlock()
 	if _, err := k.coll.DeleteOne(ctx, bson.D{{Key: "_id", Value: subject}}); err != nil {
 		return fmt.Errorf("cryptox: shred: %w", err)
 	}
+	k.mu.Lock()
+	delete(k.cache, subject)
+	k.mu.Unlock()
 	return nil
 }
 
@@ -133,7 +175,7 @@ func (k *Keyring) dek(ctx context.Context, subject string, create bool) ([]byte,
 	case err != nil:
 		return nil, fmt.Errorf("cryptox: load key: %w", err)
 	}
-	dek, err := k.kek.Unwrap(dk.Wrapped)
+	dek, err := k.unwrap(dk)
 	if err != nil {
 		return nil, err
 	}
@@ -164,5 +206,7 @@ func (k *Keyring) create(ctx context.Context, subject string) ([]byte, error) {
 func (k *Keyring) remember(subject string, dek []byte) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
-	k.cache[subject] = cached{dek: dek, expires: time.Now().Add(cacheTTL)}
+	now := time.Now()
+	maps.DeleteFunc(k.cache, func(_ string, c cached) bool { return now.After(c.expires) })
+	k.cache[subject] = cached{dek: dek, expires: now.Add(cacheTTL)}
 }

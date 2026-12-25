@@ -155,14 +155,7 @@ export interface Movement {
 }
 
 export type HistoryKind =
-  | 'borrow'
-  | 'maintenance'
-  | 'issue'
-  | 'move'
-  | 'edit'
-  | 'status'
-  | 'stock'
-  | 'lifecycle';
+  'borrow' | 'maintenance' | 'issue' | 'move' | 'edit' | 'status' | 'stock' | 'lifecycle';
 
 export interface ItemHistoryEntry {
   id: string;

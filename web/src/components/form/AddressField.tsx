@@ -90,15 +90,15 @@ export function AddressField({
         {found.length > 0 && (
           <fieldset
             aria-label={t('ui.address.suggestions')}
-            className="m-0 mt-2 flex min-w-0 flex-col items-start gap-1 rounded-lg border-0 bg-primary p-2 ring-1 ring-secondary"
+            className="bg-primary ring-secondary m-0 mt-2 flex min-w-0 flex-col items-start gap-1 rounded-lg border-0 p-2 ring-1"
           >
-            <p className="px-2 text-tertiary text-xs">{t('ui.address.source')}</p>
+            <p className="text-tertiary px-2 text-xs">{t('ui.address.source')}</p>
             {found.map((suggestion) => (
               <Button
                 key={suggestion.label}
                 color="tertiary"
                 size="sm"
-                className="max-w-full whitespace-normal text-left"
+                className="max-w-full text-left whitespace-normal"
                 onPress={() => select(suggestion)}
               >
                 {suggestion.label}

@@ -37,6 +37,15 @@ def test_invalid_int(monkeypatch, value):
         config.load()
 
 
+def test_service_keys_required_in_production(monkeypatch):
+    monkeypatch.delenv("PRINCIPAL_SERVICE_KEYS", raising=False)
+    monkeypatch.setenv("APP_ENV", "production")
+    with pytest.raises(ValueError, match="PRINCIPAL_SERVICE_KEYS"):
+        config.load()
+    monkeypatch.setenv("PRINCIPAL_SERVICE_KEYS", "borrowing=k")
+    assert config.load().principal_service_keys == "borrowing=k"
+
+
 def test_json_formatter():
     fmt = logs.JSONFormatter()
     rec = logging.LogRecord("vision", logging.INFO, "f", 1, "hello %s", ("x",), None)

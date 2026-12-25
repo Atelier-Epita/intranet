@@ -544,13 +544,19 @@ components:
       type: object
       required: [permission, resource]
       properties:
-        permission: {type: string, maxLength: 96}
+        permission:
+          type: string
+          maxLength: 96
+          description: |
+            A permission, or a wildcard which also covers the permissions added later: `*`, `<svc>.*` or
+            `<svc>.<resource>.*`.
         resource:
           type: string
           maxLength: 256
           description: |
             ARN pattern: organization `atl:<svc>:*:<type>/*`, site `atl:<svc>:<site>:<type>/*`,
             project `atl:projects:<site>:project/<id>/*` (project permissions only) or a single resource.
+            `*` takes `atl:*:<site or *>:*/*` and `<svc>.*` takes `atl:<svc>:<site or *>:*/*`, or a project.
     Grants:
       type: object
       properties: {grants: {type: array, maxItems: 500, items: {$ref: '#/components/schemas/Grant'}}}

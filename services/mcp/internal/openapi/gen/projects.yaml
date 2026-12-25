@@ -693,6 +693,46 @@ paths:
       responses:
         '204': {description: Allowed}
         default: {$ref: '#/components/responses/Problem'}
+  /v1/projects/me/tasks:
+    get:
+      tags: [production]
+      operationId: listMyTasks
+      summary: List the production tasks assigned to the caller in any project, ascending by ID
+      description: |
+        Signed-in users only (no permission), never an API key. The text and the designs of the task are left out: read the item for them.
+      security:
+        - session: []
+      parameters:
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/cursor'
+      responses:
+        '200':
+          description: A page
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, project_id, site_id, name, status, created_at, updated_at]
+                      properties:
+                        id: {type: string}
+                        project_id: {type: string}
+                        site_id: {type: string}
+                        item_id: {type: string}
+                        name: {type: string}
+                        status: {type: string, enum: [todo, in_progress, done, failed, skipped]}
+                        started_at: {type: string, format: date-time}
+                        done_at: {type: string, format: date-time}
+                        created_at: {type: string, format: date-time}
+                        updated_at: {type: string, format: date-time}
+                  next_cursor: {type: string}
+        '403': {$ref: '#/components/responses/Problem'}
+        default: {$ref: '#/components/responses/Problem'}
 components:
   securitySchemes:
     session: {type: apiKey, in: cookie, name: atl_session}
@@ -910,7 +950,7 @@ components:
         name: {type: string}
         unit: {type: string}
         quantity: {type: number}
-        cost_cents: {type: integer}
+        cost_cents: {type: integer, description: Absent without `inventory.item.update` on the item or the project}
     Costs:
       type: object
       required: [project_id, currency, total_cents, manual, inventory, purchases]

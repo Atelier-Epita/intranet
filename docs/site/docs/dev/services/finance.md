@@ -14,11 +14,13 @@ OpenAPI: [finance](/dev/api/finance).
 
 ## Permissions
 
-Checked on the document with its site and project; a document that cannot be read answers 404. None needs a step-up.
+Checked on the document with its site and project; a document that cannot be read answers 404. Only
+closing a fiscal year and changing the quote template need a step-up.
 
 | Action | Permission |
 |---|---|
 | Customers, suppliers | `finance.customer.*`, `finance.supplier.*`: `read`, `create`, `update`, `delete` |
+| Customer record linked to oneself (`/v1/finance/me/customers`) | Signed-in user, never an API key. The notes are only announced (`has_notes`) |
 | Quotes | `finance.quote.read`, `create`, `update` (also the status), `delete` |
 | Send a quote for signature, get its links, withdraw | `finance.quote.update`; the request needs a signed-in user |
 | Convert a quote | `finance.quote.update` and `finance.invoice.create` |
@@ -32,15 +34,25 @@ Checked on the document with its site and project; a document that cannot be rea
 | Request a purchase | `finance.purchase.request` |
 | Read purchases | Requester, or `finance.purchase.read` |
 | Edit, order, receive, cancel a purchase | Requester, or `finance.purchase.approve` |
-| Approve, refuse, attach the supplier invoice | `finance.purchase.approve` |
+| Approve, refuse a purchase | `finance.purchase.approve`; never one's own request, API keys included |
+| Attach the supplier invoice | `finance.purchase.approve` |
 | Create, edit, submit an expense claim | `finance.expense.submit`, own claims only |
 | Read, approve, refuse claims | `finance.expense.approve`; never one's own claim |
 | Budgets | `finance.budget.manage`; a project budget is read with `finance.purchase.read` on the project |
 | Journal, FEC | `finance.export.run` |
+| Close a fiscal year | `finance.journal.close` (sensitive) |
+| Quote template | `finance.template.manage` (sensitive to publish or restore) |
 | Read settings; change them | `finance.invoice.read` on a site; `settings.organization.update` |
 
 - Moving a draft to another project needs the same permission there.
-- Reading the journal, payments and bank transactions is audited.
+- Naming a customer in a quote or an invoice needs `finance.customer.read`: the PDF shows their identity.
+- Recording a payment with a `bank_transaction_id` also needs `finance.payment.confirm`.
+- Approving, refusing and issuing send the `version` that was read; 409 `concurrent_modification` when it changed.
+- A purchase or a claim is charged to a budget that the caller may read, of the same site and fiscal year, and of the
+  same project or of none.
+- Reading the settings, the journal, payments, bank transactions and the cash flow is audited.
+- Once a document is final, only services delete its files or add archives: the
+  [files](./files.md) service asks finance.
 - Documents carry `capabilities`: what the caller may do now, given the state and the rights.
 
 ## Money
@@ -173,7 +185,8 @@ Data of `quote`; every text is ready to print, and empty when it does not apply:
   the totals add up and `details` holds the personalisation.
 - Stored templates depend on the data and helpers: add fields, never rename or remove one.
 - Typst runs in a temporary folder without environment, network, or files outside it, for 15 s and 256 MiB at most.
-- Roles created before this permission existed do not have it: add `finance.template.manage` to them by hand.
+- Roles created before these permissions existed do not have them: add `finance.template.manage` and
+  `finance.journal.close` by hand.
 - `finance` does not start without the `typst` executable (`TYPST_BIN`, default `typst`). The image has it.
 
 ## PDF and Factur-X
@@ -236,7 +249,8 @@ Each imported transaction gets suggestions, which write nothing until a treasure
 | Booked before the issue date | −20 |
 
 A suggestion needs 40. Outgoing transactions are matched to purchases and claims of the same amount. Until then, the
-invoice shows `provisional_paid_cents`. Confirming writes the payment, the settlement and the entry together; a
+invoice shows `provisional_paid_cents`. The payment has the amount, direction and date of the transaction (409
+`transaction_mismatch`), in euros only (409 `currency_not_supported`). Confirming writes the payment, the settlement and the entry together; a
 difference is recorded as fees.
 
 **Categories**: about 80 are seeded, and treasurers can add some. A transaction is categorised from earlier choices
@@ -256,8 +270,14 @@ set in the finance settings; the defaults are:
 | Payment received | `BQ` | 512000, 627000 (fees) | 411000 |
 | Payment made | `BQ` | 401000, 467000 or 411000 | 512000 |
 
+A fiscal year that has ended can be closed, site by site and for good: `POST /v1/finance/journal/closing`. Every write
+dated in it then answers 409 `fiscal_year_closed`: record it with a date of an open year. The first month of the fiscal
+year cannot change any more.
+
+A credit note refunds at most what the customer paid in excess (409 `refund_exceeds_payment`).
+
 Individuals appear under a code, never a name. The FEC export has the 18 legal columns, tab separated, in
-ISO-8859-15.
+ISO-8859-15. `ValidDate` is the day the entry was posted.
 
 ## Events and audit
 
@@ -277,6 +297,13 @@ Database `finance`: `customers`, `suppliers`, `quotes`, `invoices`, `payments`, 
 `bank_transactions`, `categories`, `journal_entries`, `counters`, `settings`, `data_keys`, `outbox`, `locks`, `received_invoices`, `platform_messages`,
 `platform_state`.
 
+The counterparty and remittance of bank transactions and the notes on individuals are sealed. The start seals what older
+versions stored in clear.
+
+**Erasure**: a deleted individual without issued invoice nor signed quote (purchase for a supplier) is erased within the
+hour. Otherwise the job waits `FINANCE_RETENTION_YEARS` after the end of the fiscal year of the last document. Erasing
+destroys the key of the person: their invoices stay, with their archived PDF only.
+
 ## Configuration
 
 | Variable | Default | Description |
@@ -288,6 +315,7 @@ Database `finance`: `customers`, `suppliers`, `quotes`, `invoices`, `payments`, 
 | `FINANCE_SEARCH_KEY` | derived from `CRYPTO_KEK` | Blind index key, base64 of 32 bytes; required with Barbican |
 | `FINANCE_BANK_TOPIC` | `bank.transaction.v1` | Bank transactions |
 | `FINANCE_JOB_INTERVAL` | `5m` | Archive retries, quote expiry, exchanges with the platform |
+| `FINANCE_RETENTION_YEARS` | `10` | Years before a deleted individual with accounting documents is erased |
 | `EINVOICING_CLIENT_ID`, `EINVOICING_CLIENT_SECRET` | empty | OAuth client of the platform; both or none |
 | `EINVOICING_FLOW_URL` | `https://api.superpdp.tech/afnor-flow` | Flow service |
 | `EINVOICING_DIRECTORY_URL` | `https://api.superpdp.tech/afnor-directory` | Directory service |

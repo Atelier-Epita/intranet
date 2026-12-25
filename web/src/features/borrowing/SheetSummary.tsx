@@ -35,7 +35,7 @@ export function SheetSummary({ sheet }: { sheet: Sheet }) {
             ) : (
               borrower.display_name
             )}{' '}
-            <span className="font-normal text-tertiary">
+            <span className="text-tertiary font-normal">
               ({t(`borrowing.kinds.${borrower.kind}`)})
             </span>
           </span>,
@@ -60,7 +60,7 @@ export function SheetLines({ sheet }: { sheet: Sheet }) {
   const lang = i18n.language;
   return (
     <PanelSection title={t('borrowing.sheet.lines', { count: sheet.lines.length })}>
-      <ul className="divide-y divide-secondary overflow-hidden rounded-xl ring-1 ring-secondary">
+      <ul className="divide-secondary ring-secondary divide-y overflow-hidden rounded-xl ring-1">
         {sheet.lines.map((line) => (
           <li
             key={line.item_id}
@@ -75,7 +75,7 @@ export function SheetLines({ sheet }: { sheet: Sheet }) {
             </ResourceLink>
             {line.short_code && <code className="text-tertiary text-xs">{line.short_code}</code>}
             {line.returned_at && (
-              <span className="w-full text-success-primary text-xs sm:w-auto">
+              <span className="text-success-primary w-full text-xs sm:w-auto">
                 {t('borrowing.sheet.returnedAt', {
                   date: formatDateTime(line.returned_at, lang),
                 })}

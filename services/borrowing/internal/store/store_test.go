@@ -35,7 +35,7 @@ func TestIndexesAreCreatedOnce(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for name, want := range map[string]int{"sheets": 10, "persons": 6, "events": 3} {
+	for name, want := range map[string]int{"sheets": 11, "persons": 6, "events": 3} {
 		specs, err := st.DB.Collection(name).Indexes().ListSpecifications(t.Context())
 		if err != nil || len(specs) != want {
 			t.Errorf("%s: %d indexes, want %d: %v", name, len(specs), want, err)

@@ -36,11 +36,11 @@ export function PageHeader({
     >
       {decorated && <BrandDecoration part="upper" size="sm" placement="right" />}
       <div className="relative z-10 min-w-0 flex-1 basis-64">
-        {eyebrow && <div className="mb-2 text-sm text-tertiary">{eyebrow}</div>}
-        <h1 id={titleId} className="font-bold text-display-xs text-ink tracking-[-0.02em]">
+        {eyebrow && <div className="text-tertiary mb-2 text-sm">{eyebrow}</div>}
+        <h1 id={titleId} className="text-display-xs text-ink font-bold tracking-[-0.02em]">
           {title}
         </h1>
-        {description && <p className="mt-1 text-ink-muted text-md">{description}</p>}
+        {description && <p className="text-ink-muted text-md mt-1">{description}</p>}
       </div>
       {actions && <div className="relative z-10 flex flex-wrap items-center gap-3">{actions}</div>}
     </header>

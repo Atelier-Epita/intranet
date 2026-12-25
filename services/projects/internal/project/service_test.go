@@ -210,6 +210,34 @@ func TestPurge(t *testing.T) {
 	}
 }
 
+// TestDeletedProjectLosesItsKeys: at the deletion, or as soon as authz answers, and once more at the purge.
+func TestDeletedProjectLosesItsKeys(t *testing.T) {
+	e := testenv.New(t)
+	ctx, svc := testkit.As(testenv.Owner), testenv.Service()
+	a, b, live := e.Create(t, testenv.Owner, "A"), e.Create(t, testenv.Owner, "B"), e.Create(t, testenv.Owner, "C")
+	if err := e.Projects.Delete(ctx, e.Reload(t, a.ID)); err != nil || !slices.Equal(e.Roles.Revoked, []string{a.ID}) {
+		t.Fatalf("deletion %v %v", err, e.Roles.Revoked)
+	}
+	e.Roles.Fail = true
+	if err := e.Projects.Delete(ctx, e.Reload(t, b.ID)); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := e.Projects.RevokeKeysDue(svc); err != nil || n != 0 {
+		t.Fatalf("without authz %d %v", n, err)
+	}
+	e.Roles.Fail = false
+	if n, err := e.Projects.RevokeKeysDue(svc); err != nil || n != 1 || !slices.Equal(e.Roles.Revoked, []string{a.ID, b.ID}) {
+		t.Fatalf("retry %d %v %v", n, err, e.Roles.Revoked)
+	}
+	if n, err := e.Projects.RevokeKeysDue(svc); err != nil || n != 0 {
+		t.Fatalf("done twice %d %v", n, err)
+	}
+	e.Clock.Advance(testenv.PurgeDelay + time.Minute)
+	if n, err := e.Projects.PurgeDue(svc); err != nil || n != 2 || len(e.Roles.Revoked) != 4 || slices.Contains(e.Roles.Revoked, live.ID) {
+		t.Fatalf("purge %d %v %v", n, err, e.Roles.Revoked)
+	}
+}
+
 func TestProjectCreatedFromAnOrder(t *testing.T) {
 	e := testenv.New(t)
 	ctx := testkit.As(testenv.Owner)
@@ -252,6 +280,7 @@ func TestStoreOutage(t *testing.T) {
 		"create":        func() error { _, err := s.Create(ctx, p); return err },
 		"delete":        func() error { return s.Delete(ctx, p) },
 		"provision job": func() error { _, err := s.ProvisionDue(ctx); return err },
+		"keys job":      func() error { _, err := s.RevokeKeysDue(ctx); return err },
 		"purge job":     func() error { _, err := s.PurgeDue(ctx); return err },
 		"erasure":       func() error { return s.EraseMember(ctx, testenv.Member) },
 		"role":          func() error { return s.RoleChanged(ctx, project.RoleEvent{ID: "R", Scope: "project", ProjectID: p.ID}) },

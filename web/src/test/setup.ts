@@ -7,12 +7,17 @@ import { setAdminMode } from '../api/adminMode';
 // findBy*/waitFor default to 1 s, too short under heavy CPU load.
 configure({ asyncUtilTimeout: 10_000 });
 
-// jsdom lacks pointer capture (used by toasts and drag interactions).
-if (!Element.prototype.setPointerCapture) {
-  Element.prototype.setPointerCapture = () => {};
-  Element.prototype.releasePointerCapture = () => {};
-  Element.prototype.hasPointerCapture = () => false;
-}
+// jsdom only captures pointers it knows about, which synthetic events never register.
+Element.prototype.setPointerCapture = () => {};
+Element.prototype.releasePointerCapture = () => {};
+Element.prototype.hasPointerCapture = () => false;
+
+// jsdom evaluates media queries for a desktop window: tests opt in with `vi.stubGlobal`.
+Object.defineProperty(window, 'matchMedia', {
+  value: undefined,
+  writable: true,
+  configurable: true,
+});
 
 // jsdom logs "Not implemented" on every scrollTo call.
 window.scrollTo = () => {};

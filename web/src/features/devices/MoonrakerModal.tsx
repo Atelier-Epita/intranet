@@ -66,7 +66,7 @@ export function MoonrakerModal({ device, onClose }: { device: Device; onClose: (
     <FormModal {...modal} onClose={onClose} title={t('devices.moonraker.title')}>
       <p
         role="note"
-        className="flex items-start gap-2 rounded-lg bg-warning-primary px-3 py-2 text-sm text-warning-primary ring-1 ring-warning-secondary"
+        className="bg-warning-primary text-warning-primary ring-warning-secondary flex items-start gap-2 rounded-lg px-3 py-2 text-sm ring-1"
       >
         <Lock01 className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
         {t('devices.moonraker.sensitive')}
