@@ -1,16 +1,33 @@
 name: go
-description: Set up Go with a shared cache
+description: Set up Go with the shared module cache of the services or of the tools
+inputs:
+  set:
+    description: "services: modules of pkg and services. tools: every module, and the build cache of buf and actionlint."
+    default: services
+  save:
+    description: Save the cache when the job passes. Only for the job that fills it, an incomplete one is never replaced.
+    default: "false"
 runs:
   using: composite
   steps:
-    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+    - if: inputs.save == 'true'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: |
           /opt/hostedtoolcache/go
           ~/go/pkg/mod
           ~/.cache/go-build
-        key: gocache-${{ runner.os }}-${{ hashFiles('go.work', 'go.work.sum', '**/go.sum') }}
-        restore-keys: gocache-${{ runner.os }}-
+        key: go-${{ inputs.set }}-${{ runner.os }}-${{ hashFiles('go.work', 'go.work.sum', '**/go.mod', '**/go.sum') }}
+        restore-keys: go-${{ inputs.set }}-${{ runner.os }}-
+    - if: inputs.save != 'true'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          /opt/hostedtoolcache/go
+          ~/go/pkg/mod
+          ~/.cache/go-build
+        key: go-${{ inputs.set }}-${{ runner.os }}-${{ hashFiles('go.work', 'go.work.sum', '**/go.mod', '**/go.sum') }}
+        restore-keys: go-${{ inputs.set }}-${{ runner.os }}-
     - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
       with:
         go-version-file: go.work

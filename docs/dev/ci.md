@@ -30,7 +30,7 @@ docker buildx imagetools inspect <image>:<tag> --format '{{.Manifest.Digest}}'
 | Job | Fast | Long |
 | --- | --- | --- |
 | `cfg` | Selects the modules that changed | everything |
-| `deps` | Go module checks | same |
+| `deps` | Downloads the Go modules and saves the shared Go caches | same |
 | `meta` | buf lint, actionlint, hadolint | same |
 | `golint` | golangci-lint per Go module | same |
 | `gotest` | `go test` (unit + testcontainers integration) + coverage gate | same with `-race` |
@@ -67,8 +67,17 @@ testcontainers: some runners and the production cluster have no AVX, which stock
 `services/finance` prints quotes with Typst, installed for its `gotest` job by `.forgejo/actions/typst`. The version and
 checksum are read from `services/Dockerfile`, so that the tests run the version shipped in the image.
 
-Caching: Go modules and build cache (`setup-go`), pnpm store (`setup-node`), uv cache, golangci-lint
+Caching: Go toolchain and modules (`.forgejo/actions/go`), pnpm store (`.forgejo/actions/node`), uv cache, golangci-lint
 results (own cache, saved when `golint` passes) and Playwright browsers. Docker layers are read from the registry cache image `git.lemaker.fr/<repo>-cache:<name>` and written to it on release tags.
+
+The Go modules have two shared caches, so that `gotest` does not load those of the tools:
+
+| Cache | Content | Used by |
+| --- | --- | --- |
+| `go-services-*` | toolchain, modules of `pkg` and the services | `gotest` and the other Go jobs |
+| `go-tools-*` | toolchain, every module, build cache of buf and actionlint | `meta`, `golint` |
+
+Only `deps` saves them, since an incomplete cache would never be replaced. No job waits for it: when the dependencies change, the others start from the previous cache and download what is missing.
 
 Multi-arch images: the build stages of the Go services, web and docs run on the runner's own platform (`--platform=$BUILDPLATFORM`) and Go cross-compiles for the target. Only `vision` is built under QEMU, because its Python and apt packages are installed per architecture. Avoid `RUN` in the final stage of the other images: it runs under emulation (web only has a short one, to update the base and remove npm).
 

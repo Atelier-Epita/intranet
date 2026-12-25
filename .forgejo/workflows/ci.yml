@@ -44,36 +44,53 @@ jobs:
         with:
           base: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event_name == 'push' && !startsWith(github.ref, 'refs/tags/v') && github.event.before || '' }}
 
+  # Fills the shared Go caches for the next runs. Nothing waits for it: the other jobs download what is missing.
   deps:
     runs-on: ubuntu-latest
     container: harbor.prod.atelier-maker.fr/ghcr/catthehacker/ubuntu:act-24.04@sha256:b16070ea8c32ec0059f729a9951fbfe0377db4666ffcb6958eafb6b9741c5d39
+    strategy:
+      fail-fast: false
+      matrix:
+        set: [services, tools]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.forgejo/actions/go
-      - run: |
+        with:
+          set: ${{ matrix.set }}
+          save: "true"
+      - if: matrix.set == 'services'
+        run: |
+          for f in pkg/go.mod services/*/go.mod; do
+            (cd "$(dirname "$f")" && go list -deps -test ./... > /dev/null)
+          done
+      - if: matrix.set == 'tools'
+        run: |
           go mod download
           go tool -n buf
           go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 -version
 
   meta:
-    needs: deps
     runs-on: ubuntu-latest
     container: harbor.prod.atelier-maker.fr/ghcr/catthehacker/ubuntu:act-24.04@sha256:b16070ea8c32ec0059f729a9951fbfe0377db4666ffcb6958eafb6b9741c5d39
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.forgejo/actions/go
+        with:
+          set: tools
       - run: go tool buf lint
       - run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 -ignore 'in invalid format' .forgejo/workflows/*.yml
       - run: find . -name Dockerfile -not -path '*/node_modules/*' -exec sh -c 'echo "$1"; docker run --rm -i hadolint/hadolint:v2.15.1@sha256:32dac94127fd60b7b7e3fbfc65e1383b9b5e25c9bfd7b8536de7a539fe68a12d hadolint -t warning --ignore DL3008 --ignore DL3022 --ignore DL3025 - < "$1"' _ {} \;
 
   golint:
-    needs: [cfg, deps]
+    needs: cfg
     if: needs.cfg.outputs.lint != '[]'
     runs-on: ubuntu-latest
     container: harbor.prod.atelier-maker.fr/ghcr/catthehacker/ubuntu:act-24.04@sha256:b16070ea8c32ec0059f729a9951fbfe0377db4666ffcb6958eafb6b9741c5d39
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.forgejo/actions/go
+        with:
+          set: tools
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -94,7 +111,7 @@ jobs:
           exit $rc
 
   gotest:
-    needs: [cfg, deps]
+    needs: cfg
     if: needs.cfg.outputs.go != '[]'
     runs-on: ubuntu-latest
     container: harbor.prod.atelier-maker.fr/ghcr/catthehacker/ubuntu:act-24.04@sha256:b16070ea8c32ec0059f729a9951fbfe0377db4666ffcb6958eafb6b9741c5d39
