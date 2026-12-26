@@ -1,0 +1,181 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Specific to this repository, see docs/dev/ci.md. Do not enable gomodTidy: the services import pkg through go.work only, go mod tidy would fetch it from the remote.",
+  "extends": ["local>Atelier/renovate-config"],
+  "semanticCommits": "enabled",
+  "branchPrefix": "chore/renovate-",
+  "helm-values": {
+    "description": "Does not see the digest key next to the tag: replaced by a custom manager",
+    "enabled": false
+  },
+  "customManagers": [
+    {
+      "description": "Go version of the workspace",
+      "customType": "regex",
+      "managerFilePatterns": ["/^go\\.work$/"],
+      "matchStrings": ["(?:^|\\n)go (?<currentValue>\\d+\\.\\d+\\.\\d+)\\n"],
+      "depNameTemplate": "go",
+      "datasourceTemplate": "golang-version"
+    },
+    {
+      "description": "Tools started with go run or go install",
+      "customType": "regex",
+      "managerFilePatterns": ["/^\\.forgejo/.+\\.ya?ml$/", "/^Makefile$/", "/^deploy/helm/.+\\.sh$/"],
+      "matchStrings": ["go (?:run|install) (?<depName>[\\w./-]+?)/cmd/[\\w-]+@(?<currentValue>v\\d+\\.\\d+\\.\\d+)"],
+      "datasourceTemplate": "go"
+    },
+    {
+      "description": "Images given to actions or to docker run",
+      "customType": "regex",
+      "managerFilePatterns": ["/^\\.forgejo/.+\\.ya?ml$/"],
+      "matchStrings": [
+        "(?:\\bimage[:=] ?|generator=|docker run --rm -i )(?<depName>[\\w./-]+):(?<currentValue>[\\w.-]+)@(?<currentDigest>sha256:[a-f0-9]{64})"
+      ],
+      "datasourceTemplate": "docker"
+    },
+    {
+      "description": "Images of the integration tests",
+      "customType": "regex",
+      "managerFilePatterns": ["/^(?:pkg|services)/.+\\.go$/"],
+      "matchStrings": ["\\b\\w*Image(?::| +=) *\"(?<depName>[\\w./-]+):(?<currentValue>[\\w.-]+)\""],
+      "datasourceTemplate": "docker"
+    },
+    {
+      "description": "Third-party images of the Helm chart, tag and digest together",
+      "customType": "regex",
+      "managerFilePatterns": ["/^deploy/helm/intranet/values\\.yaml$/"],
+      "matchStrings": [
+        "image: \\{registry: (?:docker\\.io|(?<registry>[\\w.-]+)), repository: (?<repository>[\\w./-]+), tag: (?<currentValue>[\\w.-]+), digest: \"(?<currentDigest>sha256:[a-f0-9]{64})\"\\}"
+      ],
+      "depNameTemplate": "{{#if registry}}{{{registry}}}/{{/if}}{{{repository}}}",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "description": "Typst: one version and checksum per architecture, bumped together",
+      "customType": "regex",
+      "managerFilePatterns": ["/^services/Dockerfile$/"],
+      "matchStrings": ["typst=(?<currentValue>v\\d+\\.\\d+\\.\\d+) arch=\\w+ sum=(?<currentDigest>[a-f0-9]{64})"],
+      "depNameTemplate": "typst/typst",
+      "datasourceTemplate": "github-release-attachments"
+    },
+    {
+      "description": "Helm: its checksum is not published on GitHub, see the note added to the PR",
+      "customType": "regex",
+      "managerFilePatterns": ["/^\\.forgejo/actions/helm/action\\.yml$/"],
+      "matchStrings": ["get\\.helm\\.sh/helm-(?<currentValue>v\\d+\\.\\d+\\.\\d+)-linux"],
+      "depNameTemplate": "helm/helm",
+      "datasourceTemplate": "github-releases"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "Major upgrades need a manual migration check: tick them in the dependency dashboard first",
+      "matchUpdateTypes": ["major"],
+      "dependencyDashboardApproval": true
+    },
+    {
+      "description": "Harbor times out listing tags: look them up upstream, the workflows still pull from Harbor",
+      "matchPackageNames": ["harbor.prod.atelier-maker.fr/ghcr/catthehacker/ubuntu"],
+      "overridePackageName": "ghcr.io/catthehacker/ubuntu"
+    },
+    {
+      "description": "Same as above, for Docker Hub",
+      "matchPackageNames": ["harbor.prod.atelier-maker.fr/dockerhub/library/node"],
+      "overridePackageName": "node"
+    },
+    {
+      "description": "One PR per area for minor and patch updates: a Go change reruns every module that uses it",
+      "matchManagers": ["gomod"],
+      "matchFileNames": ["pkg/**", "services/**"],
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "groupName": "go dependencies"
+    },
+    {
+      "matchManagers": ["npm"],
+      "matchFileNames": ["web/**"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "web dependencies"
+    },
+    {
+      "matchManagers": ["npm"],
+      "matchFileNames": ["docs/site/**"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "docs dependencies"
+    },
+    {
+      "matchManagers": ["pep621"],
+      "matchFileNames": ["services/vision/**"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "vision dependencies"
+    },
+    {
+      "description": "Minimum versions against vulnerabilities, one per major: maintained by hand",
+      "matchDepTypes": ["pnpm-workspace.overrides"],
+      "enabled": false
+    },
+    {
+      "description": "Tools and images of the workflows, with the actions",
+      "matchManagers": ["custom.regex"],
+      "matchFileNames": [".forgejo/**", "Makefile", "deploy/helm/**/*.sh"],
+      "groupName": "ci actions"
+    },
+    {
+      "description": "Rebuilt images under the same tag",
+      "matchManagers": ["dockerfile", "docker-compose"],
+      "matchUpdateTypes": ["digest"],
+      "groupName": "image digests"
+    },
+    {
+      "matchManagers": ["docker-compose"],
+      "matchPackageNames": ["grafana/**", "prom/**"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "monitoring images"
+    },
+    {
+      "description": "Go toolchain: go.work, every go.mod and the build image, which refuses a newer go directive",
+      "matchDatasources": ["golang-version"],
+      "rangeStrategy": "bump",
+      "groupName": "go toolchain"
+    },
+    {
+      "matchPackageNames": ["golang"],
+      "groupName": "go toolchain"
+    },
+    {
+      "description": "Node.js in the images, the workflows and the types",
+      "matchDepNames": ["node", "harbor.prod.atelier-maker.fr/dockerhub/library/node", "@types/node"],
+      "matchUpdateTypes": ["major"],
+      "groupName": "node"
+    },
+    {
+      "matchDepNames": ["python"],
+      "matchUpdateTypes": ["major", "minor"],
+      "groupName": "python"
+    },
+    {
+      "description": "Same uv in the vision image and in the workflows",
+      "matchDepNames": ["ghcr.io/astral-sh/uv", "astral-sh/uv", "uv_build"],
+      "groupName": "uv"
+    },
+    {
+      "description": "The generators in tools/ and their runtimes: the generated code is committed",
+      "matchManagers": ["gomod"],
+      "matchPackageNames": ["google.golang.org/protobuf", "connectrpc.com/connect"],
+      "groupName": "protobuf",
+      "prBodyNotes": ["Run `make generate` and commit the changes of `pkg/gen` to this branch."]
+    },
+    {
+      "matchPackageNames": ["helm/helm"],
+      "groupName": "helm",
+      "prBodyNotes": [
+        "Also set the SHA-256 in `.forgejo/actions/helm/action.yml`: `curl -sSL https://get.helm.sh/helm-{{{newVersion}}}-linux-amd64.tar.gz.sha256sum`."
+      ]
+    },
+    {
+      "description": "Percona Server rebuild without AVX, on the version line of production: the suffix is a build number, not a variant",
+      "matchPackageNames": ["ghcr.io/hadkaz/psmdb-no-avx"],
+      "versioning": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-(?<build>\\d+)$",
+      "allowedVersions": "/^8\\.0\\./"
+    }
+  ]
+}

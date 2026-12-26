@@ -5,10 +5,10 @@ runs:
   steps:
     - shell: bash
       run: |
-        v=$(sed -n 's/^ARG TYPST_VERSION=//p' services/Dockerfile)
+        v=$(sed -n 's/.*typst=\(v[0-9.]*\) arch=x86_64 .*/\1/p' services/Dockerfile)
         sum=$(sed -n 's/.*arch=x86_64 sum=\([0-9a-f]\{64\}\).*/\1/p' services/Dockerfile)
         mkdir -p "$RUNNER_TEMP/typst"
-        curl -sSLf -o "$RUNNER_TEMP/typst.tar.xz" "https://github.com/typst/typst/releases/download/v$v/typst-x86_64-unknown-linux-musl.tar.xz"
+        curl -sSLf -o "$RUNNER_TEMP/typst.tar.xz" "https://github.com/typst/typst/releases/download/$v/typst-x86_64-unknown-linux-musl.tar.xz"
         echo "$sum  $RUNNER_TEMP/typst.tar.xz" | sha256sum -c -
         tar -xJf "$RUNNER_TEMP/typst.tar.xz" -C "$RUNNER_TEMP/typst" --strip-components=1 typst-x86_64-unknown-linux-musl/typst
         echo "$RUNNER_TEMP/typst" >> "$GITHUB_PATH"

@@ -2,10 +2,10 @@ name: helm
 
 on:
   pull_request:
-    paths: [deploy/helm/**, .forgejo/workflows/helm.yml]
+    paths: [deploy/helm/**, .forgejo/actions/helm/**, .forgejo/workflows/helm.yml]
   push:
     branches: [main]
-    paths: [deploy/helm/**, .forgejo/workflows/helm.yml]
+    paths: [deploy/helm/**, .forgejo/actions/helm/**, .forgejo/workflows/helm.yml]
   # Called by ci.yml on release tags, after the images.
   workflow_call:
   workflow_dispatch:

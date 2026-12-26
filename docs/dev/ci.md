@@ -11,12 +11,24 @@ Four Forgejo Actions workflows live in `.forgejo/workflows/` (runs on <https://g
 
 Third-party actions are referenced by full `https://github.com/...` URL because the instance only mirrors the `actions/*` ones.
 
-Everything external is pinned: actions by commit (version in a comment), images by digest next to the tag, downloaded binaries by SHA-256, tools run with `go run` by version (checked by the Go checksum database). A tag alone can be moved. To update one:
+Everything external is pinned: actions by commit (version in a comment), images by digest next to the tag, downloaded binaries by SHA-256, tools run with `go run` by version (checked by the Go checksum database). A tag alone can be moved. Renovate updates them (see below). By hand:
 
 ```sh
 git ls-remote --tags https://github.com/<owner>/<action> 'v7*'   # the commit is the "^{}" line when there is one
 docker buildx imagetools inspect <image>:<tag> --format '{{.Manifest.Digest}}'
 ```
+
+## Dependency updates
+
+The Renovate bot of [`Atelier/renovate-config`](https://git.lemaker.fr/Atelier/renovate-config) opens the pull requests, on Monday morning. `renovate.json` extends its shared preset with what is specific to this repository:
+
+- Minor and patch updates are grouped per area (Go, web, docs, vision, CI). Major ones wait for a tick in the dependency dashboard issue.
+- An image used by `docker-compose.yml`, the Helm chart and the integration tests is updated everywhere in one pull request.
+- `protobuf` and `connect` updates need `make generate`, and Helm needs its new SHA-256 by hand: the pull request says so.
+- The `overrides` of `docs/site/pnpm-workspace.yaml` are maintained by hand.
+- `go mod tidy` is not run: the services import `pkg` through `go.work` only.
+
+After a change, check the file with `npx --package renovate -- renovate-config-validator --strict --no-global`.
 
 ## `ci`
 
@@ -61,7 +73,7 @@ Manual runs and `v*` tags always select everything, so `pub` publishes every ima
 The coverage threshold is 85% (repository variable `COV` overrides it). Go gates each module's total,
 web gates lines and statements, Python uses pytest-cov's total.
 
-`gotest` runs `ghcr.io/hadkaz/psmdb-no-avx:8.0.38-16` (Percona Server for MongoDB built without AVX) for its
+`gotest` runs `ghcr.io/hadkaz/psmdb-no-avx` (Percona Server for MongoDB built without AVX) for its
 testcontainers: some runners and the production cluster have no AVX, which stock MongoDB 5.0+ requires.
 
 `services/finance` prints quotes with Typst, installed for its `gotest` job by `.forgejo/actions/typst`. The version and
@@ -89,7 +101,7 @@ Release publishing needs the secret `PKG_TOKEN`: a Forgejo access token with `wr
 
 ## `helm`
 
-Runs on changes under `deploy/helm/`, and from `ci` on `v*` tags once the images are published. `lint` runs `deploy/helm/intranet/ci/test.sh`: `helm lint --strict`, `kubeconform` with every values file of that directory, secure defaults, and refusal of unsafe values. Helm 4 is installed by `.forgejo/actions/helm` (from `get.helm.sh`), as the runner images do not ship it. On `v*` tags, `pub` packages the chart with the tag as version and appVersion and uploads it to the Forgejo Helm registry of the owner (`https://git.lemaker.fr/api/packages/<owner>/helm`). Install with `helm repo add intranet https://git.lemaker.fr/api/packages/<owner>/helm`.
+Runs on changes under `deploy/helm/` or `.forgejo/actions/helm/`, and from `ci` on `v*` tags once the images are published. `lint` runs `deploy/helm/intranet/ci/test.sh`: `helm lint --strict`, `kubeconform` with every values file of that directory, secure defaults, and refusal of unsafe values. Helm 4 is installed by `.forgejo/actions/helm` (from `get.helm.sh`), as the runner images do not ship it. On `v*` tags, `pub` packages the chart with the tag as version and appVersion and uploads it to the Forgejo Helm registry of the owner (`https://git.lemaker.fr/api/packages/<owner>/helm`). Install with `helm repo add intranet https://git.lemaker.fr/api/packages/<owner>/helm`.
 
 ## `sec`
 
